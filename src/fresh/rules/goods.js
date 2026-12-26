@@ -24,7 +24,7 @@ export const SKILLS = {
   might: {name: '천하장사', line: '공격력', stat: 'dmg', by: 0.10, unit: '%'},
   tempo: {name: '휘모리', line: '공격 속도', stat: 'rate', by: 0.09, unit: '%'},
   yard: {name: '큰마당', line: '공격 크기', stat: 'size', by: 0.10, unit: '%'},
-  twin: {name: '쌍박', line: '평균 더 나가는 수', stat: 'n', by: 0.5, unit: ''},
+  twin: {name: '쌍박', line: '한 번에 더 나가는 수', stat: 'n', by: 0.5, unit: ''},
   letters: {name: '글공부', line: '구슬 경험치', stat: 'xp', by: 0.10, unit: '%'},
   fortune: {name: '복주머니', line: '운', stat: 'luck', by: 0.12, unit: '%'},
   tonic: {name: '보약', line: '최대 기운', stat: 'hp', by: 18, unit: ''},
@@ -54,7 +54,7 @@ export const RELICS = {
   ice: {name: '석빙고 얼음', way: 'hit', grade: 1, word: '꽁꽁 얼리는', say: '맞은 귀신이 느려져요', now: n => `${pct(chill(n))} 느려져요`},
   soul: {name: '넋전', way: 'hit', grade: 1, word: '넋을 부리는', say: '보낸 귀신의 넋이 다른 귀신을 쫓아요', now: n => `넋이 나올 확률 ${10 * n}%`},
   rocket: {name: '신기전', way: 'hit', grade: 2, word: '불비 내리는', say: '쓰러진 귀신이 솟았다가 떼 속에 떨어져요', now: link},
-  pearl: {name: '여의주', way: 'hit', grade: 3, word: '여의주 문', say: '맞힐 때 일어나는 일이 더 자주 일어나요', now: n => `불, 얼음, 넋 확률 +${50 * n}%`},
+  pearl: {name: '여의주', way: 'hit', grade: 3, word: '여의주 문', say: '불, 얼음, 넋이 더 자주 붙어요', now: n => `불, 얼음, 넋 확률 +${50 * n}%`},
 
   dagger: {name: '은장도', way: 'crit', grade: 0, word: '날 선', say: '급소를 더 자주 때려요', now: n => `급소 확률 +${8 * n}%`},
   claw: {name: '호랑이 발톱', way: 'crit', grade: 0, word: '발톱 세운', say: '처음 때리는 귀신과 대장의 급소를 노려요', now: n => `그때 급소 확률 +${10 * n}%`},
@@ -67,7 +67,7 @@ export const RELICS = {
   straw: {name: '돗자리', way: 'stand', grade: 0, word: '자리 깐', say: '서면 커지고 기운이 돌아와요. 떠나도 남아요', now: n => `공격 크기 +${15 * n}%, 1초에 기운 ${(100 * rest(n)).toFixed(1)}%`},
   quern: {name: '맷돌', way: 'stand', grade: 1, word: '갈아 버리는', say: '서 있으면 둘레를 갈아요', now: n => `1초마다 모든 무기 힘의 ${40 * n}%`},
   post: {name: '장승 조각', way: 'stand', grade: 1, word: '버티고 선', say: '오래 설수록 세지고 덜 아파요', now: n => `10초를 서면 공격 +${20 * n}%, 아픔 -${pct(brace(n))}`},
-  rope: {name: '금줄', way: 'stand', grade: 2, word: '줄 치는', say: '묶인 무리가 함께 터지고, 서면 줄이 떼를 늦춰요', now: link},
+  rope: {name: '금줄', way: 'stand', grade: 2, word: '줄 치는', say: '묶인 무리가 함께 터지고, 서면 줄이 떼를 늦춰요', also: '서면 떼가 느려지고 물벼락이 안 와요', now: link},
   gamtu: {name: '도깨비감투', way: 'stand', grade: 3, word: '안 보이는', say: '가만히 서면 안 보여요', now: n => `3초를 서면 ${veil(n)}초 동안`},
 
   sandals: {name: '짚신', way: 'run', grade: 0, word: '발 빠른', say: '빨라지고, 빨라진 만큼 세져요', now: n => `빠르기 +${Math.min(50, 5 * n)}%, 공격 +${5 * n}%`},

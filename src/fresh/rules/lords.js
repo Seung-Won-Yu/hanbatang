@@ -11,7 +11,7 @@ import {fellLord} from './road.js';
 // What brushing against a lord costs, next to a blow it gave warning of. A body that long is always somewhere, so it may not be what ends a night.
 const GRAZE = 0.45;
 const KEEP = 240, clampTo = v => Math.max(KEEP, Math.min(SIZE - KEEP, v));
-const lordHp = run => along(TOWNS[run.town].might, Math.max(240, run.t)) * 60 * (1 + run.pass * 0.15);
+const lordHp = run => along(TOWNS[run.town].might, Math.max(240, run.t)) * 60 * (1 + run.curse * 0.25) * (1 + run.pass * 0.15);
 const part = (run, L, x, y, more) => { const f = hatch(run, L.id, x, y, {hp: 1e9, boss: true, lord: L, dmg: L.dmg, ...more}); L.parts.push(f); return f; };
 
 // `x, y` is where it breaks out of the ground. One that was put away with its run comes back as strong as it `was`, not as strong as the hour is now.

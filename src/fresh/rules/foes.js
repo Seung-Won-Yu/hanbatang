@@ -1,5 +1,5 @@
 // The crowd: who comes, from where, how each kind walks. The leaders are in chiefs.js and the lords in lords.js.
-import {hurt, near, wound} from './run.js';
+import {CORD, hurt, near, wound} from './run.js';
 import {awe, chill} from './goods.js';
 import {SIZE, EDGE, MUD, WATER} from './land.js';
 import {LAST, NIGHT, STAR, TOWNS, along} from './towns.js';
@@ -16,11 +16,14 @@ export const NAMED = {brute: '두억시니', gloom: '어둑시니', bulga: '불�
 export const LOOKS = ['달걀귀신', '몽달귀신', '처녀귀신'];
 const MOST = 660, SPRINT = 360;
 
+// Every star earned on the way buys this many seconds in the last village: what makes leaving early worth the danger.
+export const BOUGHT = 90;
 // How long the night has outstayed itself, in minutes. Every one of them makes the crowd half as hard again and hit a quarter harder.
-export const limit = run => run.town < LAST ? NIGHT : STAR + 60 + run.stars * 60;
+export const limit = run => run.town < LAST ? NIGHT : STAR + 60 + run.stars * BOUGHT;
 export const late = run => Math.max(0, (run.t - limit(run)) / 60);
 export const toughness = (run, town = run.town, t = run.t) => along(TOWNS[town].crowd.hp, t) * 1.5 ** late(run) * (1 + run.curse * 0.25) * (1 + run.pass * 0.12);
-export const bite = (run, town = run.town) => TOWNS[town].crowd.dmg * 1.25 ** late(run), blow = run => TOWNS[run.town].blow * 1.25 ** late(run);
+const sore = run => 1.25 ** late(run) * (1 + run.curse * 0.25);
+export const bite = (run, town = run.town) => TOWNS[town].crowd.dmg * sore(run), blow = run => TOWNS[run.town].blow * sore(run);
 
 export function hatch(run, kind, x, y, more = {}) {
   const d = FOES[kind], town = more.old && run.town ? run.town - 1 : run.town, t = more.old ? NIGHT : run.t, {crowd} = TOWNS[town], quick = 1 + 0.35 * Math.max(0, Math.min(1, (t - 300) / 180));
@@ -54,12 +57,13 @@ const FEW = 80;
 const calls = run => { const all = along(TOWNS[run.town].crowd.many, run.t, false); return Math.min(all, FEW) + Math.max(0, all - FEW) * (0.45 + 0.55 * run.heat); };
 export function spawner(run, dt) {
   if (run.after > 0) return;
-  const {t, foes} = run, want = Math.min(MOST, calls(run) * (1 + run.curse * 0.1) * (1 + run.surge * 0.7) * (1 + late(run) * 0.1)) * (run.boss ? 0.5 : 1);
+  const {t, foes} = run, want = Math.min(MOST, calls(run) * (1 + run.curse * 0.25) * (1 + run.surge * 0.7) * (1 + late(run) * 0.1)) * (run.boss ? 0.5 : 1);
   run.spawn -= dt;
   if (run.spawn <= 0 && foes.length < want) {
     run.spawn = Math.max(0.12, 0.22 - late(run) * 0.012);
     // The faster they fall, the more sides they come from at once.
-    const batch = Math.min(run.heat > 0.6 ? 26 : 14, 2 + Math.ceil((want - foes.length) * 0.16));
+    // Every well you looked into makes each of those sides fuller still: more to be killed by, and more to kill.
+    const batch = Math.ceil(Math.min(run.heat > 0.6 ? 26 : 14, 2 + Math.ceil((want - foes.length) * 0.16)) * (1 + run.curse * 0.25));
     for (let side = 1 + Math.round(run.surge * 2); side > 0; side--) {
       const [x, y] = edge(run, true), pack = run.ids;
       for (let i = 0; i < batch; i++) { const {kind, ...g} = someGhost(run); hatch(run, kind, x + run.roll.range(-70, 70), y + run.roll.range(-70, 70), {...g, pack}); }
@@ -113,8 +117,8 @@ const WALK = {
     f.wait -= dt;
     if (d < 250) go.v *= d < 170 ? -0.5 : 0;
     const h = run.hero;
-    // They take turns: however many stand about, there is time between two throws to plant your feet.
-    if (f.wait < 0 && d < 380 && run.clock > (run.thrown || 0) && foretell(run, {shape: 'disc', x: h.x + h.vx * 0.45, y: h.y + h.vy * 0.45, r: 50, time: 1.05, dmg: f.dmg, by: '물귀신의 물벼락', mark: 'splash', water: true, thrown: {x: f.x, y: f.y}})) { f.wait = 2.7; f.puff = 1; run.thrown = run.clock + TURN; }
+    // They take turns: however many stand about, there is time between two throws to plant your feet. Nothing unclean is thrown over the rope.
+    if (f.wait < 0 && !(run.cord > CORD / 2) && d < 380 && run.clock > (run.thrown || 0) && foretell(run, {shape: 'disc', x: h.x + h.vx * 0.45, y: h.y + h.vy * 0.45, r: 50, time: 1.05, dmg: f.dmg, by: '물귀신의 물벼락', mark: 'splash', water: true, thrown: {x: f.x, y: f.y}})) { f.wait = 2.7; f.puff = 1; run.thrown = run.clock + TURN; }
   },
 };
 export function stepFoes(run, dt) {

@@ -34,7 +34,7 @@ function fire(run, a) {
   const target = closest(run, h.x, h.y, 420), aim = target ? Math.atan2(target.y - h.y, target.x - h.x) : h.face;
   switch (a.id) {
     case 'club': for (let i = 0; i < count(run, a); i++) shoot(run, {...base, kind: 'spark', a: (h.v > 40 ? h.face + Math.PI : roll() * 6.28) + roll.range(-0.42, 0.42), v: roll.range(190, 270), life: 0.5, r: 14 * size, pierce: 2, push: 60}); return true;
-    case 'scale': if (!target) return false; { const calm = a.big && h.v < 60, n = count(run, a) * (calm ? 3 : 1); for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'chip', a: calm ? aim + i / n * 6.283 : aim + (i - (n - 1) / 2) * 0.17, v: 470, life: 0.9, r: 11 * size, pierce: 3, chill: 1}); } return true;
+    case 'scale': if (!target) return false; { const calm = a.big && h.v < 60, n = count(run, a) * (calm ? 3 : 1); for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'chip', a: calm ? aim + i / n * 6.283 : aim + (i - (n - 1) / 2) * 0.17, v: 470, life: 0.9, r: 11 * size, pierce: a.big || h.v > 60 ? 3 : 1, chill: 1}); } return true;
     case 'ricecake': {
       const n = count(run, a), o = roll() * 6.28;
       for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'cake', a: o + i / n * 6.283, v: 330, life: 0.62, r: 10 * size, pierce: 1, push: 70});
@@ -58,7 +58,7 @@ function fire(run, a) {
       near(run, h.x, h.y, 330 * size, (f, d) => { if (!f.body && (!f.tags || f.big && f.tags < 8)) list.push([f.big ? d - 1e4 : d, f]); });
       if (!list.length) return false;
       list.sort((p, q) => p[0] - q[0]);
-      for (let i = Math.min(list.length, count(run, a)) - 1; i >= 0; i--) { const f = list[i][1]; inscribe(run, f, f.big ? 2 : 1); hurt(run, f, dmg * 0.8, {src: 'roll'}); run.events.push({t: 'tag', x: h.x, y: h.y, to: {x: f.x, y: f.y}}); }
+      for (let i = Math.min(list.length, count(run, a)) - 1; i >= 0; i--) { const f = list[i][1]; inscribe(run, f, f.big ? 2 : 1); hurt(run, f, dmg * (a.big ? 0.8 : 0.65), {src: 'roll'}); run.events.push({t: 'tag', x: h.x, y: h.y, to: {x: f.x, y: f.y}}); }
       return true;
     }
     default: return true;
@@ -84,13 +84,15 @@ function swing(run, a, dt) {
   }
   if (a.big && (a.cd -= dt) <= 0) { a.cd = 0.55; run.zones.push({kind: 'fire', x: h.x, y: h.y, r: 96 * size, wide: true, life: 0.7, max: 0.7, dps: a.dmg * 0.8, src: 'ember', tick: 0}); }
 }
+// Until it is grown, what a hero begins with goes off this much as often while they stand: the early night belongs to whoever keeps moving.
+const IDLE = 0.55;
 export function attacks(run, dt) {
   const h = run.hero, fast = Math.max(0, h.v / (RUN * run.stat.speed) - 1), quick = run.stat.rate * (1 + Math.min(1.3, fast) * 0.45) * run.brisk;
   run.quick = quick;
   for (const a of run.arms) {
     if (a.id === 'streamer') continue;
     if (a.id === 'ember') { swing(run, a, dt); continue; }
-    a.cd -= dt * quick * a.rate * (a.id === 'ricecake' && h.air ? 1.1 : 1);
+    a.cd -= dt * quick * a.rate * (a.id === 'ricecake' && h.air ? 1.1 : 1) * (a.sig && !a.big && h.v < 60 ? IDLE : 1);
     if (a.cd > 0) continue;
     if (fire(run, a)) { a.cd += a.every; if (a.cd < 0) a.cd = 0; run.events.push({t: 'fire', id: a.id}); }
     else a.cd = 0.1;

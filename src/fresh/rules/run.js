@@ -19,9 +19,9 @@ import {mood, offerTals, firm, poise, shape, wear, wears} from './masks.js';
 import {RAIN, arrive, cross, prizes, setOut} from './road.js';
 import {boxPrice, gather, more, take, visit, wares} from './village.js';
 
-export {FOES, NAMED, hatch, late} from './foes.js';
+export {BOUGHT, FOES, NAMED, hatch, late, limit} from './foes.js';
 export {RUN} from './hero.js';
-export {banish, need, offers, redraw, ripe} from './cards.js';
+export {banish, need, offers, redraw, ripe, waiting} from './cards.js';
 export {STAY, askPrice, boxPrice, mealPrice, poundable} from './village.js';
 export {starsNow} from './road.js';
 export {NIGHT, OPENS} from './towns.js';

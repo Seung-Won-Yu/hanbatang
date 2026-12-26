@@ -164,7 +164,7 @@ time, .coin b, .facts b, .facts s, .price, dd { font-variant-numeric: tabular-nu
 .tally { position: absolute; left: 50%; top: calc(var(--t) + 16px); transform: translateX(-50%); display: grid; justify-items: center; gap: 5px; filter: drop-shadow(0 2px 2px #000a); }
 .tally .fig { font-size: 31px; color: #fff8e6; } .tally small { min-height: 20px; font-size: 15px; line-height: 20px; font-weight: 800; font-variant-numeric: tabular-nums; } .tally .top { color: #ffd23f; }
 /* A lord takes the middle of the sky; how many have fallen can wait till it is over. */
-.boss { position: absolute; top: calc(var(--t) + 19px); left: calc(var(--l) + 118px); right: calc(var(--r) + 106px); display: grid; gap: 8px; justify-items: center; filter: drop-shadow(0 1px 2px #000c); }
+.boss { position: absolute; top: calc(var(--t) + 19px); left: calc(var(--l) + 118px); right: calc(var(--r) + 106px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: center; filter: drop-shadow(0 1px 2px #000c); }
 .boss strong .brush { flex-wrap: nowrap; }
 @media (max-width: 899px) { .lordly .tally { display: none; } }
 .boss strong { font-size: 23px; line-height: 1; color: #ffd9a8; }
@@ -173,9 +173,10 @@ time, .coin b, .facts b, .facts s, .price, dd { font-variant-numeric: tabular-nu
 .heads { display: flex; align-items: center; gap: 5px; } .heads small { font-size: 13px; font-weight: 700; line-height: 14px; margin-right: 3px; } .heads i { --v: 1; width: 13px; height: 13px; border-radius: 50%; background: conic-gradient(#ffb05c calc(var(--v) * 1turn), #050d10d0 0); box-shadow: 0 0 0 1.5px #ffd9a8aa; }
 .heads .off { background: conic-gradient(#8fb0a0 calc(var(--v) * 1turn), #050d10d0 0); box-shadow: 0 0 0 1.5px #8fb0a080; } .heads .gone { background: none; box-shadow: 0 0 0 1px #ffd9a838; }
 /* How many heads are off, and how long is left for the rest. */
-.race { font-style: normal; font-size: 16px; font-weight: 800; color: #ffd564; } .race b { font-size: 26px; line-height: 1; margin-right: 7px; }
+.race { white-space: nowrap; font-style: normal; font-size: 16px; font-weight: 800; color: #ffd564; } .race b { font-size: 26px; line-height: 1; margin-right: 7px; }
 /* Between the moon and the map of an upright phone there is just room for nine small beads. */
-@media (max-width: 599px) and (orientation: portrait) { .boss { gap: 7px; } .boss strong { font-size: 21px; } .boss .heads { gap: 3px; } .boss .heads i { width: 12px; height: 12px; } }
+@media (max-width: 599px) and (orientation: portrait) { .boss { gap: 7px; } .boss strong { font-size: 21px; } .boss .heads { gap: 3px; width: 100%; justify-content: center; } .boss .heads i { width: auto; height: auto; flex: 0 1 12px; aspect-ratio: 1; } .boss .heads small { display: none; } }
+@media (max-width: 350px) { .race { font-size: 14px; } .race b { font-size: 22px; margin-right: 4px; } }
 .found, .say { z-index: 1; }
 .found { position: absolute; left: calc(var(--l) + 14px); top: calc(var(--t) + 188px); width: min(248px, 66vw); display: grid; gap: 8px; }
 .found p { display: flex; align-items: center; gap: 9px; padding: 6px 11px 6px 6px; border-radius: 3px; background: linear-gradient(90deg, var(--c) 4px, transparent 0), var(--paper) var(--hanji); color: var(--ink); font-size: 13px; line-height: 17px; font-weight: 600; box-shadow: 0 2px 8px #0007; animation: found 3.2s var(--out) both; } .found img { width: 42px; height: 42px; margin-left: 4px; flex: none; } .found b { display: block; font-size: 15px; font-weight: 800; }
@@ -228,7 +229,7 @@ body:not(.touch) .stick { display: none; }
 @keyframes dim { from { background: rgba(12, 16, 24, 0); } }
 #sheet > h2 { color: var(--paper); font-size: 40px; display: flex; align-items: center; gap: 12px; width: 100%; max-width: 440px; }
 #sheet > h2 .brush { flex: none; }
-#sheet > h2 span:not(.brush) { font-size: 15px; font-weight: 600; letter-spacing: 0; opacity: .82; }
+#sheet > h2 span:not(.brush) { font-size: 15px; font-weight: 600; letter-spacing: 0; opacity: .82; text-wrap: balance; }
 .cards { display: grid; gap: 10px; width: 100%; max-width: 440px; }
 .card { position: relative; display: grid; grid-template-columns: 112px minmax(0, 1fr); text-align: left; background: var(--paper) var(--hanji); border-radius: 3px; min-height: 134px; overflow: hidden; animation: deal .34s var(--out) var(--d) backwards; transition: transform .1s var(--out); }
 @keyframes deal { from { transform: translateY(46px); opacity: 0; } }
@@ -320,7 +321,7 @@ body:not(.touch) .stick { display: none; }
 .passed { width: 100%; max-width: 440px; color: var(--paper); display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .passed div:only-child { grid-column: 1 / -1; text-align: center; } .passed dt { font-size: 14px; opacity: .8; } .passed dd { margin: 4px 0 0; font-size: 30px; line-height: 32px; font-weight: 800; } .passed .earned { color: #ffe08a; letter-spacing: .1em; font-size: 26px; }
 .road .passed dd:not(:has(.fig, .earned)) { font-size: 20px; opacity: .8; }
 .gilt { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 440px; padding: 8px 14px 8px 8px; border-radius: 12px; color: var(--paper); font-size: 15px; line-height: 1.45; background: #ffd23f1f; box-shadow: inset 0 0 0 1.5px #ffd23f8a; } .gilt img { width: 64px; height: 64px; } .gilt b { display: block; color: #ffe08a; }
-.ahead { width: 100%; max-width: 440px; text-align: center; color: var(--paper); padding: 14px 0 10px; } .ahead small { font-size: 14px; opacity: .8; } .ahead strong { display: block; font-size: 58px; line-height: 1.1; } .ahead p { font-size: 16px; line-height: 1.5; margin-top: 8px; }
+.foot:has(+ .ahead) { text-align: center; text-wrap: balance; } .ahead { width: 100%; max-width: 440px; text-align: center; color: var(--paper); padding: 14px 0 10px; } .ahead small { font-size: 14px; opacity: .8; } .ahead strong { display: block; font-size: 58px; line-height: 1.1; } .ahead p { font-size: 16px; line-height: 1.5; margin-top: 8px; text-wrap: balance; }
 .won > * { position: relative; } .won > .rain, .night .rain { position: absolute; inset: 0; z-index: -1; background: var(--rain); animation: rain .55s linear infinite; pointer-events: none; }
 @keyframes rain { to { background-position: -36px 260px; } }
 #sheet.won:not(.bill) { background: linear-gradient(#0e2a35f2, #0a171cfa); gap: 16px; }
@@ -402,7 +403,7 @@ body:not(.touch) .stick { display: none; }
 .disc { position: absolute; width: calc(var(--n) * .88); height: calc(var(--n) * .88); left: max(26%, 50% - 90px); top: calc(var(--n) * .02); border-radius: 50%; background: radial-gradient(circle at 42% 40%, #fff0c4, #f8df9f 62%, #f1d287); box-shadow: 0 0 50px 8px #ffe2a030; }
 .won .disc { opacity: .5; }
 .night > p { position: absolute; left: calc(var(--l) + 24px); top: calc(var(--t) + 22px); font-size: 14px; line-height: 21px; color: #f4ead2e0; z-index: 2; }
-.night h2 { position: absolute; z-index: 2; right: calc(var(--r) + 30px); top: calc(var(--t) + 34px); display: flex; flex-direction: row-reverse; gap: 9px; color: #1a120e; font-size: calc(var(--n) * .096); font-weight: 400; } .night h2 > span { display: grid; align-content: start; justify-items: center; gap: .16em; } .night h2 .brush { display: block; }
+.night h2 { position: absolute; z-index: 2; right: max(var(--r) + 30px, 100% - max(26%, 50% - 90px) - var(--n) * .85); top: calc(var(--t) + 34px); display: flex; flex-direction: row-reverse; gap: 9px; color: #1a120e; font-size: calc(var(--n) * .096); font-weight: 400; } .night h2 > span { display: grid; align-content: start; justify-items: center; gap: .16em; } .night h2 .brush { display: block; }
 .won .night h2 { color: #fff4dc; filter: drop-shadow(0 1px 4px #0a1c22); }
 .night > img { position: absolute; height: calc(var(--n) * 1.24); max-width: none; left: calc(50% - 34px); bottom: calc(var(--n) * -.29); transform: translateX(-50%); }
 .torn { position: relative; margin-top: -10px; padding: 26px calc(var(--r) + 24px) 16px calc(var(--l) + 24px); background: #efe4c8 var(--hanji); clip-path: polygon(0 9px, 7% 5px, 16% 10px, 27% 4px, 39% 8px, 52% 3px, 63% 8px, 74% 4px, 85% 10px, 94% 6px, 100% 9px, 100% 100%, 0 100%); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 16px; }
@@ -410,10 +411,15 @@ body:not(.touch) .stick { display: none; }
 @keyframes stamp2 { from { transform: scale(1.8); opacity: 0; } }
 .held { text-align: right; } .held ul { display: flex; justify-content: flex-end; gap: 2px; margin-top: 2px; } .held li { position: relative; width: 52px; } .held img { width: 52px; height: 52px; } .held b { display: block; margin-top: 1px; text-align: center; font-size: 15px; line-height: 18px; font-weight: 800; color: var(--red); font-variant-numeric: tabular-nums; }
 .torn .why { grid-column: 1 / -1; font-size: 17px; font-weight: 700; } .why span { display: block; font-size: 15px; font-weight: 600; opacity: .8; }
-.torn dl { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; font-size: 14px; } .torn dl div { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--rule); padding: 5px 0; } .torn dt { color: var(--dim); } .torn dd { font-weight: 700; white-space: nowrap; }
-.gift { color: #fff4dc; background: #1e4a50; } .gift div { position: relative; min-height: 96px; padding: 14px calc(var(--r) + 130px) 14px calc(var(--l) + 24px); overflow: hidden; } .gift div + div { border-top: 1px solid #fff4dc30; }
-.gift small { display: block; font-size: 14px; color: #ffd98a; } .gift strong { display: block; font-size: 33px; line-height: 1.15; } .gift p { font-size: 15px; line-height: 1.4; color: #e6efe6; }
-.gift img { position: absolute; right: calc(var(--r) + 24px); top: 50%; width: 84px; height: 84px; margin-top: -42px; } .gift img.hero { width: 176px; height: 155px; right: calc(var(--r) - 24px); margin-top: -62px; }
+.bill .rest { padding: 0 calc(var(--r) + 24px) 14px calc(var(--l) + 24px); } .bill .gift + .rest { padding-top: 12px; } .bill .rest dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; font-size: 14px; } .bill .rest div { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--rule); padding: 5px 0; } .bill .rest dt { color: var(--dim); } .bill .rest dd { font-weight: 700; white-space: nowrap; }
+.gift { color: #fff4dc; background: #1e4a50; padding: 11px calc(var(--r) + 24px) 12px calc(var(--l) + 24px); } #sheet .gift h3 { max-width: none; margin: 0; font-size: 14px; line-height: 20px; font-weight: 700; color: #ffd98a; }
+.gift ul { display: grid; gap: 8px; margin-top: 5px; } .gift li { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 12px; } .gift img { width: 56px; height: 56px; object-fit: contain; } .gift img.hero { object-fit: cover; object-position: 50% 12%; border-radius: 50%; background: #f8df9f; }
+.gift strong { display: block; font-size: 28px; line-height: 1.1; } .gift p > span { font-size: 14px; line-height: 1.4; color: #e6efe6; }
+/* What opened comes before the small print, and the picture gives way to it. Several at once stand side by side on a phone; what each does is in the ledger. */
+@media (max-aspect-ratio: 1/1) { #sheet.bill:has(.gift) { --n: clamp(210px, 36dvh, 430px); } @media (max-width: 385px) { .bill:has(.gift) .stamp.big { bottom: 14px; right: calc(var(--r) + 20px); } } .bill:has(.gift) .night > p { top: calc(var(--t) + 11px); } .bill:has(.gift) .night br { display: none; } }
+@media (max-width: 599px), (max-height: 559px) { .many ul { display: flex; flex-wrap: wrap; gap: 4px 18px; } .many li { grid-template-columns: 44px auto; gap: 7px; } .many img { width: 44px; height: 44px; } .many strong { font-size: 23px; white-space: nowrap; } .many p > span { display: none; } }
+@media (max-width: 385px), (min-aspect-ratio: 1/1) and (max-width: 684px) { .many ul { gap: 4px 11px; } .many li { grid-template-columns: 36px auto; gap: 5px; } .many img { width: 36px; height: 36px; } .many strong { font-size: 20px; } }
+@media (max-width: 350px) { .many ul { gap: 4px 8px; } .many li { grid-template-columns: 30px auto; gap: 4px; } .many img { width: 30px; height: 30px; } .many strong { font-size: 18px; } }
 /* However much there is to read, going again is always under the thumb. */
 .onward { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 0 12px; padding: 12px calc(var(--r) + 20px) calc(var(--b) + 18px) calc(var(--l) + 20px); margin-top: auto !important; background: #efe4c8 var(--hanji); box-shadow: 0 -1px 0 #1b15121f, 0 -10px 22px #1b15122e; } .onward > p, .onward > .fillup { grid-column: 1 / -1; } .onward p { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums; } .onward p b { color: var(--ink); font-size: 15px; } .onward .fillup { margin: 7px 0 12px; }
 
@@ -501,8 +507,9 @@ body:has(.chant > b) .enter { visibility: hidden; } /* what the crowd shouts com
   /* The map beside its buttons; what you carry comes after them, further down. */
   .hold .half:has(.chart) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto; gap: 10px 22px; width: 100%; max-width: 780px; flex: none; } .hold .half:has(.chart) .chart { grid-row: 1 / 4; } .hold .half:has(.chart) .legend { align-self: start; width: 100%; margin: 6px 0 0; } .hold .half:has(.chart) .two { max-width: none; } .hold .last { position: static; order: 0; background: none; } #sheet.hold > h2, .hold h3, .hold .kit, .hold .worn, .hold .ways, .hold .none { max-width: 780px !important; }
   .chart { width: calc(100dvh - 84px); }
-  .race { position: absolute; left: calc(100% + 12px); top: 14px; white-space: nowrap; } .found { top: calc(var(--t) + 108px); left: calc(var(--l) + 14px); } .lordly .found { top: calc(var(--t) + 108px); }
-  .boss { top: calc(var(--t) + 12px); left: 50%; right: auto; width: min(260px, 34vw); gap: 6px; transform: translateX(-50%); justify-items: center; } .boss strong { font-size: 20px; }
+  .found { top: calc(var(--t) + 108px); left: calc(var(--l) + 14px); } .lordly .found { top: calc(var(--t) + 118px); }
+  /* The coins step down a line to make room for the lord: a jar still opens in the middle of that. */
+  .lordly .coin { position: absolute; left: 1px; top: 80px; font-size: 15px; } .boss { top: calc(var(--t) + 12px); left: calc(var(--l) + 254px); right: calc(var(--r) + 118px); max-width: 260px; margin-inline: auto; gap: 6px; } .boss strong { font-size: 20px; }
   #sheet { padding-block: 10px; gap: 8px; }
   #sheet > h2 { font-size: 30px; }
   .deal .cards { grid-template-columns: repeat(3, 1fr); max-width: 780px; }
@@ -526,20 +533,23 @@ body:has(.chant > b) .enter { visibility: hidden; } /* what the crowd shouts com
   .burst { padding: 8px 12px; } .burst strong { font-size: 66px; } #shout:has(.burst) { padding-top: 104px; }
 }
 
+@media (max-height: 559px) and (min-width: 780px) { .race { position: absolute; left: calc(100% + 10px); top: 14px; } }
 @media (max-height: 350px) { .won > .scene { --k: .8; } .won > header small { font-size: 13px; } #sheet.won:not(.bill) .stay p { font-size: 13px; line-height: 1.35; } #sheet.won:not(.bill) .go { min-height: 42px; } }
 /* ---- lying down, the night stands on the left and the paper on the right */
 @media (min-aspect-ratio: 1/1) {
   #sheet.won:not(.bill) { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 380px); justify-content: center; align-content: safe center; } .scene { --h: min(84dvh, 520px); --k: 1; max-width: none; grid-row: 1 / 5; margin: 0; align-self: center; } .won > header, .won > .passed, .won > .stay { justify-self: center; }
-  #sheet.bill { --n: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(370px, 460px); grid-auto-rows: min-content; align-content: safe center; align-items: start; }
-  .bill .night { position: sticky; top: 0; grid-column: 1; grid-row: 1 / span 9; height: 100dvh; align-self: start; } .bill section:not(.night) { grid-column: 2; }
-  .night { --d: min(76dvh, 62vw); } .night .disc { width: var(--d); height: var(--d); left: 50%; top: 8dvh; transform: translateX(-38%); } .night > img { height: min(112dvh, 84vw); bottom: calc(min(112dvh, 84vw) * -.17); left: 40%; }
+  #sheet.bill { --high: 100dvh; --n: var(--high); --wide: 100vw; --slip: clamp(370px, var(--wide) * .57, 460px); --sky: calc(var(--wide) - var(--slip)); display: grid; grid-template-columns: minmax(0, 1fr) var(--slip); grid-auto-rows: min-content; align-content: safe center; align-items: start; }
+  .bill .night { position: sticky; top: 0; grid-column: 1; grid-row: 1 / span 9; height: var(--high); align-self: start; } .bill section:not(.night) { grid-column: 2; }
+  .night { --rise: calc(var(--high) * .08); --d: min(var(--high) * .76, var(--sky) * .8); --tall: min(var(--high) * 1.12, var(--sky) * 1.15); } .night .disc { width: var(--d); height: var(--d); left: 50%; top: var(--rise); transform: translateX(-38%); } .night > img { height: var(--tall); bottom: calc(var(--tall) * -.17); left: 40%; }
   /* What the night was called is written on the moon itself, so it has to stay inside its edge. */
-  .night h2 { font-size: calc(var(--d) * .094); right: calc(50% - var(--d) * .47); top: calc(8dvh + var(--d) * .14); }
+  .night h2 { font-size: calc(var(--d) * .094); right: calc(50% - var(--d) * .47); top: calc(var(--rise) + var(--d) * .14); }
   .torn { margin: 0; clip-path: none; padding-top: 20px; }
 }
 @media (min-height: 600px) and (min-aspect-ratio: 1/1) { .scene { --k: 1.45; } }
-@media (max-height: 480px) and (min-aspect-ratio: 1/1) { .gift ~ .onward > :is(p, .fillup) { display: none; } }
-body.big #sheet { zoom: 1.12; } body.big .hint, body.big .say span, body.big .tag b { font-size: 18px; } body.big .tag span { font-size: 16px; line-height: 20px; }
+@media (max-height: 600px) { .gift ~ .onward > :is(p, .fillup) { display: none; } }
+@media (max-height: 400px) { body.big .torn:has(+ .gift) { padding-block: 10px 6px; row-gap: 4px; } body.big .torn:has(+ .gift) .why span { display: none; } body.big .gift { padding-block: 6px; } }
+@media (max-height: 350px) { .bill .night { --rise: 38px; } .night > p { top: calc(var(--t) + 11px); } .night br { display: none; } .torn:has(+ .gift) { padding-block: 10px 6px; row-gap: 4px; } .torn:has(+ .gift) .why span { display: none; } .gift { padding-block: 6px; } }
+body.big #sheet { zoom: 1.12; } body.big #sheet.bill { --wide: calc(100vw / 1.12); --high: calc(100dvh / 1.12); } body.big .hint, body.big .say span, body.big .tag b { font-size: 18px; } body.big .tag span { font-size: 16px; line-height: 20px; }
 
 /* ---- the yard on other shapes of screen. The wide painting has its mat 36.7% across and 85.1% down. */
 @media (min-aspect-ratio: 3/5) {

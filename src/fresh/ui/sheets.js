@@ -4,6 +4,8 @@ import {GRADES, MOST, RELICS, SKILLS, VOWS, WAYS, links} from '../rules/goods.js
 import {standing} from '../art.js';
 import {TALS} from '../rules/masks.js';
 import {TOWNS} from '../rules/towns.js';
+import {BOUGHT} from '../rules/foes.js';
+import {waiting} from '../rules/cards.js';
 import {chart} from '../view/map.js';
 
 const FROM = {mortar: '돌절구에서', sotdae: '솟대에서', grave: '무덤 임자에게서', big: '대장에게서', jar: '보물 항아리에서'};
@@ -62,8 +64,8 @@ export function openSheets(art, sheet, cut) {
   const SHOW = {
     level(run, m, pick, on) {
       if (m.options[0].kind === 'grow') return evolve(run, m.options[0], pick);
-      const {again, pass, ban} = run.picks, more = run.queue.filter(q => q.kind === 'level').length;
-      open('deal', `<h2>${brush('하나 골라요')}<span>${more ? `${more}장 더 남았어요` : `${run.level}단계`}</span></h2><div class="cards falls">${m.options.map((o, i) => `
+      const {again, pass, ban} = run.picks, more = run.queue.filter(q => q.kind === 'level').length, set = waiting(run);
+      open('deal', `<h2>${brush('하나 골라요')}<span>${set ? `${set.name}: 첫 대장을 잡으면 진화해요` : more ? `${more}장 더 남았어요` : `${run.level}단계`}</span></h2><div class="cards falls">${m.options.map((o, i) => `
         <button class="card g${o.grade ? GRADES.indexOf(o.grade) : 0}" data-i="${i}" style="--c:${o.c || '#b9ab8c'};--d:${i * 55}ms">
           ${o.kind === 'more' ? '<span class="cloth"></span>' : `<span class="pic"><img src="${icon(o.id)}" alt=""></span>`}
           <span class="txt"><small>${o.tag}${o.mate ? `<i class="mate">${o.kind === 'skill' ? `${o.mate} 진화에 필요` : `진화하려면 ${o.mate}`}</i>` : ''}</small><strong>${brush(o.name)}</strong>${o.rows.length ? facts(o.rows) : `<p>${o.line}</p>`}</span>
@@ -92,14 +94,14 @@ export function openSheets(art, sheet, cut) {
     tavern(run, m, pick) { open('list', `<h2>${brush('주막')}<span>엽전 ${won(run.coin)}닢</span></h2><div class="rows">${[['먹고 가기', '기운이 가득 차고, 1분 동안 피해가 30% 늘어요'], ['싸 가기', '기운이 30% 아래로 떨어지면 저절로 먹고 가득 차요']].map(([a, b], i) => { const o = m.options[i], off = o.off || run.coin < o.price; return `<button class="row" data-i="${i}" ${off ? 'disabled' : ''} style="--c:#d9a03a"><span class="pic"><img src="${icon('soup')}" alt=""></span><span class="txt"><strong>${brush(a)}</strong><p>${b}</p></span><b class="price">${o.off ? '이미 있음' : `${won(o.price)}닢`}</b></button>`; }).join('')}</div><button class="go" data-i="x">그냥 갈래요</button>`, pick); },
     shrine(run, m, pick) { open('list', `<h2>${brush('서낭나무')}<span>천 하나를 걸어요</span></h2><div class="rows four falls">${m.options.map((o, i) => { const v = VOWS[o.id], n = run.vows[o.id] || 0; return `<button class="row" data-i="${i}" style="--c:${v.colour}"><span class="cloth"></span><span class="txt"><strong>${brush(v.name)}</strong><p>${v.line} ${v.show}${n ? `, 지금까지 ${n}번 걸었어요` : ''}</p></span></button>`; }).join('')}</div>`, pick); },
     mortar(run, m, pick) { open('list', `<h2>${brush('돌절구')}<span>하나를 찧어 같은 등급으로 바꿔요</span></h2><div class="rows">${m.options.map((o, i) => { const a = RELICS[o.id], b = RELICS[o.to]; return `<button class="row swap" data-i="${i}" style="--c:${WAYS[b.way].colour}"><span class="pic" style="--c:${WAYS[a.way].colour}"><img src="${icon(o.id)}" alt=""></span><b class="to" aria-hidden="true"></b><span class="pic"><img src="${icon(o.to)}" alt=""></span><span class="txt"><small>${mark(b.way)}</small><strong>${brush(b.name)}</strong><p>${a.name} ${run.relics[o.id]}개 중 하나로</p></span></button>`; }).join('')}</div><button class="go" data-i="x">그만둘래요</button>`, pick); },
-    well(run, m, pick) { open('list well', `<h2>${brush('우물')}<span>들여다볼까요?</span></h2>${cut('well', 170)}${facts([['귀신', '', '10% 많고 25% 단단해져요'], ['엽전', '', '+40%'], ['구슬 경험치', '', '+25%']])}<p class="foot">이 판이 끝날 때까지 이어져요</p><div class="two"><button class="go" data-i="0">들여다보기</button><button class="go plain" data-i="x">그냥 갈래요</button></div>`, pick); },
+    well(run, m, pick) { open('list well', `<h2>${brush('우물')}<span>들여다볼까요?</span></h2>${cut('well', 170)}${facts([['귀신', '', '25%씩 많고, 단단하고, 아파져요'], ['엽전', '', '+40%'], ['구슬 경험치', '', '+25%']])}<p class="foot">이 판이 끝날 때까지 이어져요</p><div class="two"><button class="go" data-i="0">들여다보기</button><button class="go plain" data-i="x">그냥 갈래요</button></div>`, pick); },
     road(run, m, pick) {
       const to = TOWNS[m.to], from = TOWNS[run.town];
       open('list road', `<h2>${brush('고갯길')}<span>${from.name}에서 ${time(m.t)} 만에 떠나요</span></h2>
         <dl class="passed"><div><dt>${from.name}에서 잡은 귀신</dt><dd>${number(won(m.kills))}</dd></div><div><dt>일찍 떠나 얻은 별</dt><dd>${m.stars ? `<i class="earned">${'★'.repeat(m.stars)}</i>` : '없음'}</dd></div></dl>
         ${m.gold ? `<div class="gilt"><img src="${icon('tal-' + m.gold)}" alt=""><p><b>${TALS[m.gold].name}이 금탈이 됐어요</b>${TALS[m.gold].gold}</p></div>` : ''}
         ${m.options ? `<h3>별마다 보물 하나${m.stars > 1 ? `<b>${m.stars - m.left + 1}/${m.stars}</b>` : ''}</h3><div class="rows falls">${m.options.map((o, i) => relicRow(run, o.id, i)).join('')}</div>`
-          : `<p class="foot">${run.arms[0].name}의 피해가 35% 늘어요</p><div class="ahead"><small>다음 고을</small><strong>${brush(to.name)}</strong><p>${['', '물이 많아 발이 느려지고, 돌탑이 떼를 갈라 줘요', '마지막 고을이에요. 강철이가 기다려요'][m.to]}</p></div><button class="go" data-i="x">${brush('다음 고을로')}</button>`}`, pick);
+          : `<p class="foot">${run.arms[0].name}의 피해가 35% 늘어요${run.stars ? `<br>모은 별 덕에 마지막 고을에서 귀신이 ${Math.floor(run.stars * BOUGHT / 60)}분${run.stars % 2 ? ' 30초' : ''} 늦게 세져요` : ''}</p><div class="ahead"><small>다음 고을</small><strong>${brush(to.name)}</strong><p>${['', '물이 많아 발이 느려지고, 돌탑이 떼를 갈라 줘요', '마지막 고을이에요. 강철이가 기다려요'][m.to]}</p></div><button class="go" data-i="x">${brush('다음 고을로')}</button>`}`, pick);
       sheet.scrollTop = 0;
     },
     win(run, m, pick) {

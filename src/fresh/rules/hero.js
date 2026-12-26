@@ -22,7 +22,7 @@ export function moveHero(run, input, dt) {
   const push = Math.min(1, Math.hypot(input.x, input.y)), ax = push ? input.x / Math.hypot(input.x, input.y) : 0, ay = push ? input.y / Math.hypot(input.x, input.y) : 0;
   let v = Math.hypot(h.vx, h.vy);
   const ground0 = land.height(h.x, h.y), ginkgo = !h.air && land.wet(h.x, h.y, LEAVES) > 0.35, mud = !h.air && land.wet(h.x, h.y, MUD) > 0.4, water = !h.air && land.wet(h.x, h.y, WATER) > 0.4;
-  h.onLeaves = ginkgo; h.onWater = water; h.push = push > 0;
+  h.onLeaves = ginkgo; h.onWater = water; h.loose = push || input.hold || input.slide ? 0 : (h.loose || 0) + dt;
   h.sinceTap += dt;
   h.keep -= dt;
   if (input.tap) h.sinceTap = 0;
@@ -126,8 +126,8 @@ function land_(run, ground, top) {
     run.tally.bursts++;
     run.tally.first ??= run.t;
     blast(run, h.x, h.y, 150 * a.size * run.stat.size * (1 + run.level * 0.02), (32 + a.dmg * 4) * a.burst * (1 + run.level * 0.01), 'thump', 0, {src: 'burst', push: 420});
-    // Thrown on the way he was going. Grown up he fills by himself, so with the stick let go one short throw is all he gets, or he would never come to rest.
-    const rest = a.big && !h.push, k = rest ? (v > 120 ? 0.4 : 0) : Math.max(top * 1.7, v) / v;
+    // Thrown on the way he was going. Grown up he fills by himself, so with the stick let go he goes straight up from where he came down, or he would never come to rest. A thumb between two directions has not let go.
+    const rest = a.big && h.loose > 0.13, k = rest ? 0 : Math.max(top * 1.7, v) / v;
     h.vx *= k; h.vy *= k;
     leap(run, rest ? 1.05 : 1.45, h.own);
     // Long enough to come down among them and be off again, never long enough to be the reason he cannot be hurt.
@@ -139,7 +139,7 @@ function land_(run, ground, top) {
 export function habit(run, dt) {
   const h = run.hero, sig = run.arms[0], fast = h.v / (RUN * run.stat.speed);
   const ram = h.kind === 'haetae' ? fast > 1.05 : (h.slide || h.onLeaves) && fast > 1.3;
-  if (ram && h.z - run.land.height(h.x, h.y) < 26) near(run, h.x, h.y, 20 * (h.kind === 'haetae' ? 0.5 + h.body : 1), (f, d, dx, dy) => {
+  if (ram && h.z - run.land.height(h.x, h.y) < 26) near(run, h.x, h.y, (h.kind === 'haetae' ? 26 * (0.5 + h.body) : 20), (f, d, dx, dy) => {
     if (f.ram > run.t) return;
     f.ram = run.t + 0.3;
     if (h.kind === 'haetae') {
@@ -177,7 +177,7 @@ function shatter(run, h, sig) {
   const r = stoneyard(run) * 1.2, set = [];
   near(run, h.x, h.y, r, (f, d, dx, dy) => { if (f.stone > 0 && !f.boss && !f.dead) set.push([f, dx, dy]); });
   if (set.length < 3) { sig.hold = 0.3; return; }
-  sig.hold = 2.2;
+  sig.hold = 1.8;
   run.tally.bursts++;
   run.events.push({t: 'shatter', x: h.x, y: h.y, r, all: set.slice(0, 16).map(([f]) => ({x: f.x, y: f.y}))});
   const dmg = (30 + sig.dmg * 4) * sig.burst * (1 + run.level * 0.01) * (1 + Math.min(1, set.length * 0.02));

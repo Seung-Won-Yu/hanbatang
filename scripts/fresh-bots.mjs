@@ -59,7 +59,7 @@ export function play({hero, seed, style, limit = 3000, call = CALL, home = HOME,
       // Hale and on the way to the dolmen, it goes through the crowd instead of round it.
       // Look a little way along sixteen headings and take the best; a habit only changes what counts as good.
       const v = Math.max(120, h.v), fast = h.v / 172, close = run.foes.filter(f => !f.off && !(f.ally > 0) && Math.hypot(f.x - h.x, f.y - h.y) < v * 0.8 + 70 + (f.big ? f.r : 0));
-      const dive = runner && hero === 'dokkaebi' && h.vigor > 0.9 && h.hp > 25, skate = runner && (hero === 'haetae' && fast > 1.15 || hero === 'fox' || hero === 'reaper' && run.named.length > 7), bold = (aim?.kind === 'dolmen' || aim?.kind === 'pass') && h.hp > run.stat.hp * 0.5, ring = !bold && runner && hero === 'sangmo' && close.length > 3;
+      const dive = runner && hero === 'dokkaebi' && h.vigor > 0.9 && h.hp > run.stat.hp * 0.35, skate = runner && (hero === 'haetae' && fast > 1.15 || hero === 'fox' || hero === 'reaper' && run.named.length > 7), bold = (aim?.kind === 'dolmen' || aim?.kind === 'pass') && h.hp > run.stat.hp * 0.5, ring = !bold && runner && hero === 'sangmo' && close.length > 3;
       // The dancer runs in rings: round to one side, wide enough to take in whoever is following.
       if (ring) curl = curl === null ? Math.atan2(h.vy, h.vx) : curl + 0.0667 * v / 78 * (run.seed & 1 ? 1 : -1); else curl = null;
       let top = -1e9;
@@ -83,11 +83,11 @@ export function play({hero, seed, style, limit = 3000, call = CALL, home = HOME,
       }
       crowd = close.length;
       // Whoever gathers what works standing still does stand still: plants himself in a crowd for a few seconds, and goes when it hurts or the ground reddens.
-      const calm = runner && !process.env.NOCAMP && run.way === 'stand' && run.t > 60 && (run.close < (camp ? 18 : 12) || run.heat > 0.9) && !(run.boss && aim) && !shut && !prize && h.hp > run.stat.hp * (camp ? 0.35 : 0.5) && !close.some(f => f.big && !f.mild && Math.hypot(f.x - h.x, f.y - h.y) < f.r + 74)
+      const calm = runner && !process.env.NOCAMP && run.way === 'stand' && run.clock > 60 && (run.close < (camp ? 18 : 12) || run.heat > 0.9) && !(run.boss && aim) && !shut && !prize && h.hp > run.stat.hp * (camp ? 0.35 : 0.5) && !close.some(f => f.big && !f.mild && Math.hypot(f.x - h.x, f.y - h.y) < f.r + 74)
         && !run.signs.some(s => !s.soft && s.left < 1 && within(s, h.x, h.y, 16)) && !run.zones.some(z => z.foul && Math.hypot(z.x - h.x, z.y - h.y) < z.r + 16) && !(aim?.kind === 'dolmen' || aim?.kind === 'pass');
       // Counted within the same reach whether running or not, or slowing down would look like being alone.
       const about = calm ? run.foes.filter(f => !f.off && !(f.ally > 0) && Math.hypot(f.x - h.x, f.y - h.y) < 280).length : 0;
-      if (camp && (!calm || run.clock - camp > 8 || about < 3 && !run.boss)) { camp = 0; rested = run.clock; } else if (!camp && calm && (about > 7 || run.boss) && run.clock - rested > 1.5) camp = run.clock;
+      if (camp && (!calm || run.clock - camp > 8 || about < 3 && !run.boss && run.heat < 0.9)) { rested = run.clock - (run.clock - camp > 8 ? 0 : 1); camp = 0; } else if (!camp && calm && (about > 7 || run.boss || run.heat > 0.9) && run.clock - rested > 1.5) camp = run.clock;
     }
     out.x = Math.cos(a); out.y = Math.sin(a);
     const h = run.hero, gate = run.way2;

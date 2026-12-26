@@ -2,6 +2,7 @@
 import {ARMS, GRADES, RIPE, SKILLS, VOWS} from './goods.js';
 import {HEROES} from './heroes.js';
 import {wears} from './masks.js';
+import {CHIEFS} from './towns.js';
 
 // A place for a weapon opens at these levels, and one for a skill at these.
 export const ARM_AT = [1, 3, 9, 16], SKILL_AT = [2, 5, 11, 18];
@@ -30,7 +31,8 @@ export function offers(run) {
   // One card is always the weapon raised furthest, or the skill it ripens with. The last place of all is kept for that skill.
   // A weapon whose skill was struck out can never ripen, so it stands behind the ones that can and nothing is kept for it.
   const free = !!wears(run, 'seonbi'), ends = a => free || owns(a.mate) || may(a.mate);
-  const main = run.arms.filter(a => !a.big && may(a.id)).sort((a, b) => ends(b) - ends(a) || b.lv - a.lv)[0], lacks = main && ends(main) && !free && !owns(main.mate);
+  // One that has all it needs and only waits for the first leader leaves its place to the next.
+  const main = run.arms.filter(a => !a.big && !complete(run, a) && may(a.id)).sort((a, b) => ends(b) - ends(a) || b.lv - a.lv)[0], lacks = main && ends(main) && !free && !owns(main.mate);
   if (main && !list.some(o => o.id === main.id)) { if (lacks && room && (main.lv >= RIPE || main.lv > 1 && roll() < 0.4)) list.push(skill(main.mate)()); else if (main.lv < RIPE) list.push(armUp(run, main)); }
   for (const a of run.arms) if (!list.some(o => o.id === a.id) && a.lv < RIPE && may(a.id)) open.push({w: a.sig ? 2.2 : 2, make: () => armUp(run, a)});
   const fresh = id => () => ({kind: 'arm', id, name: ARMS[id].name, c: ARMS[id].c, line: ARMS[id].line, tag: '새 무기', mate: SKILLS[ARMS[id].mate].name, rows: []});
@@ -58,7 +60,11 @@ function armUp(run, a) {
   }
   return {kind: 'up', id: a.id, name: a.name, c: a.c, line: a.line, grade: g, tag: `${a.lv} → ${a.lv + 1}`, add, mate: a.big || run.skills.some(r => r.id === a.mate) ? null : SKILLS[a.mate].name, rows};
 }
-export const ripe = (run, a) => !a.big && a.lv >= RIPE && (wears(run, 'seonbi') || run.skills.some(r => r.id === a.mate));
+// The first of them waits for the first leader to fall, or to have been around long enough: until then the night is for running.
+const complete = (run, a) => !a.big && a.lv >= RIPE && (wears(run, 'seonbi') || run.skills.some(r => r.id === a.mate));
+export const ripe = (run, a) => complete(run, a) && (run.town > 0 || run.tals.length > 0 || run.t > CHIEFS[0] + 50);
+// The one that has all it needs and is only waiting for that.
+export const waiting = run => run.arms.find(a => complete(run, a) && !ripe(run, a));
 const ROUND = v => Math.round(v * 10) / 10;
 // What the card says is what happens.
 export function accept(run, o) {

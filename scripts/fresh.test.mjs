@@ -4,12 +4,12 @@ import {existsSync, readFileSync} from 'node:fs';
 import {Worker} from 'node:worker_threads';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {boxPrice, called, choose, deal, FOES, hatch, hurt, NIGHT, newRun, offers, OPENS, RUN, step, sweep, tune, wound} from '../src/fresh/rules/run.js';
+import {boxPrice, called, choose, deal, FOES, hatch, hurt, NIGHT, newRun, offers, OPENS, RUN, step, sweep, tune, wound, waiting} from '../src/fresh/rules/run.js';
 import {raise} from '../src/fresh/rules/land.js';
 import {CHIEFS, STAR, TOWNS, ZONES} from '../src/fresh/rules/towns.js';
 import {foretell, ROOM} from '../src/fresh/rules/signs.js';
 import {again as rouse, left, summon} from '../src/fresh/rules/lords.js';
-import {readOut, inscribe} from '../src/fresh/rules/hero.js';
+import {inscribe, leap, readOut} from '../src/fresh/rules/hero.js';
 import {accept} from '../src/fresh/rules/cards.js';
 import {chief} from '../src/fresh/rules/chiefs.js';
 import {stepFoes} from '../src/fresh/rules/foes.js';
@@ -245,6 +245,15 @@ test('a ripe weapon always offers its last form, and an unripe one never does', 
   for (let i = 0; i < 40; i++) assert.ok(!offers(run).some(o => o.kind === 'grow'), 'not without its skill');
   run.skills.push({id: run.arms[0].mate, add: 0.1, lv: 1});
   tune(run);
+  for (let i = 0; i < 40; i++) assert.ok(!offers(run).some(o => o.kind === 'grow'), 'not before the first leader has come and gone');
+  run.arms.push({...ARMS.kite, id: 'kite', lv: 2});
+  assert.equal(waiting(run), run.arms[0]);
+  for (let i = 0; i < 40; i++) assert.ok(offers(run).some(o => o.id === 'kite' || o.id === ARMS.kite.mate), 'meanwhile the next weapon has its place kept');
+  run.arms.pop();
+  const later = newRun({hero: 'rabbit', seed: 4});
+  Object.assign(later.arms[0], {lv: RIPE}); later.skills.push({id: later.arms[0].mate, add: 0.1, lv: 1}); later.t = 140;
+  assert.equal(offers(later)[0].kind, 'grow', 'nor held back from whoever could not beat him');
+  run.tals.push({id: 'jji'});
   for (let i = 0; i < 40; i++) { const o = offers(run); assert.equal(o[0].kind, 'grow'); assert.equal(o.filter(p => p.id === run.arms[0].id).length, 1); }
 });
 
@@ -253,6 +262,17 @@ test('grown up, every hero does more standing still than before growing up', () 
     const small = crowded(hero, false), big = crowded(hero, true);
     assert.equal(big.run.arms[0].big, true, hero);
     assert.ok(big.hurt > small.hurt * 1.3, `${hero}: ${Math.round(big.hurt)} grown against ${Math.round(small.hurt)}`);
+  }
+});
+
+test('until they have grown, nobody lasts by standing still', () => {
+  for (const hero of Object.keys(HEROES)) {
+    const ends = [1, 2, 3, 4, 5].map(seed => {
+      const run = newRun({hero, seed});
+      while (!run.over && run.t < 180) { if (run.menu) choose(run, 0); else step(run, {x: 0, y: 0}); run.events.length = 0; }
+      return Math.round(run.t);
+    }).sort((a, b) => a - b);
+    assert.ok(ends[2] < 130, `${hero} stood until ${ends.join(', ')}`);
   }
 });
 
@@ -360,6 +380,31 @@ test('the rope goes round whoever stands, and small ghosts wade while leaders do
   assert.ok(pace('brute', false) > 0); about(pace('brute', true), pace('brute', false), 1e-6);
   for (let i = 0; i < 90; i++) { clear(run); run.spawn = 9; step(run, {x: 1, y: 0}); }
   assert.equal(run.cord, 0, 'it is not there for whoever runs');
+  // Water is thrown at whoever is out in the open, and not over the rope.
+  const thrown = cord => { clear(run); run.signs.length = 0; run.thrown = 0; for (let i = 0; i < 6; i++) { hatch(run, 'drowned', h.x + 300, h.y + i * 9); run.foes.at(-1).wait = 0; } run.cord = cord; stepFoes(run, 1 / 60); return run.signs.length; };
+  assert.ok(thrown(0) > 0); assert.equal(thrown(148), 0);
+});
+
+test('a grown dokkaebi comes to rest where he lands once you let go, however fast he fills', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const run = newRun({hero: 'dokkaebi', seed}), h = run.hero, go = (i, n) => { for (let k = 0; k < n; k++) { clear(run); run.spawn = 9; run.queue.length = 0; run.menu = null; h.safe = 9; h.vigor = 1; step(run, i); } };
+    run.arms[0].big = true; go({x: Math.cos(seed), y: Math.sin(seed)}, 200 + seed * 7); go(still, 66);
+    const {x, y} = h; go(still, 120);
+    assert.ok(Math.hypot(h.x - x, h.y - y) < 12, `went ${Math.hypot(h.x - x, h.y - y)}`);
+    assert.ok(run.still > 1.5);
+    // Only once let go: a thumb between two directions keeps the pace, and so does whoever still pushes.
+    for (const gap of [0, 5]) {
+      const on = {x: 1, y: 0}; go(on, 60); leap(run, 1); go(on, 8);
+      let off = 0; run.events.length = 0;
+      for (let k = 0; k < 90 && !run.events.some(e => e.t === 'land'); k++) { const soon = h.vz < 0 && h.z - run.land.height(h.x, h.y) + h.vz * gap / 60 < 0; run.events.length = 0; go(gap && soon ? still : on, 1); if (gap && soon) off++; }
+      assert.ok(Math.hypot(h.vx, h.vy) > 200, `${off} frames without a hand left ${Math.hypot(h.vx, h.vy)}`);
+    }
+  }
+  // And until he is grown, letting go in the air still throws him on.
+  const run = newRun({hero: 'dokkaebi', seed: 2}), h = run.hero, go = (i, n) => { for (let k = 0; k < n; k++) { clear(run); run.spawn = 9; h.safe = 9; h.vigor = 1; step(run, i); } };
+  go({x: 1, y: 0}, 60); leap(run, 1); run.events.length = 0;
+  for (let k = 0; k < 90 && !run.events.some(e => e.t === 'land'); k++) go(still, 1);
+  assert.ok(Math.hypot(h.vx, h.vy) > 200, `not yet grown, and stopped at ${Math.hypot(h.vx, h.vy)}`);
 });
 
 test('the drowned take turns to throw, and stop while a lord is about', () => {

@@ -1,7 +1,7 @@
 // What is on the screen while you run. Everything here reads the run and never changes it.
 import {$, brush, does, figures, icon, pct, press, time, won} from './bits.js';
 import {BURST, MOST, RELICS, WAYS} from '../rules/goods.js';
-import {OPENS, STAY, askPrice, boxPrice, late, mealPrice, need, starsNow} from '../rules/run.js';
+import {BOUGHT, OPENS, STAY, askPrice, boxPrice, late, limit, mealPrice, need, starsNow} from '../rules/run.js';
 import {LAST, TOWNS} from '../rules/towns.js';
 import {NAMED} from '../rules/foes.js';
 import {left} from '../rules/lords.js';
@@ -55,7 +55,7 @@ export function openHud(art, hud, cut, onDeal) {
     // Three villages stand between you and the end, so the name of this one always comes with its place among them.
     set('name', run.town * 10 + owed, () => { E.name.innerHTML = owed < 0 ? `${TOWNS[run.town].name}<i class="way3" role="img" aria-label="고을 셋 가운데 ${run.town + 1}째">${TOWNS.map((_, i) => `<u class="${i < run.town ? 'been' : i === run.town ? 'here' : ''}"></u>`).join('')}</i>` : owed ? `지금 떠나면 별 ${owed}개` : '별은 없어요'; E.name.classList.toggle('owed', owed >= 0); });
     // Stars gathered on the way buy minutes in the last village, and go out one by one as those minutes are spent.
-    const lit = last ? Math.max(0, Math.ceil(run.stars - Math.max(0, run.t - 600) / 60)) : run.stars;
+    const lit = last ? Math.max(0, Math.min(run.stars, Math.ceil((limit(run) - run.t) / BOUGHT))) : run.stars;
     set('stars', run.stars * 100 + lit, () => { E.stars.innerHTML = Array.from({length: run.stars}, (_, i) => `<i class="${i < lit ? '' : 'out'}">${STAR}</i>`).join(''); });
     set('tals', run.tals.map(t => t.id + t.gold).join(), () => { E.tals.innerHTML = run.tals.map((t, i) => `<i class="${t.gold ? 'gold' : ''}" style="--i:${run.tals.length - 1 - i}"><img src="${icon('tal-' + t.id)}" alt=""></i>`).join(''); });
     set('coin', run.coin, v => { E.coin.textContent = won(v); });

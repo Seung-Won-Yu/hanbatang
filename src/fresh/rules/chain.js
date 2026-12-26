@@ -5,9 +5,9 @@
 import {hurt, near, often} from './run.js';
 
 const BEAT = {rocket: 0.14, bolt: 0.07, rope: 0.15, tteok: 0.15, coins: 0.12, thorn: 0.09, dokkaebi: 0.19, haetae: 0.12, rabbit: 0.16, sangmo: 0.2, fox: 0.1, reaper: 0.22}; // seconds between goes
-const TAKE = {rocket: 5, bolt: 1, rope: 7, tteok: 6, coins: 4, thorn: 1, dokkaebi: 9, haetae: 5, rabbit: 6, sangmo: 8, fox: 3, reaper: 9};                  // how many one go takes
+const TAKE = {rocket: 5, bolt: 1, rope: 7, tteok: 6, coins: 4, thorn: 1, dokkaebi: 9, haetae: 6, rabbit: 6, sangmo: 8, fox: 3, reaper: 9};                  // how many one go takes
 const GOES = {rocket: 4, bolt: 5, rope: 4, tteok: 5, coins: 4, thorn: 6, dokkaebi: 3, haetae: 4, rabbit: 4, sangmo: 3, fox: 6, reaper: 2};                  // goes at one beat
-const WIDE = {rocket: 64, bolt: 52, rope: 64, tteok: 66, coins: 58, thorn: 46, dokkaebi: 78, haetae: 58, rabbit: 62, sangmo: 72, fox: 50, reaper: 40};
+const WIDE = {rocket: 64, bolt: 52, rope: 64, tteok: 66, coins: 58, thorn: 46, dokkaebi: 78, haetae: 63, rabbit: 62, sangmo: 72, fox: 50, reaper: 40};
 // What the hero's own share weighs against all the treasures together, before the first weapon is grown and after.
 export const OWN = [0.5, 1];
 export const FLY = 0.24, PULL = 0.32; // an arrow's way down, and how long a rope draws tight

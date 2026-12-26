@@ -76,6 +76,18 @@ export function quads(gl) {
         i += 6;
       }
     },
+    // The same between any four corners, given round the edge, with a colour at each end: joined end to end these make one unbroken band.
+    span(tex, corners, u0, v0, u1, v1, from, to, flash = 0, glow = 0) {
+      if (n >= MOST) return;
+      let i = n++ * 24;
+      const how = tex | (flash * 255) << 8 | (glow * 255) << 16;
+      for (let k = 0; k < 4; k++) {
+        f[i] = corners[k * 2]; f[i + 1] = corners[k * 2 + 1];
+        f[i + 2] = k === 0 || k === 3 ? u0 : u1; f[i + 3] = k < 2 ? v0 : v1;
+        u[i + 4] = k === 0 || k === 3 ? from : to; u[i + 5] = how;
+        i += 6;
+      }
+    },
     flush(view, textures) {
       q.count += n;
       if (!n) return;
