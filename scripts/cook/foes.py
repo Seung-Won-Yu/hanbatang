@@ -226,22 +226,11 @@ FOES = {'crowd': crowd, 'brute': brute, 'drowned': drowned, 'wisp': wisp, 'gloom
 
 # Gangcheori: the serpent that failed to become a dragon, red hot inside. Each defeat costs it one coil.
 def serpent(K, coils):
-    iron = K.mat('iron', '2a2a36', rough=0.38, metal=0.55, coat=0.3, bump=(10, 0.4))
-    n, l = iron.node_tree.nodes, iron.node_tree.links
-    b, co = n['Principled BSDF'], next(q for q in n if q.type == 'TEX_COORD')
-    vor, ramp = n.new('ShaderNodeTexVoronoi'), n.new('ShaderNodeValToRGB')
-    vor.feature = 'DISTANCE_TO_EDGE'
-    vor.inputs['Scale'].default_value = 2.1
-    l.new(co.outputs['Object'], vor.inputs['Vector'])
-    l.new(vor.outputs['Distance'], ramp.inputs[0])
-    e = ramp.color_ramp.elements
-    e[0].position, e[0].color, e[1].position, e[1].color = 0.0, (1, 0.16, 0.01, 1), 0.050, (0, 0, 0, 1)
-    l.new(ramp.outputs[0], b.inputs['Emission Color'])
-    b.inputs['Emission Strength'].default_value = 2.2
-    belly = K.mat('belly', 'c8653a', rough=0.5, coat=0.2, bump=(8, 0.3))
-    flame, hot = K.mat('flame', 'ff3200', rough=0.4, glow=0.55), K.mat('hot', 'ff9c10', rough=0.4, glow=0.8)
-    fang, pit, eye = K.mat('fang', 'fff0d0', rough=0.3, coat=0.6), K.mat('pit', '1c0406', rough=0.7), glow(K, 'eye', 'ffe03a', 2.4)
-    skull = K.mat('skull', '8c2a1e', rough=0.42, coat=0.4, spots=('4a1418', 2.6, 0.45, 0.68), bump=(9, 0.4))
+    iron, back = paint(K, 'siron', '41626a', under='c0c8b4', shade='0b0d14', grain=0.7, wear=0.75), paint(K, 'sback', '27333f', under='93a39c', shade='07080e', grain=0.7)
+    skull, lip = paint(K, 'sskull', '9c3324', under='e0a070', shade='2a0a0e', grain=0.7), paint(K, 'slip', 'c98a3c', under='f0d8a0', shade='4a200c')
+    mane, tuft = paint(K, 'smane', '6e1c1c', under='c8604a', shade='1e0508'), paint(K, 'stuft', 'd9742a', under='ffd9a0', shade='5a1a08')
+    bone, horn = paint(K, 'sbone', 'f2e4c0', under='ffffff', shade='6a4028', wear=0.1), paint(K, 'shorn', 'a58a68', under='e8d8b0', shade='3a2416')
+    maw, eye, ember = K.mat('pit', '14060c', rough=0.9), glow(K, 'eye', 'ffd63a', 2.0), K.mat('ember', 'f07a00', rough=0.9, glow=0.75)
     big = (0.86, 1.08, 1.30)[coils - 1]
     path, turns, steps = [], coils + 0.35, 90 * coils
     for i in range(steps + 1):
@@ -253,41 +242,65 @@ def serpent(K, coils):
     for i in range(1, 25):  # the neck rises and leans towards you
         t = i / 24
         path.append((end + Vector((math.sin(t * 3.1) * 0.10, 0.25 * math.sin(t * 3.1) - 0.75 * t ** 2, 0.90 * t)), 0.30 - 0.03 * t))
-    ring, v, f = 28, [], []
-    for i, (p, r) in enumerate(path):
-        d = (path[min(i + 1, len(path) - 1)][0] - path[max(i - 1, 0)][0]).normalized()
+    # A jointed wooden snake: short blocks on a string, each lapping over the next, and the drought burning between them.
+    way = [(path[min(i + 1, len(path) - 1)][0] - path[max(i - 1, 0)][0]).normalized() for i in range(len(path))]
+
+    def around(i, r, n, shift=0.0):
+        p, d = path[i][0], way[i]
         s = d.cross(Vector((0, 0, 1))).normalized()
         u = s.cross(d).normalized()
-        for k in range(ring):
-            a = k / ring * math.tau
-            q = r * (1 + 0.06 * (abs((i % 5) - 2) / 2) * max(0, math.sin(a) + 0.4))
-            v.append(p + s * math.cos(a) * q + u * math.sin(a) * q)
+        return [p + d * shift + s * math.cos((k + 0.5) / n * math.tau) * r + u * math.sin((k + 0.5) / n * math.tau) * r for k in range(n)], u
+    n, v, f = 12, [], []
+    for i in range(0, len(path), 2):
+        v += around(i, path[i][1] * 0.80, n)[0]
         if i:
-            f += [((i - 1) * ring + k, (i - 1) * ring + (k + 1) % ring, i * ring + (k + 1) % ring, i * ring + k) for k in range(ring)]
-        if i % 5 == 0 and i > 8:
-            h = 0.12 + r * 0.42
-            K.turned([(0, -0.05), (0.07, -0.02), (0.045, h * 0.5), (0, h)], flame if i % 10 else hot, None, p + u * r * 0.94, seg=10).rotation_euler = (d.y * -0.7, d.x * 0.7, 0)
-    K.mesh(v, f, iron)
+            b = len(v) - 2 * n
+            f += [(b + k, b + (k + 1) % n, b + n + (k + 1) % n, b + n + k) for k in range(n)]
+    K.mesh(v, f, ember)
+    i, side = 4, 0
+    while i < len(path) - 5:
+        step = max(4, round(path[i][1] * 26)) if i < steps else 5
+        q = min(i + step, len(path) - 1)
+        r = path[i][1]
+        a, u = around(i, r * 1.08, n)
+        m, _ = around((i + q) // 2, r * 1.03, n)
+        c, _ = around(q, path[q][1] * 0.90, n, -0.012)
+        e, _ = around(i, r * 0.80, n)
+        g, _ = around(q, path[q][1] * 0.78, n, -0.012)
+        v = e + a + m + c + g
+        f = [(t * n + k, t * n + (k + 1) % n, (t + 1) * n + (k + 1) % n, (t + 1) * n + k) for t in range(4) for k in range(n)]
+        o = K.mesh(v, f, iron if side % 2 else back, smooth=False)
+        w = o.modifiers.new('b', 'BEVEL')
+        w.width, w.segments, w.limit_method = r * 0.05, 2, 'ANGLE'
+        if i > 10:
+            h, at, d = 0.10 + r * 0.55, path[i][0] + u * r * 0.96, way[i]
+            lock(K, None, [at, at + u * h * 0.6 - d * h * 0.10, at + u * h - d * h * 0.65], r * 0.26, tuft if side % 3 == 0 else mane, 5, 0.55)
+        i, side = q + 1, side + 1
     head = K.empty(None, path[-1][0] + Vector((0, -0.12, 0.10)))
     head.rotation_euler = (-0.62, 0, 0)
     head.scale = (1.32, 1.32, 1.32)
-    K.ball((0, 0.02, 0.08), 0.42, skull, head, (1.05, 1.05, 0.82))
-    K.ball((0, -0.38, 0.06), 0.30, skull, head, (1.10, 1.05, 0.62))
-    K.ball((0, -0.33, -0.13), 0.29, pit, head, (1.12, 1.05, 0.52))
-    K.ball((0, -0.40, -0.13), 0.20, hot, head, (1.1, 0.9, 0.42))
-    K.ball((0, -0.28, -0.29), 0.28, belly, head, (1.05, 1.05, 0.40))
+    top = [cut(egg((0, 0.02, 0.08), (0.43, 0.42, 0.33)), 44, 1), cut(egg((0, -0.40, 0.07), (0.31, 0.33, 0.165)), 34, 2), cut(egg((0, -0.60, 0.15), (0.21, 0.13, 0.11)), 18, 3)]
+    top += [cut(limb((s * 0.09, -0.36, 0.24), (s * 0.44, -0.16, 0.42), 0.085, 0.060), 34, 4) for s in (-1, 1)] + [cut(egg((s * 0.36, -0.16, -0.02), (0.16, 0.22, 0.15)), 24, 5) for s in (-1, 1)]
+    dents = [egg((s * 0.225, -0.345, 0.185), (0.125, 0.10, 0.070), (0, s * 0.42, 0)) for s in (-1, 1)] + [egg((s * 0.085, -0.725, 0.165), (0.040, 0.05, 0.030)) for s in (-1, 1)]
+    carve(K, head, top, skull, melt=0.04, step=0.014, minus=dents, bite=0.012)
+    carve(K, head, [cut(block((0, -0.32, -0.27), (0.60, 0.60, 0.17), soft=0.08), 26, 6), cut(egg((0, -0.58, -0.25), (0.17, 0.11, 0.10)), 14, 7)], lip, melt=0.03, step=0.014)
+    K.ball((0, -0.28, -0.10), 0.27, maw, head, (1.02, 1.14, 0.52), seg=30)
+    lock(K, head, [(0, -0.30, -0.19), (0.02, -0.58, -0.13), (0.05, -0.74, -0.21)], 0.085, tuft, 7, 0.4)
     for s in (-1, 1):
-        K.ball((s * 0.12, -0.665, 0.12), 0.050, hot, head, seg=16)
-        K.ball((s * 0.25, -0.27, 0.235), 0.110, pit, head, (1, 0.8, 0.8), seg=26)
-        K.ball((s * 0.26, -0.33, 0.245), 0.072, eye, head, (1.2, 0.7, 0.66), seg=22)
-        K.tube([(s * 0.10, -0.42, 0.29), (s * 0.27, -0.33, 0.37), (s * 0.46, -0.10, 0.42)], 0.065, skull, head, 0.03)
-        for x, y, h in ((0.10, -0.66, 0.20), (0.22, -0.58, 0.14), (0.29, -0.42, 0.11)):
-            K.turned([(0, 0), (0.042, 0.0), (0, h)], fang, head, (s * x, y, -0.02), seg=14).rotation_euler = (math.pi, 0, 0)
-        for x, y in ((0.14, -0.55), (0.26, -0.40)):
-            K.turned([(0, 0), (0.036, 0.0), (0, 0.12)], fang, head, (s * x, y, -0.24), seg=14)
-        # Whiskers, and two stumps where antlers never grew.
-        K.tube([(s * 0.24, -0.60, 0.04), (s * 0.62, -0.72, 0.16), (s * 0.86, -0.50, -0.06), (s * 1.02, -0.62, 0.10)], 0.030, flame, head, 0.008)
-        K.tube([(s * 0.18, 0.05, 0.36), (s * 0.24, 0.12, 0.56)], 0.085, belly, head, 0.060)
-    for i in range(13):
-        a = (i / 12 - 0.5) * 3.4
-        K.tube([(math.sin(a) * 0.34, 0.16, 0.10 + math.cos(a) * 0.26), (math.sin(a) * 0.56, 0.36, 0.18 + math.cos(a) * 0.48), (math.sin(a) * (0.70 + 0.1 * (i % 2)), 0.34, 0.34 + math.cos(a) * 0.66)], 0.105, flame if i % 2 else hot, head, 0.010)
+        K.ball((s * 0.228, -0.318, 0.182), 0.062, eye, head, (1.35, 0.6, 0.72), seg=20)
+        K.ball((s * 0.215, -0.362, 0.178), 0.020, maw, head, (0.7, 0.6, 1.9), seg=12)
+        for x, y, h in ((0.075, -0.655, 0.12), (0.175, -0.625, 0.21), (0.262, -0.50, 0.13), (0.285, -0.37, 0.10)):
+            lock(K, head, [(s * x, y, 0.00), (s * x * 1.02, y - 0.02, -h * 0.5), (s * x * 0.94, y + 0.02, -h)], 0.042 if h < 0.2 else 0.056, bone, 5, 0.85)
+        for x, y, h in ((0.12, -0.615, 0.10), (0.235, -0.52, 0.15)):
+            lock(K, head, [(s * x, y, -0.225), (s * x * 1.04, y - 0.03, -0.225 + h * 0.5), (s * x, y, -0.225 + h)], 0.040, bone, 5, 0.85)
+        # Whiskers of rope, and two broken stumps where antlers never grew.
+        K.tube([(s * 0.24, -0.62, 0.04), (s * 0.58, -0.74, 0.14), (s * 0.82, -0.54, -0.04), (s * 0.98, -0.62, 0.10)], 0.026, lip, head, 0.010)
+        carve(K, head, [cut(limb((s * 0.17, 0.04, 0.34), (s * 0.25, 0.10, 0.60), 0.085, 0.066), 14, 8)], horn, step=0.012, minus=[block((s * 0.30, 0.10, 0.68), (0.30, 0.30, 0.16), (0, s * 0.5, 0))])
+        lock(K, head, [(s * 0.23, 0.08, 0.46), (s * 0.34, 0.06, 0.52), (s * 0.38, 0.05, 0.62)], 0.040, horn, 5, 0.8)
+    rnd = random.Random(7)
+    for row, (cnt, rad, y, l) in enumerate(((13, 0.40, 0.10, 0.36), (12, 0.36, 0.24, 0.42))):
+        for i in range(cnt):
+            a = -0.25 + i / (cnt - 1) * (math.pi + 0.5)
+            c, d, h = math.cos(a), math.sin(a), l * rnd.uniform(0.82, 1.2)
+            b = Vector((c * rad, y, 0.08 + d * rad * 0.8))
+            lock(K, head, [b * 0.9, b + Vector((c * h * 0.7, 0.05, d * h * 0.6)), b + Vector((c * h * 0.9, 0.16, d * h + 0.10))], 0.085, tuft if (i + row) % 3 == 0 else mane, 5, 0.55)
