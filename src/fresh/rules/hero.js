@@ -130,7 +130,8 @@ function land_(run, ground, top) {
     const rest = a.big && !h.push, k = rest ? (v > 120 ? 0.4 : 0) : Math.max(top * 1.7, v) / v;
     h.vx *= k; h.vy *= k;
     leap(run, rest ? 1.05 : 1.45, h.own);
-    h.safe = Math.max(h.safe, 0.85);
+    // Long enough to come down among them and be off again, never long enough to be the reason he cannot be hurt.
+    h.safe = Math.max(h.safe, rest ? 0.15 : 0.3);
   }
 }
 
@@ -160,22 +161,38 @@ export function habit(run, dt) {
     if (h.onWater && !h.wasWet) run.events.push({t: 'freeze', x: h.x, y: h.y});
     h.wasWet = h.onWater;
     const calm = sig.big && h.v < 60;
-    near(run, h.x, h.y, (calm ? 120 : 66) * sig.size, f => { f.slow = Math.max(f.slow, 0.3); if (calm && !f.boss && run.roll() < dt * 1.6) { f.stone = Math.max(f.stone, 1.4); h.body = Math.min(1, h.body + 0.004); } });
+    near(run, h.x, h.y, calm ? stoneyard(run) : 66 * sig.size, f => { f.slow = Math.max(f.slow, 0.3); if (calm && !f.boss && f.stone < -STIR && run.roll() < dt * 1.6) { f.stone = 1.6; h.body = Math.min(1, h.body + 0.004); } });
+    if (!calm) sig.hold = 1.1; else if ((sig.hold = (sig.hold ?? 1.1) - dt * run.stat.rate * run.brisk) <= 0) shatter(run, h, sig);
   } else if (h.kind === 'rabbit') { if (h.air && h.airT > 1) run.tally.first ??= run.t; }
   else if (h.kind === 'sangmo') lasso(run, h, sig, dt);
   else if (h.kind === 'fox') beguile(run, h, sig, dt);
   else if (h.kind === 'reaper') enrol(run, h, sig, dt);
+}
+// Whoever comes out of the stone alive is free for this long before it can take them again, or nobody would ever reach him.
+const STIR = 0.6;
+// How far from the standing Haetae they turn: it grows with him, as the goblin's blow does.
+export const stoneyard = run => 118 * run.arms[0].size * run.stat.size * run.wide * (1 + run.level * 0.012);
+// Whoever has turned to stone round the standing Haetae goes to pieces all at once, the harder the more of them there are. A lord never turns, so he never breaks.
+function shatter(run, h, sig) {
+  const r = stoneyard(run) * 1.2, set = [];
+  near(run, h.x, h.y, r, (f, d, dx, dy) => { if (f.stone > 0 && !f.boss && !f.dead) set.push([f, dx, dy]); });
+  if (set.length < 3) { sig.hold = 0.3; return; }
+  sig.hold = 2.2;
+  run.tally.bursts++;
+  run.events.push({t: 'shatter', x: h.x, y: h.y, r, all: set.slice(0, 16).map(([f]) => ({x: f.x, y: f.y}))});
+  const dmg = (30 + sig.dmg * 4) * sig.burst * (1 + run.level * 0.01) * (1 + Math.min(1, set.length * 0.02));
+  set.forEach(([f, dx, dy], i) => hurt(run, f, dmg, {push: 260, dx, dy, src: 'scale', dry: i > 9}));
 }
 function lasso(run, h, sig, dt) {
   // Grown up, the streamer turns by itself while you stand.
   if (sig.big && h.v < 60) {
     if ((sig.whirl = (sig.whirl ?? 1) - dt * run.stat.rate * run.brisk * 1.3) <= 0) {
       sig.whirl = 1.7;
-      const R = 118 * sig.size * run.stat.size * run.wide, loop = Array.from({length: 26}, (_, i) => ({x: h.x + Math.cos(i / 26 * 6.283) * R, y: h.y + Math.sin(i / 26 * 6.283) * R})), inside = [];
+      const R = 134 * sig.size * run.stat.size * run.wide, loop = Array.from({length: 26}, (_, i) => ({x: h.x + Math.cos(i / 26 * 6.283) * R, y: h.y + Math.sin(i / 26 * 6.283) * R})), inside = [];
       near(run, h.x, h.y, R, f => inside.push(f));
       run.events.push({t: 'lasso', loop, x: h.x, y: h.y, n: inside.length});
       if (inside.length) run.tally.bursts++;
-      for (const f of inside) { f.held = Math.max(f.held || 0, 0.8); hurt(run, f, (26 + sig.dmg * 3.2) * sig.burst, {push: 170, dx: f.x - h.x, dy: f.y - h.y, src: 'lasso'}); }
+      for (const f of inside) { f.held = Math.max(f.held || 0, 0.8); hurt(run, f, (30 + sig.dmg * 3.8) * sig.burst, {push: 170, dx: f.x - h.x, dy: f.y - h.y, src: 'lasso'}); }
     }
   }
   const t = h.trail, last = t[t.length - 1], most = Math.round(64 * sig.size * run.stat.size * Math.max(1, h.v / RUN));

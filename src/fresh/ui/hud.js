@@ -4,6 +4,7 @@ import {BURST, MOST, RELICS, WAYS} from '../rules/goods.js';
 import {OPENS, STAY, askPrice, boxPrice, late, mealPrice, need, starsNow} from '../rules/run.js';
 import {LAST, TOWNS} from '../rules/towns.js';
 import {NAMED} from '../rules/foes.js';
+import {left} from '../rules/lords.js';
 import {chart} from '../view/map.js';
 import {edge} from './edge.js';
 import {face} from '../art.js';
@@ -96,7 +97,7 @@ export function openHud(art, hud, cut, onDeal) {
     // Three heads off within eight seconds stay off: how many so far, and how long is left for the rest.
     const off = L.id === 'thief' ? L.parts.filter(p => p.off && !p.gone) : [];
     set('race', off.length ? `${off.length}/3 ${Math.ceil(Math.min(...off.map(p => p.back)))}` : '', v => { E.race.hidden = !v; const [n, s] = v.split(' '); E.race.innerHTML = v ? `<b>${n}</b>${s}초 안에` : ''; });
-    set('lord', Math.round(L.hp / L.max * 300), v => { E.hurt.style.transform = `scaleX(${v / 300})`; });
+    set('lord', Math.round(left(L) * 300), v => { E.hurt.style.transform = `scaleX(${v / 300})`; });
     // Nine heads, nine beads: what is left of each, what is growing back, and what is gone for good.
     if (L.id === 'thief') L.parts.forEach((p, i) => { if (!i) return; const v = p.gone ? 'gone' : p.off ? `off${Math.round((1 - p.back / 8) * 20)}` : `on${Math.round(p.hp / p.max * 20)}`; set('head' + i, v, () => { const el = E.heads.children[i]; if (!el) return; el.className = p.gone ? 'gone' : p.off ? 'off' : ''; el.style.setProperty('--v', p.off ? 1 - p.back / 8 : p.hp / p.max); }); });
   }
@@ -131,11 +132,13 @@ export function openHud(art, hud, cut, onDeal) {
   // Where to go next: three arrows at the edge, white for somewhere new, gold for something you can buy, red for whoever is coming.
   function points(run, stage) {
     const h = run.hero, far = p => Math.hypot(p.x - h.x, p.y - h.y), first = list => list.reduce((a, b) => !a || far(b) < far(a) ? b : a, null);
-    const open = run.land.places.filter(p => !p.used && !p.gone), want = [], add = (p, hue, pic) => { if (p && want.length < 3 && !want.some(w => w.p === p)) want.push({p, hue, pic: pic || p.kind}); };
+    const open = run.land.places.filter(p => !p.used && !p.gone), want = [], add = (p, hue, pic) => { if (p && want.length < most && !want.some(w => w.p === p)) want.push({p, hue, pic: pic || p.kind}); };
+    let most = 3;
     if (run.boss && !run.boss.dead) add(run.boss, 'foe', `${run.boss.id}/0-0`);
     else {
-      const lead = first(run.foes.filter(f => f.chief && !f.dead));
-      if (lead) add(lead, 'foe', lead.quest || `${lead.kind}/0-0`);
+      const chiefs = run.foes.filter(f => f.chief && !f.dead), lead = first(chiefs);
+      // In a fight: whoever it is with, and one way out. While it takes aim its own mark on the ground points at it.
+      if (lead) { most = lead.state === 'aim' || lead.state === 'rush' ? 1 : 2; if (most > 1) for (const f of [lead, first(chiefs.filter(f => f !== lead))]) if (f) add(f, 'foe', f.quest || `${f.kind}/0-0`); }
       if (run.way2) add(run.way2, 'gate');
       const free = open.find(p => p.first);
       if (free) add(free, 'buy');
@@ -148,12 +151,12 @@ export function openHud(art, hud, cut, onDeal) {
       const it = want[i], w = stage.cam.w, hh = stage.cam.h;
       let show = !!it;
       if (it) {
-        const [x, y] = stage.screen(it.p.x, it.p.y), top = w > 700 ? 112 : hud.classList.contains('coming') && hh > 700 ? 288 : 206;
+        const [x, y] = stage.screen(it.p.x, it.p.y), top = w > 700 ? hh < 500 ? 84 : 112 : hud.classList.contains('coming') && hh > 700 ? 288 : 206;
         const inside = (x, y) => x > 0 && x < w && y > 60 && y < hh;
         // A lord is long: any of him in sight is enough.
         if (inside(x, y) || it.p.parts?.some(p => !p.gone && !p.off && inside(...stage.screen(p.x, p.y)))) show = false;
         else {
-          const cx = w / 2, dx = x - cx, dy = y - hh / 2, {x: at, y: up} = edge(dx, dy, w, hh, {top, touch: document.body.classList.contains('touch'), taken});
+          const cx = w / 2, dx = x - cx, dy = y - hh / 2, {x: at, y: up} = edge(dx, dy, w, hh, {top, touch: document.body.classList.contains('touch'), card: !E.wait.hidden, words: named || was.words, taken});
           if (E.chant.firstChild && Math.abs(at - cx) < 150 && Math.abs(up - chant.top - 24) < 60) show = false;
           taken.push({x: at, y: up});
           // The sign in front of you matters more than an arrow to somewhere else.
@@ -166,7 +169,12 @@ export function openHud(art, hud, cut, onDeal) {
       set('shown' + i, show, v => { el.hidden = !v; });
     });
   }
-  const hint = text => set('hint', text, v => { E.hint.hidden = !v; E.hint.textContent = v || ''; });
+  const hint = text => set('hint', text, v => { E.hint.hidden = !v; E.hint.textContent = v || ''; was.words = v ? around(E.hint) : null; });
+  // Where words stand for the time being, so that no arrow is put behind them. Turning the phone moves them.
+  const around = el => { const b = el.getBoundingClientRect(); return {y: b.top + b.height / 2, w: b.width / 2, h: b.height / 2}; };
+  let named = null, sign = null;
+  const beside = el => { sign = el; named = el && {y: el.offsetTop + el.offsetHeight / 2, w: el.offsetWidth / 2, h: el.offsetHeight / 2}; };
+  addEventListener('resize', () => { beside(sign); delete was.hint; });
   function say(text) { E.say.innerHTML = `<span>${text}</span>`; clearTimeout(say.t); say.t = setTimeout(() => { E.say.innerHTML = ''; }, 3000); }
   // What came out of a jar while you ran on: it slides in at the side and is gone again by itself.
   function found(run, m) {
@@ -179,6 +187,6 @@ export function openHud(art, hud, cut, onDeal) {
     E.found.append(el);
   }
   // What the crowd shouts between beats.
-  function chant(word, big) { chant.top = E.chant.offsetTop; const side = chant.side = -(chant.side || 1); E.chant.innerHTML = `<b class="${big ? 'big' : ''}" style="--x:${side * (big ? 0 : 26)}%;--r:${side * (big ? 3 : 9)}deg">${brush(word)}</b>`; clearTimeout(chant.t); chant.t = setTimeout(() => { E.chant.innerHTML = ''; }, 1200); }
-  return {label, hint, say, chant, found, jump: E.jump, onPause: act => press($('.pause', hud), act), forget: () => { for (const k in was) delete was[k]; E.chant.innerHTML = E.found.innerHTML = ''; }};
+  function chant(word, big) { if (hud.matches('.loud, .coming')) return; chant.top = E.chant.offsetTop; const side = chant.side = -(chant.side || 1); E.chant.innerHTML = `<b class="${big ? 'big' : ''}" style="--x:${side * (big ? 0 : 26)}%;--r:${side * (big ? 3 : 9)}deg">${brush(word)}</b>`; clearTimeout(chant.t); chant.t = setTimeout(() => { E.chant.innerHTML = ''; }, 1200); }
+  return {label, hint, beside, busy: () => !!tagAt || hud.matches('.loud, .coming, .named'), say, chant, found, jump: E.jump, onPause: act => press($('.pause', hud), act), forget: () => { for (const k in was) delete was[k]; E.chant.innerHTML = E.found.innerHTML = ''; }};
 }

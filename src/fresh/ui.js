@@ -10,8 +10,8 @@ import {called} from './rules/run.js';
 export function paper(art, onDeal) {
   const menu = $('#menu'), hud = $('#hud'), sheet = $('#sheet'), shout = $('#shout'), cut = cutter(art);
   const sheets = openSheets(art, sheet, cut), yard = openYard(art, menu, sheet, cut, sheets), strip = openHud(art, hud, cut, onDeal), end = openEnd(sheet, sheets);
-  const quiet = ms => { clearTimeout(quiet.t); quiet.t = setTimeout(() => { shout.innerHTML = ''; hud.classList.remove('loud', 'coming'); }, ms); };
-  const cry = (html, ms, how = '') => { shout.innerHTML = html; hud.classList.remove('loud', 'coming'); if (how) hud.classList.add(how); quiet(ms); };
+  const hush = () => { shout.innerHTML = ''; hud.classList.remove('loud', 'coming', 'named'); strip.beside(null); };
+  const cry = (html, ms, how) => { hush(); shout.innerHTML = html; hud.classList.add(how); clearTimeout(cry.t); cry.t = setTimeout(hush, ms); };
   return {
     ...sheets, ...yard, ...strip, ...end, menu, hud, sheet,
     // A weapon coming into its last form: a banner across the screen.
@@ -21,8 +21,10 @@ export function paper(art, onDeal) {
     call: (text, sub = '') => cry(`<div class="call"><strong>${brush(text)}</strong>${sub ? `<p>${sub}</p>` : ''}</div>`, 2400, 'loud'),
     // Coming into a village or one of its quarters.
     enter: (name, line, big) => cry(`<div class="enter${big ? ' big' : ''}"><strong>${brush(name)}</strong><p>${line}</p></div>`, 2700, 'coming'),
+    // A leader: its name and its habit in one small strip, clear of the fight.
+    foe: (name, line) => { $('.say', hud).textContent = ''; cry(`<div class="leader"><strong>${brush(name)}</strong><p>${line}</p></div>`, 2700, 'named'); strip.beside(shout.firstElementChild); },
     // A plain word when something outside the game went wrong.
     tell: text => cry(`<div class="enter"><p>${text}</p></div>`, 4200, 'coming'),
-    hush: () => { shout.innerHTML = ''; },
+    hush,
   };
 }

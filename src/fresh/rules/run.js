@@ -14,9 +14,9 @@ import {FOES, clampIn, late, spawner, stepFoes} from './foes.js';
 import {bounty} from './chiefs.js';
 import {stepLord, struck, summon} from './lords.js';
 import {stepSigns} from './signs.js';
-import {accept, offers} from './cards.js';
+import {accept, advise, offers} from './cards.js';
 import {mood, offerTals, firm, poise, shape, wear, wears} from './masks.js';
-import {arrive, cross, prizes, setOut} from './road.js';
+import {RAIN, arrive, cross, prizes, setOut} from './road.js';
 import {boxPrice, gather, more, take, visit, wares} from './village.js';
 
 export {FOES, NAMED, hatch, late} from './foes.js';
@@ -134,6 +134,12 @@ function nextMenu(run) {
 }
 // Somebody tapped the waiting cards.
 export function deal(run) { if (run.queue.some(m => m.kind === 'level')) { run.dealing = true; nextMenu(run); } }
+// A pile of cards taken at one go. It stops at a last form, which is a moment of its own. Says how many it took.
+export function sweep(run) {
+  let n = 0;
+  while (run.menu?.kind === 'level' && run.menu.options[0].kind !== 'grow') { choose(run, advise(run, run.menu.options)); n++; }
+  return n;
+}
 
 // ---- who is where
 function sort(run) {
@@ -159,7 +165,10 @@ export function closest(run, x, y, reach, skip) {
   let best = null, at = reach * reach;
   for (const f of run.foes) {
     if (f.dead || f.off || f.ally > 0 || f.body || skip?.includes(f.id)) continue;
-    const d = (f.x - x) ** 2 + (f.y - y) ** 2;
+    let d = (f.x - x) ** 2 + (f.y - y) ** 2;
+    if (d >= reach * reach) continue;
+    // Of many heads the one already hurt is finished first, or none would ever come off.
+    if (f.lord?.each) d *= 0.2 + 0.8 * f.hp / f.lord.each;
     if (d < at) { at = d; best = f; }
   }
   return best;
@@ -260,6 +269,12 @@ function met(run, f) {
   if (!run.met.includes(f.quest)) run.met.push(f.quest);
   run.events.push({t: 'met', id: f.quest, x: f.x, y: f.y});
 }
+// The drought ends: the rain goes out from where the last lord fell, and no ghost is left standing where it has been.
+function wash(run) {
+  const {x, y} = run.beaten, far = (RAIN - run.after) * 460, {pace} = run;
+  for (const f of run.foes) if (!f.dead && !f.boss && !(f.ally > 0) && Math.hypot(f.x - x, f.y - y) < far) hurt(run, f, 0, {gone: f.hp, dry: true, quiet: true});
+  run.pace = pace; // that was the rain's doing, and no record of yours
+}
 // What seeps in without a blow: no pause after it, and nothing to block.
 export function sap(run, dmg, by) {
   const h = run.hero;
@@ -354,6 +369,7 @@ export function step(run, input, dt = STEP) {
   visit(run, dt);
   spawner(run, dt);
   // A breath of rain before anybody asks what you want to do with a won night.
+  if (run.after > 0) wash(run);
   if (run.after > 0 && (run.after -= dt) <= 0) run.queue.push({kind: 'win', options: [{id: 'home'}, {id: 'stay'}]});
   if (run.over) run.menu = null; else nextMenu(run);
 }

@@ -8,7 +8,7 @@ import {AIR, LAND_FRAG, LAND_VERT, turf} from './soil.js';
 import {CELL, N, SIZE} from '../rules/land.js';
 import {AURA} from '../rules/chiefs.js';
 import {FOES, NIGHT, RUN, late} from '../rules/run.js';
-import {PAGE, followers} from '../rules/hero.js';
+import {PAGE, followers, stoneyard} from '../rules/hero.js';
 import {ZONES} from '../rules/towns.js';
 import {RELICS, WAYS} from '../rules/goods.js';
 
@@ -121,7 +121,7 @@ export function openStage(canvas, art) {
       case 'hit':
         if (!e.dot && stars < 5 && (e.crit || thick < 0.5 || Math.random() < 0.25)) { stars++; blow('star', e.x + R(-6, 6), e.y, e.crit ? 28 : 13, e.crit ? 0.24 : 0.15, {z: run.land.height(e.x, e.y) + R(12, 26), turn: R(0, 6), c: e.crit ? '#fff0b0' : '#ffffff'}); }
         if (e.big) { const m = nums.find(m => m.age < 0.22 && Math.abs(m.x - e.x) < 34 + thick * 40 && Math.abs(m.y - e.y) < 30 + thick * 34); if (m) { m.n += Math.round(e.n); m.crit ||= e.crit; if (e.crit) m.c = '#ffd23f'; break; } }
-        if (nums.length < 12 && !e.dot && e.big) nums.push({x: e.x + R(-9, 9), y: e.y, z: 34 + run.land.height(e.x, e.y), n: Math.max(1, Math.round(e.n)), age: 0, crit: e.crit, c: e.crit ? '#ffd23f' : '#ffffff'});
+        if (!e.dot && e.big && nums.length < (run.signs.some(s => s.shape === 'noose') ? 3 : 12)) nums.push({x: e.x + R(-9, 9), y: e.y, z: 34 + run.land.height(e.x, e.y), n: Math.max(1, Math.round(e.n)), age: 0, crit: e.crit, c: e.crit ? '#ffd23f' : '#ffffff'});
         break;
       case 'glance': blow('star', e.x + R(-10, 10), e.y, 16, 0.18, {z: run.land.height(e.x, e.y) + R(14, 30), turn: R(0, 6), c: '#b8c4cc'}); spray(still ? 0 : 3, () => ({x: e.x, y: e.y, z: run.land.height(e.x, e.y) + 22, vx: R(-150, 150), vy: R(-60, 60), vz: R(60, 190), life: R(0.16, 0.30), r: R(3, 6), c: '#dfe8ee', dab: 'spark'})); break;
       case 'fall': {
@@ -144,6 +144,8 @@ export function openStage(canvas, art) {
       case 'block': blow('enso', e.x, e.y, 80, 0.3, {lie: 1, c: '#ffe0b0'}); blow('star', e.x, e.y, 46, 0.22, {z: run.hero.z + 24}); break;
       case 'heal': spray(12, () => ({x: e.x + R(-16, 16), y: e.y, z: run.hero.z + R(0, 30), vz: R(40, 110), g: 0, life: R(0.4, 0.8), r: R(4, 9), c: '#ff8f9e', dab: 'spark', light: 0.7})); break;
       case 'freeze': spray(14, () => ({x: e.x + R(-16, 16), y: e.y, z: run.hero.z + R(0, 40), vx: R(-60, 60), vy: R(-60, 60), vz: R(20, 120), g: 100, life: R(0.4, 0.7), r: R(4, 9), c: '#9ff0e0', dab: 'spark', light: 0.8})); break;
+      case 'shatter': cam.shake = Math.min(1, cam.shake + 0.45); slam = 0.12; blow('enso', e.x, e.y, e.r, 0.4, {lie: 1, c: '#8ff5dc'}); blow('enso', e.x, e.y, e.r * 0.62, 0.32, {lie: 1, c: '#e8fff8', wait: 0.03}); lamp_(e.x, e.y, 14, e.r * 1.5, '#6ff0d0', 0.3);
+        e.all.forEach((p, i) => { const z = run.land.height(p.x, p.y), a = Math.atan2(p.y - e.y, p.x - e.x); if (i % 2) blow('cloud', p.x, p.y, 24, 0.42, {z: z + 8, c: '#b9d6cf'}); spray(4, () => { const w = a + R(-0.8, 0.8), v = R(120, 380); return {x: p.x, y: p.y, z: z + R(6, 26), vx: Math.cos(w) * v, vy: Math.sin(w) * v, vz: R(120, 380), life: R(0.4, 0.8), r: R(6, 13), sprite: 'b/shard', turn: R(0, 6), spin: R(-9, 9), drag: 1.8}; }); }); break;
       case 'lasso': marks.push({loop: e.loop, x: e.x, y: e.y, life: 0.42, age: 0}); cam.shake = Math.min(1, cam.shake + Math.min(0.5, e.n * 0.03)); break;
       case 'slam': cam.shake = 1; blow('enso', e.x, e.y, 170, 0.45, {lie: 1, c: '#ffd9a0'}); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; blow('cloud', e.x + Math.cos(a) * 96, e.y + Math.sin(a) * 96, 34, 0.5, {c: '#e6d6ae', wait: R(0, 0.06)}); } break;
       case 'tier': cam.shake = 1; spray(60, () => { const a = R(0, 6.3); return {x: e.x, y: e.y, z: run.land.height(e.x, e.y) + R(10, 70), vx: Math.cos(a) * R(60, 420), vy: Math.sin(a) * R(60, 420), vz: R(90, 460), life: R(0.6, 1.1), r: R(8, 22), c: Math.random() < 0.5 ? '#ff8a2a' : '#3a2626', dab: 'disc'}; }); break;
@@ -231,12 +233,21 @@ export function openStage(canvas, art) {
   const FLASHY = {foxpop: 2, star: 2, petal: 2, petal2: 2, petal3: 2, zap: 2, coin: 2, enso: 4};
   // Every warning is the same thing: a crimson patch that fills up inside a bright edge. When it is full, it lands.
   const mark = (which, x, y, rx, ry, c, turn = 0) => cut('ring', which, x, y, rx, ry, c, turn);
-  function patch(x, y, r, k) { const pulse = still ? 1 : 0.86 + 0.14 * Math.sin(clock * 22); mark(MARK.disc, x, y, r * 1.06, r * 1.06 * FLAT, rgba(pulse, pulse, pulse)); mark(MARK.fill, x, y, r * 1.06 * k, r * 1.06 * k * FLAT, rgba(1, 1, 1, 0.5 + 0.5 * k)); }
+  // Whatever is burning underneath is put out first, so the red is red on any ground.
+  const murk = (a = 0.5 + 0.26 * din) => rgba(0.05, 0, 0.02, a), bed = (x, y, rx, ry, a) => daub('soft', x, y, rx * 1.45, ry * 1.45, murk(a));
+  function patch(x, y, r, k) { bed(x, y, r, r * FLAT); const pulse = still ? 1 : 0.86 + 0.14 * Math.sin(clock * 22); mark(MARK.disc, x, y, r * 1.06, r * 1.06 * FLAT, rgba(pulse, pulse, pulse)); mark(MARK.fill, x, y, r * 1.06 * k, r * 1.06 * k * FLAT, rgba(1, 1, 1, 0.5 + 0.5 * k)); }
   function lane(x, y, a, l, wide, k) {
+    daub('soft', x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2, l * 0.62, wide * 1.7, murk(), 0, a);
     const c = Math.cos(a), v = Math.sin(a), w = wide / 0.88, end = Math.min(l * 0.4, w * 1.1), pulse = still ? 1 : 0.86 + 0.14 * Math.sin(clock * 22), strip = (which, from, to, o, u0 = 0.04, u1 = 0.96) => { const d = cell('ring', which), m = d[2] - d[0]; q.add(3, x, y, from, -w, to, w, c, v, d[0] + m * u0, d[1], d[0] + m * u1, d[3], o); };
     const base = rgba(pulse, pulse, pulse); strip(MARK.lane, 0, l - end, base); strip(MARK.end, l - end, l + w * 0.25, base, 0.02, 1);
     if (k > 0) { const o = 0.55 + 0.45 * k; strip(MARK.rush, 0, (l - end * 0.3) * k, rgba(o, o, o, o)); }
     for (let i = 0, n = Math.max(2, Math.round(l / 62)); i < n; i++) { const t = ((i + (still ? 0.5 : clock * 1.5 % 1)) / n), p = t * (l - end * 0.6), g = Math.min(1, t * 5, (1 - t) * 5); mark(MARK.chevron, x + c * p, y + v * p, wide * 0.75, wide * 0.75, rgba(g, g, g, g), a); }
+  }
+  // The gap in the ring, and which way to run through it: gold, because nothing gold ever hurts.
+  function leave(s, y, k) {
+    const c = Math.cos(s.a), v = Math.sin(s.a) * FLAT, a = Math.atan2(v, c), l = Math.hypot(c, v), from = s.r * 0.42, to = s.r * 1.62;
+    daub('soft', s.x + c * s.r * 1.02, y + v * s.r * 1.02, s.r * 0.86 * l, 70, rgba(1, 0.70, 0.20, 0.75), 0.3, a);
+    for (let i = 0; i < 4; i++) { const t = (i + (still ? 0.5 : clock * 1.9 % 1)) / 4, q = from + (to - from) * t, g = Math.min(1, t * 6, (1 - t) * 5), one = (d, w, tone) => mark(MARK.chevron, s.x + c * (q + d), y + v * (q + d), w, w, tone, a), dark = rgba(0.30 * g, 0.12 * g, 0, 0.85 * g), gold = rgba(g, 0.95 * g, 0.62 * g, g); one(-5, 74, dark); one(5, 74, dark); one(-3, 66, gold); one(0, 66, gold); one(3, 66, gold); }
   }
   const heat = [];
   function warnings(seen) {
@@ -257,15 +268,18 @@ export function openStage(canvas, art) {
   }
   // Your own light may never fill the screen: a flash stops growing at a hand's breadth, and while a lord is up all of it is drawn half through.
   const soften = (c, a) => ((c >>> 24) * a << 24 | c & 0xffffff) >>> 0;
+  // Whatever of yours lies across ground that is about to be struck is drawn thinner still.
+  const across = b => { for (let i = 0; i < hot.length; i += 3) if (Math.hypot(b.x - hot[i], b.y - hot[i + 1]) < hot[i + 2] + b.r * 0.6) return true; return false; };
   function strike(b) {
     if (b.age < 0) return;
+    const quiet = Math.min(hold, hot.length && across(b) ? 0.42 : 1);
     // With motion reduced the bright first frames are left out and the shape itself starts at once.
     const f = Math.max(dim ? FLASHY[b.name] ?? 0 : 0, Math.min(FRAMES - 1, b.age / b.life * FRAMES | 0)), y = Y(b.y, b.z);
     // The fire arrow goes up out of one ghost and comes down on the next.
     if (b.name === 'dart') { const t = b.age / b.life, up = v => 96 * Math.sin(v * Math.PI), pos = v => [b.from.x + (b.x - b.from.x) * v, Y(b.from.y + (b.y - b.from.y) * v, run.land.height(b.from.x, b.from.y) + up(v))], [x0, y0] = pos(t), [x1, y1] = pos(t + 0.02); { const a = Math.atan2(y1 - y0, x1 - x0); cut('ember', clock * 24 % FRAMES, x0 - Math.cos(a) * b.r * 0.3, y0 - Math.sin(a) * b.r * 0.3, b.r * 1.5, b.r * 1.2, b.c, a); put('table', 0, 'b/arrow', x0, y0, 0.55, {turn: a}); } return; }
-    if (b.from) { const name = {pillar: 'bolt', leap: 'ember'}[b.name] || b.name, y0 = Y(b.from.y, run.land.height(b.from.x, b.from.y) + 18), y1 = Y(b.y, b.z + 8), l = Math.hypot(b.x - b.from.x, y1 - y0); cut(name, f, (b.x + b.from.x) / 2, (y0 + y1) / 2, l / 2, b.r + l * 0.028, b.c, Math.atan2(y1 - y0, b.x - b.from.x)); }
+    if (b.from) { const name = {pillar: 'bolt', leap: 'ember'}[b.name] || b.name, y0 = Y(b.from.y, run.land.height(b.from.x, b.from.y) + 18), y1 = Y(b.y, b.z + 8), l = Math.hypot(b.x - b.from.x, y1 - y0); cut(name, f, (b.x + b.from.x) / 2, (y0 + y1) / 2, l / 2, b.r + Math.min(9, l * 0.028) * (1 - 0.4 * din), quiet < 1 ? soften(b.c, quiet) : b.c, Math.atan2(y1 - y0, b.x - b.from.x)); }
     else if (b.name === 'briar') { const t = b.age / b.life, up = t < 0.16 ? 1.12 * Math.sin(t / 0.16 * 1.571) : t < 0.7 ? 1 + 0.12 * Math.max(0, 1 - (t - 0.16) * 6) : Math.max(0, 1 - (t - 0.7) / 0.3) ** 0.7; if (up > 0.02) put('table', 0, 'b/briar', b.x, y + b.r * 0.12, b.r / 46, {sx: 0.85 + 0.15 * up, sy: up, flash: Math.max(0, 0.55 - t * 3)}); }
-    else { const r = b.name === 'star' ? Math.min(b.r, meek < 1 ? 46 : 78) : b.r; cut(b.name, f, b.x, y, r, r * (b.lie ? FLAT : 1), quiet < 1 ? soften(b.c, quiet) : b.c, b.lie ? 0 : b.turn); }
+    else { const r = b.name === 'star' ? Math.min(b.r, loud(78, 46)) : b.r; cut(b.name, f, b.x, y, r, r * (b.lie ? FLAT : 1), quiet < 1 ? soften(b.c, quiet) : b.c, b.lie ? 0 : b.turn); }
   }
 
   // ---- one frame. While a lord is up the camera leans his way, less when that would push you up under the words at the top.
@@ -294,7 +308,11 @@ export function openStage(canvas, art) {
     // How thick the crowd is. The thicker, the quieter each ghost is drawn, so you and the shots stand out.
     thick = Math.max(0, Math.min(1, (run.foes.length - 50) / 200));
     // Your own fires burn low while a lord is up, so that his are the ones you see.
-    meek = run.boss && !run.boss.dead ? 0.6 : 1; quiet = meek < 1 ? 0.5 : 1 - 0.3 * Math.min(1, Math.max(0, blows.length - 40) / 60);
+    // The same, for as long as it lasts, while a leader takes aim, and a little of it for anything else red.
+    const hush = run.boss && !run.boss.dead ? 1 : run.signs.reduce((n, s) => s.soft ? n : Math.max(n, s.of?.chief ? 0.85 : 0.4), 0);
+    tame += (hush - tame) * Math.min(1, dt * (hush > tame ? 12 : 3));
+    if (!hush && tame < 0.02) tame = 0;
+    meek = 1 - 0.4 * tame; din = Math.min(1, Math.max(thick * 0.6, blows.length / 50)); hold = Math.min(1 - 0.5 * tame, 1 - 0.3 * Math.min(1, Math.max(0, blows.length - 40) / 60));
 
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(...AIR[run.town].haze, 1);
@@ -311,12 +329,13 @@ export function openStage(canvas, art) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     // On the grass
+    expose();
     for (const p of L.props) if (p.kind === 'mat') { const y = Y(p.y, p.z); if (seen(p.x, y, 220)) put('table', 0, p.kind, p.x, y); }
     const puddles = [];
     for (const z of run.zones) {
       const y = Y(z.y, L.height(z.x, z.y));
       if (!seen(z.x, y, 90)) continue;
-      const a = Math.min(1, z.life * 2.2) * (z.kind === 'syrup' ? meek < 1 ? 0.45 : Math.max(0.42, Math.min(1, 66 / z.r)) : 1); // the wider it spreads the thinner it is, or it would be all there is to see
+      const a = Math.min(1, z.life * 2.2) * (z.kind === 'syrup' ? Math.min(loud(1, 0.45), Math.max(0.42, Math.min(1, 66 / z.r))) : 1); // the wider it spreads the thinner it is, or it would be all there is to see
       if (z.kind === 'syrup') puddles.push([z.x, y, z.r * 1.32 * (z.x * 7 & 1 ? -1 : 1), z.r * 1.32 * FLAT * (z.y * 5 & 1 ? -1 : 1), a]);
       else if (z.kind === 'rot') { const wide = z.r * 1.3; mark(MARK.rot, z.x, y, wide * (z.x * 7 & 1 ? -1 : 1), wide * FLAT, rgba(a, a, a, a)); }
       else if (z.kind === 'breath') lights.push(z.x + Math.cos(z.a) * z.r * 0.5, y + Math.sin(z.a) * z.r * 0.4, z.r * 1.7, 0.55 * a, 0.16 * a, 0.03 * a);
@@ -399,7 +418,7 @@ export function openStage(canvas, art) {
     // Whoever rules the place is never lost in the dark.
     if (run.boss && !run.boss.dead) { const b = run.boss, w = 14 * Math.sin(clock * 9), [r, g, u] = GLOW[b.id]; b.parts.forEach((p, i) => { if (p.off || p.gone || i % 3 && !p.body) return; const y = Y(p.y, L.height(p.x, p.y)); if (seen(p.x, y, 300)) lit(p.x, y - 20, (p.body ? 460 : i ? 230 : 340) + w, r, g, u); }); }
     for (let i = 0; i < lights.length; i += 6) lit(lights[i], lights[i + 1], lights[i + 2], lights[i + 3], lights[i + 4], lights[i + 5]);
-    for (const b of bits) if (b.lamp) { const c = parseInt(b.c.slice(1), 16), a = (1 - b.age / b.life) * (meek < 1 ? 0.4 : 1); lit(b.x, Y(b.y, b.z), b.r2 * 2.4, (c >> 16) / 255 * a * 0.42, (c >> 8 & 255) / 255 * a * 0.42, (c & 255) / 255 * a * 0.42); }
+    for (const b of bits) if (b.lamp) { const c = parseInt(b.c.slice(1), 16), a = (1 - b.age / b.life) * loud(1, 0.4); lit(b.x, Y(b.y, b.z), b.r2 * 2.4, (c >> 16) / 255 * a * 0.42, (c >> 8 & 255) / 255 * a * 0.42, (c & 255) / 255 * a * 0.42); }
     q.flush(view, tex);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -432,11 +451,13 @@ export function openStage(canvas, art) {
     for (const m of marks) if (m.dab || m.hang) ring(m, 0.35);
     if (h.kind === 'sangmo') { trail(h, 0.5); whirl(h); }
     if (h.kind === 'rabbit') rain();
-    if (h.kind === 'haetae' && settled > 0.05) { const r = 124 * run.arms[0].size, y = Y(h.y, gz) + 2; for (let i = 0; i < 2; i++) { const p = (clock * 0.7 + i * 0.5) % 1; daub('ring', h.x, y, r * p, r * p * FLAT, rgba(0.45, 1, 0.86, 0.7 * (1 - p) * settled), 0.6); } daub('thin', h.x, y, r * 1.03, r * 1.03 * FLAT, rgba(0.50, 1, 0.88, 0.6 * settled), 0.5); }
+    if (h.kind === 'haetae' && settled > 0.05) { const r = stoneyard(run) * 1.03, y = Y(h.y, gz) + 2; for (let i = 0; i < 2; i++) { const p = (clock * 0.7 + i * 0.5) % 1; daub('ring', h.x, y, r * p, r * p * FLAT, rgba(0.45, 1, 0.86, 0.7 * (1 - p) * settled), 0.6); } daub('thin', h.x, y, r * 1.03, r * 1.03 * FLAT, rgba(0.50, 1, 0.88, 0.6 * settled), 0.5); }
     for (const n of nums) number(n);
     // What is about to hurt you, you, then what is already in the air: always on top, whatever is going on underneath.
     warnings(seen);
+    for (const [s, y] of heat) if (s.shape !== 'noose') bed(s.x + Math.cos(s.a) * s.r * 0.5, y + Math.sin(s.a) * s.r * 0.5 * FLAT, s.r * 0.55, s.r * 0.5, 0.5);
     if (heat.length) { q.flush(view, tex); for (const [s, y, k] of heat) danger.draw(view, s, y, k, still ? 0 : clock); }
+    for (const [s, y, k] of heat) if (s.shape === 'noose') leave(s, y, k);
     ghost?.();
     for (const s of run.signs) if (s.thrown) (s.rock ? lob : gout)(s);
     if (wetness > 0.02) shower();
@@ -447,16 +468,28 @@ export function openStage(canvas, art) {
   let ghost = null;
   // How far each standing thing reaches up, and how wide it is up there, so that you are never lost behind one.
   const TALL = {house: [170], spring: [80], scarecrow: [110], peddler: [160], mortar: [110], dolmen: [150], lantern: [110], jar: [80], well: [120], shrine: [260], ginkgo: [270], jangseung: [130], tavern: [170], stall: [150], bamboo: [190], pagoda: [177], stonelamp: [96], boat: [70, 100], willow: [220, 110], totem: [100], rampart: [84, 52], banner: [130, 50], deadtree: [200, 80], beaconfire: [120], gatehouse: [220, 130], captive: [120], pass: [120, 100], reedbed: [110, 70], silvergrass: [90, 60]};
+  // Nor is a leader, nor the ground it is about to strike. Every shape is taken as a few rounds: x, y and how far.
+  const bare = [], hot = [];
+  const cone = (to, s) => to.push(s.x + Math.cos(s.a) * s.r * 0.6, s.y + Math.sin(s.a) * s.r * 0.6, s.r * 0.5);
+  const spread = (to, s, from, step, k) => { if (s.shape === 'road') for (let d = from; d < s.l; d += step) to.push(s.x + Math.cos(s.a) * d, s.y + Math.sin(s.a) * d, s.w / 2); else if (s.shape === 'fan') cone(to, s); else to.push(s.x, s.y, s.r * k); };
+  function expose() {
+    bare.length = hot.length = 0;
+    for (const s of run.signs) if (!s.soft) { spread(hot, s, s.w / 2, s.w, 1); spread(bare, s, 40, 90, 0.8); }
+    for (const f of run.foes) if (f.chief || f.lord && !f.off) bare.push(f.x, f.y, f.r);
+    for (const z of run.zones) if (z.foul && z.fan) cone(bare, z);
+    bare.push(run.hero.x, run.hero.y, 0);
+  }
+  const hidden = (p, tall, wide) => { for (let i = 0; i < bare.length; i += 3) if (bare[i + 1] - bare[i + 2] < p.y && bare[i + 1] + bare[i + 2] > p.y - tall / FLAT && Math.abs(bare[i] - p.x) < wide + bare[i + 2] * 0.6) return true; return false; };
   const SWAY = {bamboo: 0.018, willow: 0.012, reedbed: 0.03, silvergrass: 0.034, banner: 0.02};
   const KINDS = [
     (p, y) => {
       const wait = p.stay ? 1 + Math.sin(clock * 34) * 0.02 : 1;
       let name = p.kind;
       if (p.used) name = {jar: 'jar-open', dolmen: 'dolmen-open', grave: 'grave-open'}[p.kind] || p.kind;
-      const [tall, wide = (p.r || 40) + 30] = TALL[p.kind] || [0], h = run.hero, hides = tall && h.y < p.y && h.y > p.y - tall / FLAT && Math.abs(h.x - p.x) < wide;
-      p.fade = (p.fade ?? 1) + ((hides ? 0.4 : 1) - (p.fade ?? 1)) * 0.12;
-      const spent = p.used && (p.kind === 'shrine' || p.kind === 'mortar' || p.kind === 'well') ? 0.62 : 1;
-      put('table', 0, name, p.x, y, p.k || 1, {sx: wait, sy: 2 - wait, c: rgba(spent, spent, spent, p.fade), flip: p.flip && p.kind !== 'rampart' && p.kind !== 'pass', turn: SWAY[p.kind] ? Math.sin(clock * 0.9 + p.x * 0.01) * SWAY[p.kind] : 0});
+      const [tall, wide = (p.r || 40) + 30] = TALL[p.kind] || [0];
+      p.fade = (p.fade ?? 1) + ((p.kind === 'dolmen' && p.used ? 1 : tall && hidden(p, tall, wide) ? 0.4 : 1) - (p.fade ?? 1)) * 0.12;
+      const spent = p.used && (p.kind === 'shrine' || p.kind === 'mortar' || p.kind === 'well') ? 0.62 : 1, pit = p.kind === 'dolmen' && p.used; // the embers down there have gone out: red on the ground means one thing only
+      put('table', 0, name, p.x, y, p.k || 1, {sx: wait, sy: 2 - wait, c: pit ? rgba(0.32, 0.38, 0.42, p.fade) : rgba(spent, spent, spent, p.fade), flip: p.flip && p.kind !== 'rampart' && p.kind !== 'pass', turn: SWAY[p.kind] ? Math.sin(clock * 0.9 + p.x * 0.01) * SWAY[p.kind] : 0});
       if (p.kind === 'pass') gate(p, y);
       if (p.kind === 'sotdae' && run.foes.some(f => f.kind === 'yagwang')) put('table', 0, 'b/strainer', p.x + 24, y - 74, 0.8, {turn: Math.sin(clock * 1.9 + p.x) * 0.1});
       if (p.kind === 'sotdae' && !p.used) { const a = Math.sin(clock * 1.6 + p.x) * 0.10, top = y - 132, at = y - p.perch * RISE, l = at - top; daub('white', p.x + Math.sin(a) * l * -0.5, (top + at) / 2 - 6, 0.9, Math.max(4, l / 2), rgba(0.80, 0.66, 0.42), 0, a); put('table', 0, 'b/fortune', p.x - Math.sin(a) * l, at + 4, 0.92, {turn: a, glow: 0.2}); }
@@ -474,12 +507,13 @@ export function openStage(canvas, art) {
       else if (f.kind === 'bulga') { frame = f.state === 'eat' || f.state === 'aim' ? 0 : (step * 6 | 0) % 4; if (f.state === 'eat') { const b = Math.abs(Math.sin(clock * 11)); sy = 0.94 + b * 0.08; sx = 1.05 - b * 0.06; } if (f.state === 'aim') { sx = 1.10; sy = 0.92; } }
       else if (f.kind === 'yagwang') { frame = f.state === 'count' ? 0 : (step * 13 | 0) % 4; up = f.state === 'count' ? 0 : Math.abs(Math.sin(step * 13)) * 7; }
       else if (f.kind === 'drowned') { sy = 1 - (f.puff || 0) * 0.22; sx = 1 + (f.puff || 0) * 0.2; }
-      const t = f.big ? 1 : 1 - thick * 0.32, c = f.ally > 0 ? rgba(0.62, 0.92, 1) : f.stone > 0 ? rgba(0.45, 0.55, 0.56) : f.frost > 0 ? rgba(0.58 * t, 0.86 * t, Math.min(1, 1.15 * t)) : f.slow > 0 ? rgba(0.92 * t, 0.85 * t, 0.68 * t) : rgba(t * 0.96, t * 0.98, Math.min(1, t * 1.06));
+      // Whoever is close stands in the light you carry: full in colour, with a warm edge. The rest are a cold mass behind them, and you can see where one ends and the other begins.
+      const by = f.big ? 1 : Math.max(0, Math.min(1, (270 - Math.hypot(f.x - run.hero.x, f.y - run.hero.y)) / 170)), t = 1 - thick * 0.52 * (1 - by), c = f.ally > 0 ? rgba(0.62, 0.92, 1) : f.stone > 0 ? rgba(0.45, 0.55, 0.56) : f.frost > 0 ? rgba(0.58 * t, 0.86 * t, Math.min(1, 1.15 * t)) : f.slow > 0 ? rgba(0.92 * t, 0.85 * t, 0.68 * t) : rgba(t * 0.96, t * 0.98, Math.min(1, t * 1.06));
       if (f.elite) daub('thin', f.x, y, f.r * 1.5, f.r * 1.5 * FLAT, rgba(1, 0.80, 0.25, 0.95), 0.4);
       if (f.elite && f.soft > 1) { const p = (clock * 1.8) % 1; daub('disc', f.x, y, f.r * 1.46, f.r * 1.46 * FLAT, rgba(1, 0.86, 0.36, 0.22 + 0.10 * Math.sin(clock * 12)), 0.6); daub('thin', f.x, y, f.r * (1.5 + p * 0.7), f.r * (1.5 + p * 0.7) * FLAT, rgba(1, 0.92, 0.55, 1 - p), 0.7); }
       if (f.kind === 'wisp') { frame = clock * 9 + f.id & 1; daub('soft', f.x, y - up - 10, 34 * k, 34 * k, rgba(0.42, 0.30, 1, 0.42), 1); }  // a cold flame with a skull in it
-      put('table', 0, `${f.kind}/${frame}-${d}`, f.x - 0.5, y - up - (f.elite ? 1.9 : 1.15), k, {sx, sy, flip, c: f.elite ? rgba(1, 0.80, 0.30, 0.9) : rgba(0.56, 0.78, 0.98, 0.46 + thick * 0.16), flash: 1});
-      put('table', 0, `${f.kind}/${frame}-${d}`, f.x, y - up, k, {sx, sy, flip, c, flash: f.stone > 0 ? 0.24 : f.flash * (f.big ? 0.5 : 0.62 - thick * 0.42)});
+      put('table', 0, `${f.kind}/${frame}-${d}`, f.x - 0.5, y - up - (f.elite ? 1.9 : 1.15), k, {sx, sy, flip, c: f.elite ? rgba(1, 0.80, 0.30, 0.9) : rgba(0.56 + 0.44 * by, 0.78 + 0.08 * by, 0.98 - 0.36 * by, 0.46 - thick * 0.18 * (1 - by) + by * (0.30 + thick * 0.16)), flash: 1});
+      put('table', 0, `${f.kind}/${frame}-${d}`, f.x, y - up, k, {sx, sy, flip, c, flash: f.stone > 0 ? 0.24 : (f.big ? 0 : by * 0.07) + f.flash * (f.big ? 0.5 : 0.62 - thick * 0.42)});
       // Beguiled: a cold flame over its head says whose side it is on now, and burns down with the time it has left.
       if (f.ally > 0) { const g = 9 + 5 * Math.min(1, f.ally / 5); cut('wisp', (clock * 14 + f.id) % FRAMES, f.x, y - up - f.r * 2.5 - 12, g, g, 0xffffffff); }
       if (f.tags > 0) for (let i = 0; i < Math.min(f.tags, 5); i++) put('table', 0, 'b/tag', f.x + (i - (Math.min(f.tags, 5) - 1) / 2) * (f.big ? 13 : 9), y - up - f.r * (f.big ? 2.7 : 2.3) - 8, f.big ? 0.95 : 0.72, {turn: Math.sin(clock * 5 + f.id + i) * 0.14});
@@ -503,7 +537,7 @@ export function openStage(canvas, art) {
       else if (s.kind === 'orb') { daub('soft', s.x, y, 15, 13, hex(FIVE[s.c], 0.5), 1); put('table', 0, 'b/orb' + s.c, s.x, y, 0.42, {glow: 0.4}); }
       // A paper soul, hurrying off after the living.
       else if (s.kind === 'soul') { daub('soft', s.x, y - 6, 24, 24, rgba(0.35, 0.66, 1, 0.55), 1); put('table', 0, 'b/soul', s.x, y - 6 + Math.sin(s.age * 11 + s.spin) * 4, 0.52, {turn: Math.sin(s.age * 9) * 0.24 + (s.vx > 0 ? 0.16 : -0.16), flip: s.vx < 0, glow: 0.35}); }
-      else if (s.kind === 'bead') { const g = k * 15; daub('soft', s.x, y - 6, g * 2.6, g * 2.3, rgba(0.35, 0.80, 1, 0.55), 1); cut('ember', (clock * 24 + s.spin) % FRAMES, s.x - Math.cos(a) * g * 0.9, y - 6 - Math.sin(a) * g * 0.9, g * 2.1, g * 1.6, rgba(0.42, 0.82, 1, 0.9), a); put('table', 0, 'b/bead', s.x, y - 6, k * 0.95, {turn: clock * 5, glow: 0.3}); }
+      else if (s.kind === 'bead') { const g = Math.min(26, k * 15), v = loud(1, 0.35) * (1 - 0.4 * din); daub('soft', s.x, y - 6, g * 2.4, g * 2.1, rgba(0.16 * v, 0.50 * v, 0.80 * v, 0.55 * v), 1); cut('ember', (clock * 24 + s.spin) % FRAMES, s.x - Math.cos(a) * g * 0.9, y - 6 - Math.sin(a) * g * 0.9, g * 2.1, g * 1.6, soften(rgba(0.42, 0.82, 1, 0.9), meek), a); put('table', 0, 'b/bead', s.x, y - 6, k * 0.95, {turn: clock * 5, glow: 0.3}); }
       else if (s.kind === 'syrup') put('table', 0, 'b/drip', s.x, y, 0.75, {turn: T, c: dim});
     },
     () => {},
@@ -516,7 +550,7 @@ export function openStage(canvas, art) {
       // A dark halo, and lantern light along the upper edge only: all the way round it reads as a sticker.
       const thin = run.veil > 0 ? 0.52 + 0.08 * Math.sin(clock * 5) : 1;
       ghost = () => {
-        daub('soft', x, y - 26 * s, 58 * s, 56 * s, rgba(0.02, 0.05, 0.09, Math.max(meek < 1 ? 0.72 : 0, 0.30 + thick * 0.40) * thin));
+        daub('soft', x, y - 26 * s, 58 * s, 56 * s, rgba(0.02, 0.05, 0.09, Math.max(0.72 * tame, 0.30 + thick * 0.40) * thin));
         for (let i = 0; i < 5; i++) put(heroKind, 1, name, x + Math.cos(3.3 + i * 0.68) * 1.15, y + 1 + Math.sin(3.3 + i * 0.68) * 1.25, s, {...pose, flash: 1, c: rgba(1, 0.90, 0.68, thin < 1 ? 0.5 : h.kind === 'haetae' && h.body < 0.6 ? 0.2 : 0.30)});
         put(heroKind, 1, name, x, y + 1, s, {...pose, flash: hurt > 0.7 ? 0 : blink, c: hurt > 0.7 ? rgba(1, 0.40, 0.34, thin) : rgba(1, 1, 1, thin)});
         if (run.tals.length) masks(h, name, d, x, y + 1, s, lean, thin);
@@ -546,7 +580,7 @@ export function openStage(canvas, art) {
   // A can of embers leaves a long streak of fire, the way a slow camera sees it.
   function swing(e, h) {
     const z = run.land.height(h.x, h.y) + 20, dx = e.x - h.x, dy = e.y - h.y, back = Math.sign(dx * Math.sin(e.w) - dy * Math.cos(e.w)) || 1;
-    for (let i = meek < 1 ? 2 : 5; i > 0; i--) { const a = -back * i * 0.15, c = Math.cos(a), t = Math.sin(a), g = (1 - i / 6.5) * meek; fire(h.x + dx * c - dy * t, Y(h.y + dx * t + dy * c, z) + e.r * 0.4, e.r * 0.8 * g, e.r * 1.1 * g, e.w + i); }
+    for (let i = tame > 0.5 ? 2 : 5; i > 0; i--) { const a = -back * i * 0.15, c = Math.cos(a), t = Math.sin(a), g = (1 - i / 6.5) * meek; fire(h.x + dx * c - dy * t, Y(h.y + dx * t + dy * c, z) + e.r * 0.4, e.r * 0.8 * g, e.r * 1.1 * g, e.w + i); }
     const y = Y(e.y, z), f = Math.sin(clock * 21 + e.x) * 0.12;
     fire(e.x, y + e.r * 0.5, e.r * 0.95 * meek, e.r * (1.35 + f) * meek, e.w || 0);
   }
@@ -572,7 +606,8 @@ export function openStage(canvas, art) {
   }
   // Ground that still burns you: the same crimson as a warning, for as long as it does.
   function singe(z, y) { const g = Math.min(1, z.life * 2), pulse = still ? 0.9 : 0.8 + 0.2 * Math.sin(clock * 9 + z.x); mark(MARK.fill, z.x, y, z.r * 1.06, z.r * 1.06 * FLAT, rgba(0.8 * g, 0.8 * g, 0.8 * g, 0.8 * g)); mark(MARK.disc, z.x, y, z.r * 1.06, z.r * 1.06 * FLAT, rgba(pulse * g, pulse * g, pulse * g, g)); }
-  let meek = 1, quiet = 1;
+  let tame = 0, meek = 1, hold = 1, din = 0;
+  const loud = (free, held) => free + (held - free) * tame;
   function small(z, y) { const g = Math.min(1, z.life * 3) * z.r / 24 * meek; fire(z.x - z.r * 0.36, y, 13 * g, 17 * g, z.x); fire(z.x + z.r * 0.30, y + 4, 16 * g, 23 * g, z.y); }
   function gauge(h, z, v, c) {
     const n = 22, y = Y(h.y, z) + 2, on = Math.round(n * v);
@@ -589,7 +624,7 @@ export function openStage(canvas, art) {
     if (settled < 0.03) return;
     const y = Y(h.y, run.land.height(h.x, h.y)) + 2, k = settled;
     if (h.kind === 'haetae') {
-      const r = 124 * sig.size;
+      const r = stoneyard(run) * 1.03;
       // His weight goes into the ground: it darkens, splits, and what is under it shines through.
       daub('soft', h.x, y, r * 1.12, r * 1.12 * FLAT, rgba(0.03, 0.08, 0.09, 0.62 * k)); daub('soft', h.x, y, r * 0.8, r * 0.8 * FLAT, rgba(0.12, 0.62, 0.58, 0.30 * k), 1);
       for (let i = 0; i < 9; i++) {
@@ -664,7 +699,7 @@ export function openStage(canvas, art) {
   }
   function whirl(h) {
     if (settled < 0.05) return;
-    const sig = run.arms[0], R = 118 * sig.size * run.stat.size * run.wide * settled, pull = Math.max(0, 1 - (sig.whirl ?? 1) * 2.2), pts = [], n = 54;
+    const sig = run.arms[0], R = 134 * sig.size * run.stat.size * run.wide * settled, pull = Math.max(0, 1 - (sig.whirl ?? 1) * 2.2), pts = [], n = 54;
     for (let i = 0; i < n; i++) { const q = i / (n - 1), a = -clock * 7.5 + q * 10.4, r = R * (0.12 + 0.88 * q ** 0.8) * (1 + pull * 0.12); pts.push({x: h.x + Math.cos(a) * r, y: h.y + Math.sin(a) * r}); }
     const lift = 34;
     strand(pts, 6.6, rgba(0.02, 0.04, 0.08, 0.40 * settled), 0, 4);

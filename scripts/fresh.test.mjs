@@ -4,11 +4,11 @@ import {existsSync, readFileSync} from 'node:fs';
 import {Worker} from 'node:worker_threads';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {boxPrice, called, choose, FOES, hatch, hurt, NIGHT, newRun, offers, OPENS, RUN, step, tune, wound} from '../src/fresh/rules/run.js';
+import {boxPrice, called, choose, deal, FOES, hatch, hurt, NIGHT, newRun, offers, OPENS, RUN, step, sweep, tune, wound} from '../src/fresh/rules/run.js';
 import {raise} from '../src/fresh/rules/land.js';
 import {CHIEFS, STAR, TOWNS, ZONES} from '../src/fresh/rules/towns.js';
 import {foretell, ROOM} from '../src/fresh/rules/signs.js';
-import {again as rouse, summon} from '../src/fresh/rules/lords.js';
+import {again as rouse, left, summon} from '../src/fresh/rules/lords.js';
 import {readOut, inscribe} from '../src/fresh/rules/hero.js';
 import {accept} from '../src/fresh/rules/cards.js';
 import {chief} from '../src/fresh/rules/chiefs.js';
@@ -553,12 +553,68 @@ test('an arrow stays on the rim it points at, off the corner words, the jump but
       assert.ok(Math.hypot(p.x - w / 2, p.y - h / 2) > 50, `${w}x${h} on top of the hero`);
       if (Math.abs(dx) * h > Math.abs(dy) * w * 1.6) assert.ok((p.x - w / 2) * dx > 0, `${w}x${h} points the wrong way`);
     }
+    // Words on the screen push it aside, or clear over them where there is no room, and a step to the left or right does not throw it across.
+    for (const words of [{y: h - 80, w: 130, h: 22}, {y: h - 220, w: w / 2 - 25, h: 36}]) {
+      const at = (x, y) => edge(x, y, w, h, {top, touch: w < 700, words}), p = at(Math.cos(i * 0.0157) * 900, Math.sin(i * 0.0157) * 900);
+      assert.ok(Math.abs(p.y - words.y) >= words.h + 14 || Math.abs(p.x - w / 2) >= Math.min(words.w, w / 2 - 60), `${w}x${h} behind the words at ${p.x | 0},${p.y | 0}`);
+      assert.ok(Math.abs(at(-3, 900).x - at(3, 900).x) < 60);
+    }
     const [a, b, c] = taken, off = (p, q) => Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y));
     if (h > 600) assert.ok(off(a, b) >= 46 && off(b, c) >= 46 && off(a, c) >= 46, `${w}x${h} two arrows in one place`);
   }
 });
 
 // ---- the ledger
+test('nobody, grown up and standing in a crowd, is out of its reach', () => {
+  for (const hero of Object.keys(HEROES)) for (const move of [0, 1]) {
+    const run = newRun({hero, seed: 5}), h = run.hero; Object.assign(run, {town: 1, level: 30, t: 200, called: 9}); Object.assign(run.arms[0], {lv: 5, big: true}); tune(run);
+    let hits = 0, own = 0, still_ = 0, free = 0;
+    for (let i = 0; i < 1500; i++) {
+      run.menu = null; run.queue.length = 0; h.hp = run.stat.hp; run.meal = false;
+      step(run, move ? {x: Math.cos(i / 90), y: Math.sin(i / 90), tap: !h.air && i % 40 < 20} : {x: 0, y: 0});
+      const hit = run.events.some(e => e.t === 'wound'); run.events.length = 0; hits += hit;
+      // The breath after a blow is everybody's. What is counted is the safety a hero makes for itself.
+      if (hit) still_ = 0.6; else if ((still_ -= 1 / 60) <= 0) { free++; own += h.safe > 0; }
+    }
+    if (!move) assert.ok(hits >= 10, `${hero} was struck ${hits} times in twenty-five seconds`);
+    assert.ok(own < free * (move ? 0.45 : 0.34), `${hero} keeps itself safe for ${Math.round(own / free * 100)}% of the time, ${move ? 'running' : 'standing'}`);
+  }
+});
+test('the first file of hats walks in one line from wherever there is room, on the smallest screen and at the edge of the map', () => {
+  for (const [x, y] of [[2600, 2600], [300, 300], [4900, 2600]]) for (const seed of [1, 2, 3]) {
+    const run = newRun({hero: 'fox', seed}), h = run.hero; run.reach = 500; h.x = x; h.y = y; run.t = 22.99; run.waves = 0;
+    let line = [];
+    for (let i = 0; i < 90; i++) { h.x = x; h.y = y; h.hp = run.stat.hp; run.menu = null; step(run, {x: 0, y: 0}); if (!line.length) line = run.foes.filter(f => f.line); }
+    assert.equal(line.length, 14); const {x: c, y: s} = line[0].line;
+    for (const f of line) if (!f.dead) assert.ok(Math.abs((f.x - x) * -s + (f.y - y) * c) < 220, `strays ${Math.round((f.x - x) * -s + (f.y - y) * c)} at ${x},${y}`);
+    const at = line.filter(f => !f.dead).map(f => f.x * c + f.y * s); assert.ok(Math.max(...at) - Math.min(...at) > 200, 'in a heap');
+  }
+});
+test('the rain clears the field, and counts for no record', () => {
+  const run = newRun({hero: 'reaper', seed: 2, town: 2}), h = run.hero; run.t = 300; const L = summon(run, h.x + 300, h.y); L.mode = 'roam';
+  fell(run, r => r.won); assert.ok(L.dead && run.won);
+  for (let i = 0; i < 200; i++) hatch(run, 'crowd', h.x + 500 + i % 20 * 9, h.y + 300 + (i / 20 | 0) * 9);
+  run.pace = 0; run.tally.fastest = 0; let won = false;
+  for (let i = 0; i < 260 && !won; i++) { h.hp = run.stat.hp; step(run, {x: 0, y: 0}); won = run.menu?.kind === 'win'; if (!won) run.menu = null; }
+  assert.ok(won); assert.equal(run.foes.filter(f => !f.dead && f.kind === 'crowd').length, 0); assert.ok(run.tally.fastest < 30, `${run.tally.fastest}`);
+});
+test('a pile of cards can be taken at one go, but a last form is always shown', () => {
+  const run = newRun({hero: 'haetae', seed: 4}); run.level = 20; tune(run);
+  for (let i = 0; i < 12; i++) run.queue.push({kind: 'level'});
+  deal(run);
+  let took = 0, grown = 0;
+  while (run.menu) { took += sweep(run); if (run.menu) { assert.equal(run.menu.options[0].kind, 'grow'); choose(run, 0); grown++; } }
+  assert.equal(took + grown, 12); assert.ok(took > 6); assert.equal(run.queue.length, 0);
+  assert.ok(run.arms.length > 1 && run.skills.length > 1);
+});
+test('every blow on the many-headed lord is seen on its bar, and a head that grows back is too', () => {
+  const run = newRun({hero: 'dokkaebi', seed: 3}); run.town = 1; run.t = 480; const L = summon(run, run.hero.x + 400, run.hero.y), [, a, b, c] = L.parts;
+  L.mode = 'fight'; assert.ok(Math.abs(left(L) - 1) < 1e-9);
+  hurt(run, a, a.hp * 0.5, {src: 'x', dry: true}); run.frame++;
+  const was = left(L); assert.ok(was < 1 && was > 0.9);
+  a.off = true; assert.ok(left(L) < was); a.off = false;
+  for (const p of [a, b, c]) { p.off = p.gone = true; } assert.ok(Math.abs(left(L) - 6 / 9) < 1e-9);
+});
 const nightOf = tally => ({tally: {...newRun({hero: 'dokkaebi', seed: 1}).tally, ...tally}, met: []});
 test('the ledger has twenty-six lines, each opening something real, and everything else is there from the start', () => {
   assert.equal(LEDGER.length, 26); assert.equal(new Set(LEDGER.map(keyOf)).size, 26);
@@ -638,7 +694,8 @@ test('what was hurt, fed, robbed or half chosen is still so when a run is opened
   assert.equal(by('bulga').ate, 20); assert.ok(Math.abs(by('bulga').hp / by('bulga').max - 0.5) < 1e-6); assert.ok(Math.abs(by('bulga').max / eater.max - 1) < 1e-6);
   assert.deepEqual(next.queue[0].options.map(o => o.id), run.menu.options.map(o => o.id), 'the same cards');
   const lord = newRun({hero: 'rabbit', seed: 6}); lord.town = 1; lord.t = 300; rouse(summon(lord, lord.hero.x + 300, lord.hero.y), 0.4);
-  const met = fold(lord); assert.ok(Math.abs(met.boss.hp / met.boss.max - 0.4) < 0.01); assert.equal(met.boss.parts.filter(p => p.gone).length, 5);
+  const [, one, two] = lord.boss.parts.filter(p => !p.gone); one.hp *= 0.3; two.off = true; two.back = 5; const had = left(lord.boss);
+  const met = fold(lord); assert.ok(Math.abs(left(met.boss) - had) < 1e-9, 'its heads are as hurt as they were'); assert.equal(met.boss.parts.filter(p => p.off && !p.gone).length, 1); assert.ok(Math.abs(met.boss.hp / met.boss.max - 0.4) < 0.01); assert.equal(met.boss.parts.filter(p => p.gone).length, 5);
   // However late it is put away, whoever was up is exactly as strong as they were.
   for (const town of [0, 1, 2]) {
     const late = newRun({hero: 'rabbit', seed: 6, town}); late.t = 90; const c = chief(late, 'brute', 2000, 2000); c.hp *= 0.5; late.t = 240; const L = summon(late, 2600, 2600); rouse(L, 0.5); late.t = 440;

@@ -159,6 +159,7 @@ export function hear(name, v = 0) {
     case 'gong': jing(o, t, 1.6); [0, 0.09, 0.18, 0.36].forEach(d => kkwaeng(o, t + d, 1.1)); reed(o, t + 0.05, 81, 0.6, 1.1); break;
     case 'ground': buk(o, t, 0.7); deok(o, t + 0.09, 0.8); deok(o, t + 0.18, 0.8); break;
     case 'chant': kkwaeng(o, t, 0.9); kkwaeng(o, t + 0.12, 0.7, false); tone(o, t, 330 * 1.12 ** v, 0.22, 0.10, {type: 'sawtooth', to: 262 * 1.12 ** v, cut: 1400}); break;
+    case 'shatter': kung(o, t, 0.7); hiss(o, t, 0.34, 0.42, {f: 2600, to: 320}); [1180, 1560, 930, 1320].forEach((f, i) => tone(o, t + 0.03 + i * 0.035, f * r, 0.12, 0.11, {type: 'triangle', to: f * 0.6})); break;
     case 'lasso': tone(o, t, 220, 0.28, 0.28, {type: 'sawtooth', to: 880, cut: 1500}); hiss(o, t + 0.2, 0.12, 0.34, {f: 900, to: 300}); tone(o, t + 0.2, 140, 0.2, 0.5, {to: 50}); break;
     case 'crack': hiss(o, t, 0.09, 0.26, {f: 4200 * r, to: 1800}); tone(o, t, 1900 * r, 0.12, 0.09, {type: 'triangle', to: 1200}); break;
     case 'puff': tone(o, t, 210 * r, 0.09, 0.26, {to: 330}); hiss(o, t, 0.05, 0.10, {f: 700 * r}); break;

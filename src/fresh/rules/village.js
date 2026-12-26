@@ -46,7 +46,8 @@ export function gift(run, from, fine) {
 }
 
 export function gather(run, dt) {
-  const h = run.hero, pull = 90 + run.heat * 200, lamp = run.swat * 0.06 * has(run, 'lamp');
+  // Whoever has held their ground for four seconds is brought what fell further and further off.
+  const h = run.hero, pull = 90 + run.heat * 200 + (h.v < 60 ? Math.max(0, run.root - 4) * 40 : 0), lamp = run.swat * 0.06 * has(run, 'lamp');
   for (let i = run.orbs.length - 1; i >= 0; i--) {
     const s = run.orbs[i], dx = h.x - s.x, dy = h.y - s.y, d = Math.hypot(dx, dy) || 1;
     if (d < pull || s.v) { s.v = Math.min(900, (s.v || 60) + 1100 * dt); s.x += dx / d * s.v * dt; s.y += dy / d * s.v * dt; }

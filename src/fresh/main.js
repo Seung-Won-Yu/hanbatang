@@ -5,7 +5,7 @@ import {listen} from './input.js';
 import {hear, mute, rest, scene, wake} from './sound.js';
 import {load, save as write} from './save.js';
 import {ease} from './ease.js';
-import {banish, choose, deal, finish, late, newRun, redraw, step, OPENS, STEP} from './rules/run.js';
+import {banish, choose, deal, finish, late, newRun, redraw, step, sweep, OPENS, STEP} from './rules/run.js';
 import {about, freeze, thaw} from './rules/keep.js';
 import {isOpen, settle, terms} from './rules/ledger.js';
 import {CHIEFS, TOWNS, ZONES} from './rules/towns.js';
@@ -178,13 +178,14 @@ function answer(events) {
     case 'grave': hear('slam'); hear('crack'); buzz(40); ui.say('무덤 임자가 깨어났어요. 잡으면 귀한 보물이 나와요'); break;
     case 'zone': hear('ground'); ui.enter(ZONES[e.id].name, ZONES[e.id].line); break;
     case 'wound': hear('wound'); buzz(35); stop(0.05); break;
+    case 'shatter': hear('shatter'); stop(0.045); buzz(22); break;
     case 'lasso': hear('lasso'); if (e.n) { stop(Math.min(0.09, 0.03 + e.n * 0.006)); buzz(18); } break;
     case 'blast': if (e.kind === 'thump') { hear('thump'); stop(0.07); buzz(45); } else hear({puff: 'puff', drum: 'drum', bell: 'bell', foxfire: 'foxfire', boulder: 'boulder'}[e.kind] || 'blast'); break;
     case 'slam': case 'crash': case 'squeeze': case 'blow': case 'bite': hear(e.t); buzz(40); break;
     // leaders and lords
     case 'aim': hear('warn'); break;
     case 'omen': hear('omen'); ui.say('대장이 오고 있어요'); break;
-    case 'chief': hear('chief'); buzz(30); ui.enter(NAMED[e.id], HABIT[e.id]); break;
+    case 'chief': hear('chief'); buzz(30); ui.foe(NAMED[e.id], HABIT[e.id]); break;
     case 'daze': hear('daze'); stop(0.06); break;
     case 'steal': hear('steal'); ui.say(`엽전 ${e.n.toLocaleString('ko-KR')}닢을 훔쳤어요. 달아나기 전에 잡아요`); break;
     case 'mask': hear('mask'); ui.call(TALS[e.id].name, '10초 동안 세 배로 세져요'); break;
@@ -219,13 +220,14 @@ function answer(events) {
 }
 const LESSONS = [
   ['move', L => !L.move, touch ? '왼쪽 화면을 끌어서 달려요' : 'WASD나 방향키로 달려요'],
+  ['own', L => !L.own?.[run.hero.kind] && run.clock < 120, () => HEROES[run.hero.kind].teach],
   ['road', L => !L.road && run.beaten && run.way2, '홍살문을 지나면 다음 고을이에요'],
-  ['stone', L => !L.stone && run.t > OPENS && !run.boss && !run.beaten && !run.foes.some(f => f.chief), '고인돌이 열렸어요. 준비됐으면 곁에 서서 두목을 불러내요'],
-  ['jar', () => run.t < 90 && run.land.places.some(p => p.first && !p.used), '노란 화살표를 따라가면 공짜 항아리가 있어요'],
-  ['hop', L => !L.hop, `${touch ? '뛰기' : '스페이스'}로 뛰고, 내려앉는 순간 또 뛰면 빨라지고 세져요`],
+  ['stone', L => !L.stone && run.t > OPENS && !run.boss && !run.beaten && !run.foes.some(f => f.chief), '준비됐으면 고인돌 곁에 서서 두목을 불러내요'],
+  ['jar', () => run.t < 90 && run.land.places.some(p => p.first && !p.used), '노란 화살표 끝에 공짜 항아리가 있어요'],
+  ['hop', L => !L.hop, touch ? '뛰었다 내려앉는 순간 또 뛰면 빨라져요' : '스페이스로 뛰고, 내려앉는 순간 또 뛰면 빨라지고 세져요'],
   ['slide', L => !L.slide && run.clock > 14, `${touch ? '뛰기를' : '스페이스를'} 누르고 있으면 미끄러져요`],
-  ['fast', L => !L.fast && run.tally.lamps > 1 && run.tally.lamps < 8, '빠르게 달려서 초롱을 켜면 엽전이 더 나와요'],
-  ['chain', L => !L.chain && run.chain.all && !run.boss, '꼬리물기가 찰수록 쓰러진 귀신이 옆 귀신을 더 자주 데려가요'],
+  ['fast', L => !L.fast && run.tally.lamps > 1 && run.tally.lamps < 8, '빨리 달려서 초롱을 켜면 엽전이 더 나와요'],
+  ['chain', L => !L.chain && run.chain.all && !run.boss, '꼬리물기가 차면 옆 귀신까지 같이 쓰러져요'],
 ];
 // Short lessons, each gone for good once done.
 function teach() {
@@ -242,10 +244,12 @@ function teach() {
   const lift = run.heat > 0.72 ? 3 : run.heat > 0.48 ? 2 : run.heat > 0.24 ? 1 : 0;
   if (lift > seen.heat && run.clock > seen.chant && !facing()) { ui.chant(['얼씨구', '지화자', '좋다'][lift - 1]); hear('chant', lift); seen.chant = run.clock + 5; }
   seen.heat = lift;
-  // One at a time, the one that matters most first. Each has eight seconds, and one more go later if it was not taken up.
-  const now = LESSONS.find(([id, on]) => on(L) && (seen.told[id] ??= {left: 8, goes: 2, from: 0}, seen.told[id].from <= run.clock));
-  if (now) { const t = seen.told[now[0]]; if (now[0] !== 'move' && (t.left -= STEP) <= 0) { t.left = 8; t.from = --t.goes ? run.clock + 45 : Infinity; } }
-  ui.hint(now ? now[2] : '');
+  // One at a time, the one that matters most first, for seven seconds and never again tonight. They keep quiet while a place is telling you what it is.
+  const now = ui.busy() ? null : LESSONS.find(([id, on]) => on(L) && (seen.told[id] ??= 7) > 0);
+  if (now && now[0] !== 'move') seen.told[now[0]] -= STEP;
+  // The first time the hero's own trick comes off, the crowd says so.
+  if (!L.own?.[h.kind] && run.tally.first !== null && seen.told.own < 4) { if (!facing()) { ui.chant('좋다'); hear('chant', 2); } (L.own ??= {})[h.kind] = 1; save(kept); }
+  ui.hint(now ? typeof now[2] === 'string' ? now[2] : now[2]() : '');
 }
 
 let shown = null;
@@ -263,6 +267,7 @@ function ask() {
     again: () => { hear('open'); redraw(run); after(); },
     pass: () => { hear('drop'); choose(run, null); after(); },
     ban: i => { hear('drop'); banish(run, i); after(); },
+    rest: () => { hear('pick'); const n = sweep(run); after(); ui.say(`${n}장을 알아서 골랐어요`); },
   };
   ui.show(run, pick, on);
 }

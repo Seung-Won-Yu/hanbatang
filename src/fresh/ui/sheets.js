@@ -1,6 +1,7 @@
 // Papers that stop the game: they come up from below, three to a sheet, and what you did not take falls away.
 import {$, brush, does, facts, icon, mark, number, pct, relicRow, them, time, won} from './bits.js';
 import {GRADES, MOST, RELICS, SKILLS, VOWS, WAYS, links} from '../rules/goods.js';
+import {standing} from '../art.js';
 import {TALS} from '../rules/masks.js';
 import {TOWNS} from '../rules/towns.js';
 import {chart} from '../view/map.js';
@@ -9,12 +10,15 @@ const FROM = {mortar: '돌절구에서', sotdae: '솟대에서', grave: '무덤 
 
 export function openSheets(art, sheet, cut) {
   let choices = [], onPick = null, picked = -1, going = false, opened = 0;
-  sheet.tabIndex = -1;
+  sheet.tabIndex = -1; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
+  // While a paper lies on top, nothing under it can be reached with the tab key or read out.
+  const under = v => { for (const el of document.querySelectorAll('#hud, #menu')) el.inert = v; };
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   function open(kind, html, pick) {
     sheet.className = kind;
     sheet.innerHTML = html;
-    sheet.hidden = false;
+    sheet.hidden = false; under(true);
+    sheet.setAttribute('aria-label', $('h2, strong', sheet)?.querySelector('[aria-label]')?.getAttribute('aria-label') || $('h2, strong', sheet)?.textContent.trim() || '');
     sheet.scrollTop = 0;
     onPick = pick; going = false;
     choices = [...sheet.querySelectorAll('[data-i]')];
@@ -35,7 +39,7 @@ export function openSheets(art, sheet, cut) {
       setTimeout(() => { going = false; onPick(i, b); }, 270);
     };
   }
-  const close = () => { sheet.hidden = true; sheet.innerHTML = ''; choices = []; going = false; };
+  const close = () => { sheet.hidden = true; under(false); sheet.innerHTML = ''; choices = []; going = false; };
   // What is answered here goes no further, or the yard behind would hear the same key.
   addEventListener('keydown', e => {
     if (sheet.hidden || !choices.length || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -64,7 +68,7 @@ export function openSheets(art, sheet, cut) {
           ${o.kind === 'more' ? '<span class="cloth"></span>' : `<span class="pic"><img src="${icon(o.id)}" alt=""></span>`}
           <span class="txt"><small>${o.tag}${o.mate ? `<i class="mate">${o.kind === 'skill' ? `${o.mate} 진화에 필요` : `진화하려면 ${o.mate}`}</i>` : ''}</small><strong>${brush(o.name)}</strong>${o.rows.length ? facts(o.rows) : `<p>${o.line}</p>`}</span>
           ${o.grade && o.grade.mul > 1 ? `<em class="stamp">${o.grade.name}</em>` : ''}<kbd>${i + 1}</kbd></button>`).join('')}</div>
-        <div class="trio"><button data-do="again" ${again ? '' : 'disabled'}>다시 뽑기 <b>${again}</b></button><button data-do="pass" ${pass ? '' : 'disabled'}>건너뛰기 <b>${pass}</b></button><button data-do="ban" ${ban ? '' : 'disabled'} aria-pressed="false">빼기 <b>${ban}</b></button></div>`,
+        <div class="trio"><button data-do="again" ${again ? '' : 'disabled'}>다시 뽑기 <b>${again}</b></button><button data-do="pass" ${pass ? '' : 'disabled'}>건너뛰기 <b>${pass}</b></button><button data-do="ban" ${ban ? '' : 'disabled'} aria-pressed="false">빼기 <b>${ban}</b></button>${more > 1 ? `<button class="rest" data-do="rest">${more + 1}장 알아서 고르기</button>` : ''}</div>`,
       i => sheet.classList.contains('ban') ? on.ban(i) : pick(i));
       $('.trio', sheet).onclick = e => {
         if (going) return;
@@ -99,9 +103,10 @@ export function openSheets(art, sheet, cut) {
       sheet.scrollTop = 0;
     },
     win(run, m, pick) {
-      open('won', `<div class="rain" aria-hidden="true"></div><header><small>강철이가 쓰러지고, 온 마을에 비가 내려요</small><h2>${brush('한바탕')}</h2><p>${time(run.won.t)} 만에 이겼어요. 이긴 판은 이미 적어 두었어요</p></header>
-        <dl class="passed"><div><dt>지금까지 잡은 귀신</dt><dd>${number(won(run.tally.kills))}</dd></div></dl>
-        <div class="stay"><p>더 남으면 귀신이 점점 단단해지고 빨라져요. 어디까지 잡을 수 있을까요?</p><button class="go" data-i="1">${brush('더 남기')}</button><button class="go plain" data-i="0">돌아가기</button></div>`, pick);
+      open('won', `<div class="rain" aria-hidden="true"></div><div class="scene" aria-hidden="true"><i class="disc"></i>${cut('drake/4-0', 300)}<img src="${standing(run.hero.kind)}" alt=""></div>
+        <header><small>강철이가 쓰러지고, 온 마을에 비가 내려요</small><h2>${brush('한바탕')}</h2></header>
+        <dl class="passed"><div><dt>이긴 시간</dt><dd>${number(time(run.won.t))}</dd></div><div><dt>잡은 귀신</dt><dd>${number(won(run.tally.kills))}</dd></div></dl>
+        <div class="stay"><p>이긴 판은 적어 두었어요. 더 남으면 귀신이 점점 단단해지고 빨라져요</p><button class="go" data-i="1">${brush('더 남기')}</button><button class="go plain" data-i="0">돌아가기</button></div>`, pick);
     },
   };
   function evolve(run, o, pick) {

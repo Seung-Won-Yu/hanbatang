@@ -83,6 +83,14 @@ function grow(run, a) {
   run.tally.grownAt ??= run.t;
   run.events.push({t: 'grow', id: a.id, name: a.name});
 }
+// Which of these somebody in a hurry would take: what brings the first weapon to its last form, then whatever hits harder.
+export function advise(run, options) {
+  const main = run.arms.filter(a => !a.big).sort((a, b) => b.lv - a.lv)[0], score = o => {
+    const own = run.arms.find(a => a.id === o.id), mate = run.arms.some(a => a.mate === o.id && !a.big), mul = o.grade?.mul || 1;
+    return o.kind === 'grow' ? 99 : o.kind === 'arm' ? 3 : o.kind === 'more' ? {dmg: 0.6, rate: 0.62, size: 0.5, hp: 0.3}[o.id] : o.kind === 'up' ? mul * (own === main ? 1.7 : 1.1) : mul * (mate && !run.skills.some(r => r.id === o.id) ? 2 : ['might', 'tempo', 'twin', 'yard', 'tonic'].includes(o.id) ? 1.3 : 0.7);
+  };
+  return options.reduce((at, o, i) => score(o) > score(options[at]) ? i : at, 0);
+}
 // Each village gives you one of each: deal again, take nothing, never show me this again.
 export function redraw(run) { if (run.menu?.kind !== 'level' || !run.picks.again) return; run.picks.again--; run.menu.options = offers(run); }
 export function banish(run, i) { const o = run.menu?.options?.[i]; if (run.menu?.kind !== 'level' || !run.picks.ban || !o || o.kind === 'grow') return; run.picks.ban--; run.banned.push(o.id); run.menu.options = offers(run); }

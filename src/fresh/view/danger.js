@@ -19,7 +19,7 @@ export function dangerous(gl) {
       c+=vec4(1.,.16,.13,1.)*full*body*.12;
       c=mix(c,vec4(1.,.80,.70,1.)*beat,rim*.92);
       // The way out of the ring is the one place that is not red.
-      if(ring>.5){ float gap=smoothstep(how.z+.05,how.z-.05,off), run_=smoothstep(.45,.75,fract(d/40.-when.y*1.6)); c=mix(c,vec4(1.,.86,.36,1.)*(.20+.55*run_)*smoothstep(10.,40.,d)*body,gap); }
+      if(ring>.5){ float gap=smoothstep(how.z+.05,how.z-.05,off), run_=smoothstep(.45,.75,fract(d/40.-when.y*1.6)); c=mix(c,vec4(1.,.86,.36,1.)*(.46+.44*run_)*smoothstep(10.,40.,d)*body,gap); }
       o=c*when.z;
     }`);
   const vao = gl.createVertexArray(), vbo = gl.createBuffer();

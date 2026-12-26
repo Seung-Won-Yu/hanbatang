@@ -1,6 +1,6 @@
 // The lord of each village: what lies under the dolmen. A lord is one name and one store of strength over many bodies,
 // and every body is a ghost in the crowd as far as weapons are concerned. All of them speak in the shapes of signs.js.
-import {dull} from './run.js';
+import {dull, near} from './run.js';
 import {hatch, blow} from './foes.js';
 import {HELD, foretell} from './signs.js';
 import {SIZE} from './land.js';
@@ -25,10 +25,13 @@ export function summon(run, x, y, was) {
   return L;
 }
 // Called up a second time, out of a run that was put away: with this much of it left.
-export function again(L, part) {
+export function again(L, part, heads) {
   L.hp = L.max * part; L.stage = Math.max(1, Math.ceil(part * 3 - 1e-6)); L.wait = 2.6;
-  if (L.each) L.parts.slice(1, 1 + Math.round((1 - part) * 9)).forEach(p => { p.off = p.gone = true; });
+  if (heads) heads.forEach((p, i) => Object.assign(L.parts[i + 1], p));
+  else if (L.each) L.parts.slice(1, 1 + Math.round((1 - part) * 9)).forEach(p => { p.off = p.gone = true; });
 }
+// What is left of it to look at: of the many-headed one, every head as it stands. A head struck off is missing at once, and is seen to come back.
+export const left = L => L.each ? L.parts.reduce((n, p) => n + (p.body || p.off || p.gone ? 0 : p.hp), 0) / L.max : L.hp / L.max;
 export function stepLord(run, dt) {
   const L = run.boss;
   if (!L || run.hush > HELD) return;
@@ -42,7 +45,7 @@ export function stepLord(run, dt) {
 function aid(run, L, dt) {
   const a = run.aid;
   if (!a || (a.wait -= dt) > 0) return;
-  if (a.kind === 'toad') { a.wait = 4; const f = L.parts.find(p => !p.off) || L; L.hp -= L.max * 0.015; run.events.push({t: 'toadfire', x: f.x, y: f.y}); drained(run, L); }
+  if (a.kind === 'toad') { a.wait = 4; const f = L.parts.find(p => !p.off && !p.body) || L, n = L.max * 0.015; if (!BODY[L.id].hit) L.hp -= n; else if (f !== L) BODY[L.id].hit(run, L, f, n); run.events.push({t: 'toadfire', x: f.x, y: f.y}); drained(run, L); }
   else { a.wait = 34; run.boon = Math.max(run.boon, 10); run.events.push({t: 'cheer', x: run.hero.x, y: run.hero.y}); }
 }
 // A blow that goes over many bodies at once still falls on one lord: the first counts in full, the others for a quarter.
@@ -204,9 +207,12 @@ const BODY = {
         if (L.round > 6.4 || L.wait < 0) {
           const gap = P[6 + (run.roll() * 7 | 0)], next = P[P.indexOf(gap) + 1], a = Math.atan2((gap.y + next.y) / 2 - L.cy, (gap.x + next.x) / 2 - L.cx);
           const s = foretell(run, {shape: 'noose', x: L.cx, y: L.cy, r: R, a, half: 0.36, time: 1.25, dmg: L.dmg, by: '강철이의 조이기', mark: 'squeeze', of: L, lord: true, high: 90});
-          if (s) { gap.open = next.open = true; gap.look = next.look = 2; gap.soft = next.soft = 2; L.mode = 'shut'; L.wait = 1.25; } else rest(L, 1);
+          if (s) { gap.open = next.open = true; gap.look = next.look = 2; gap.soft = next.soft = 2; L.mode = 'shut'; L.wait = 1.25; L.exit = a; } else rest(L, 1);
         }
       } else if (L.mode === 'shut') {
+        // Nobody stands about in the way out.
+        const c = Math.cos(L.exit), q = Math.sin(L.exit);
+        near(run, L.cx + c * R, L.cy + q * R, 170, f => { if (f.boss || f.chief) return; const x = f.x - L.cx, y = f.y - L.cy, side = x * -q + y * c, off = 74 - Math.abs(side), by = Math.sign(side || 1) * Math.min(off, 420 * dt); if (off > 0 && x * c + y * q > 30) { f.x -= q * by; f.y += c * by; f.held = Math.max(f.held || 0, 0.3); } });
         if (L.wait < 0) { L.mode = 'spent'; L.wait = 2; for (const p of P) { p.open = false; if (p.look === 2) p.look = 1; p.soft = 2; } }
       } else if (L.mode === 'spent') {
         // Drawn into a knot with its head on top: the time to hit it.

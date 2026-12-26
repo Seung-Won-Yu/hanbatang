@@ -21,8 +21,9 @@ export function arrive(run, town) {
 }
 // Stars are counted by when you go, not by when you called: one for every minute short of nine.
 export const starsNow = run => run.town < LAST ? Math.max(0, Math.min(STARS, Math.floor((STAR - run.t) / 60))) : 0;
+export const RAIN = 3.6; // seconds of nothing but rain, after the last of them
 export function fellLord(run, L) {
-  run.beaten = {id: L.id, t: run.t};
+  run.beaten = {id: L.id, t: run.t, x: L.x, y: L.y};
   run.tally.lords++;
   run.hero.safe = Math.max(run.hero.safe, 1);
   scatter(run, L.x, L.y, Math.round(boxPrice(run) * 2.5), 16);
@@ -31,7 +32,7 @@ export function fellLord(run, L) {
   if (gold) run.events.push({t: 'gold', id: gold});
   if (run.town < LAST) { const p = run.land.open(L.x, L.y); run.spots.push(p); run.way2 = p; run.events.push({t: 'pass', x: p.x, y: p.y}); }
   // It is won here and now, whatever happens after.
-  else { run.won = {t: run.clock, kills: run.tally.kills}; run.nextChief = run.t + 60; run.after = 3.2; run.events.push({t: 'win'}); }
+  else { run.won = {t: run.clock, kills: run.tally.kills}; run.nextChief = run.t + 60; run.after = RAIN; run.events.push({t: 'win'}); }
 }
 // Standing in the gate. What you made of this village, then a treasure for every star.
 export function setOut(run, menu) {

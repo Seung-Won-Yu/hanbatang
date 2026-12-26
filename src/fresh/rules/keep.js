@@ -30,7 +30,7 @@ export function freeze(run) {
     // Somebody already in the gate has been paid their stars, so that paper is kept as it is.
     owed: [...menu, ...run.queue].filter(m => ['level', 'mask', 'win', 'road'].includes(m.kind)).map(({place, ...m}) => copy(m)),
     spots: spots.map(p => (p.used ? 1 : 0) | (p.gone ? 2 : 0) | (p.met ? 4 : 0) | (p.lit ? 8 : 0)), crocks: run.land.crocks.map((p, i) => p.used ? i : -1).filter(i => i >= 0),
-    gate: run.way2 && {x: run.way2.x, y: run.way2.y}, lord: run.boss && {part: run.boss.hp / run.boss.max, max: run.boss.max, dmg: run.boss.dmg},
+    gate: run.way2 && {x: run.way2.x, y: run.way2.y}, lord: run.boss && {part: run.boss.hp / run.boss.max, max: run.boss.max, dmg: run.boss.dmg, heads: run.boss.each && run.boss.parts.slice(1).map(({hp, max, off, back, gone}) => ({hp, max, off, back, gone}))},
     alive: run.foes.filter(f => f.chief && !f.dead && !f.quest).map(f => ({kind: f.kind, grave: f.grave || undefined, hp: f.hp, max: f.max, lean: f.lean, dmg: f.dmg, ate: f.ate, gulp: f.gulp, loot: f.loot, left: f.kind === 'yagwang' && f.state !== 'walk' ? Math.max(8, f.rest || f.wait) : 0})),
     stock: spots.map((p, i) => p.stock && [i, p.stock]).filter(Boolean), arms: run.arms.map(({grown, up, ...a}) => copy(a)),
   };
@@ -65,7 +65,7 @@ export function thaw(kept) {
       f.hp = hp;
       if (left) Object.assign(f, {state: 'flee', wait: left});
     }
-    if (kept.lord) again(summon(run, Math.min(4900, h.x + 300), h.y, kept.lord), kept.lord.part);
+    if (kept.lord) again(summon(run, Math.min(4900, h.x + 300), h.y, kept.lord), kept.lord.part, kept.lord.heads);
     return run;
   } catch { return null; }
 }

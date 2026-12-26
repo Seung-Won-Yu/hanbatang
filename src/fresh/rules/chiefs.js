@@ -19,12 +19,13 @@ export function plan(run) {
 // What a leader can take is what a fair hand deals to one ghost in so many seconds by now. Past the sixth minute it goes on rising.
 export const chiefHp = run => { const t = Math.max(CHIEFS[0], run.t), past = Math.max(0, (t - CHIEFS[2]) / 60); return along(TOWNS[run.town].might, Math.min(t, CHIEFS[2])) * 14 * (run.won ? 1.5 : 1.2) ** past * (1 + run.curse * 0.25) * (1 + run.pass * 0.12); };
 export function chief(run, kind, x, y, more = {}) {
-  return hatch(run, kind, x, y, {hp: chiefHp(run) * (kind === 'yagwang' ? 0.45 : 1), chief: true, elite: true, dmg: blow(run) * 0.6, ate: 0, girth: 0, lean: chiefHp(run), mild: kind === 'yagwang', wait: 1.6, ...more});
+  return hatch(run, kind, x, y, {hp: chiefHp(run) * (kind === 'yagwang' ? 0.45 : 1), chief: true, elite: true, dmg: blow(run) * 0.6, ate: 0, girth: 0, lean: chiefHp(run), mild: kind === 'yagwang', wait: 3, ...more});
 }
 export function callChiefs(run) {
   const due = CHIEFS[run.called] ?? Infinity;
   if (!run.warned && run.t > due - 10 && !run.boss) { run.warned = true; run.events.push({t: 'omen'}); }
-  if (run.t >= due && !run.boss) {
+  // Not in the first breath after a lord has fallen: that one is for looking at the gate.
+  if (run.t >= due && !run.boss && !(run.beaten && run.t < run.beaten.t + 4)) {
     for (const kind of run.chiefs[run.called]) for (let n = wears(run, 'malttugi') && !run.called ? 2 : 1; n > 0; n--) { const f = chief(run, kind, ...edge(run)); run.events.push({t: 'chief', id: kind, x: f.x, y: f.y}); }
     run.called++; run.warned = false;
   }

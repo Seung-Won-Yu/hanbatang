@@ -7,6 +7,7 @@
 import {fileURLToPath} from 'node:url';
 import {askPrice, boxPrice, choose, mealPrice, newRun, step} from '../src/fresh/rules/run.js';
 import {SIZE} from '../src/fresh/rules/land.js';
+import {advise} from '../src/fresh/rules/cards.js';
 import {RELICS, RIPE} from '../src/fresh/rules/goods.js';
 import {emptyBook, terms} from '../src/fresh/rules/ledger.js';
 import {TALS} from '../src/fresh/rules/masks.js';
@@ -16,13 +17,7 @@ const STILL = +(process.env.STILL || 240), CALL = +(process.env.CALL || 420), HO
 // Chooses as someone who has understood the cards: raise one weapon, take its skill, keep to one way of treasure.
 export function pickFor(run, home = HOME) {
   const m = run.menu, best = score => { let at = null, top = 0; m.options.forEach((o, i) => { const v = score(o, i); if (v > top) { top = v; at = i; } }); return at; }, worth = id => (RELICS[id].way === run.way ? 2 : 0) + RELICS[id].grade + 0.1;
-  if (m.kind === 'level') {
-    const main = run.arms.filter(a => !a.big).sort((a, b) => b.lv - a.lv)[0];
-    return best(o => {
-      const own = run.arms.find(a => a.id === o.id), mate = run.arms.some(a => a.mate === o.id && !a.big), mul = o.grade?.mul || 1;
-      return o.kind === 'grow' ? 99 : o.kind === 'arm' ? 3 : o.kind === 'more' ? {dmg: 0.6, rate: 0.62, size: 0.5, hp: 0.3}[o.id] : o.kind === 'up' ? mul * (own === main ? 1.7 : 1.1) : mul * (mate && !run.skills.some(r => r.id === o.id) ? 2 : ['might', 'tempo', 'twin', 'yard', 'tonic'].includes(o.id) ? 1.3 : 0.7);
-    });
-  }
+  if (m.kind === 'level') return advise(run, m.options);
   if (m.kind === 'mask') return best(o => (WAY && !run.tals.length && TALS[o.id].way === WAY ? 9 : TALS[o.id].way === run.way ? 2 : 1) + (o.id === 'jji' ? 0.5 : o.id === 'yangban' ? 0.2 : 0));
   if (m.kind === 'road') return m.options ? best(o => worth(o.id)) : null;
   if (m.kind === 'win') return home ? 0 : 1;

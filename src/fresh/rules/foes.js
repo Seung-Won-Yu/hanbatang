@@ -53,6 +53,7 @@ export function someGhost(run) {
 const FEW = 80;
 const calls = run => { const all = along(TOWNS[run.town].crowd.many, run.t, false); return Math.min(all, FEW) + Math.max(0, all - FEW) * (0.45 + 0.55 * run.heat); };
 export function spawner(run, dt) {
+  if (run.after > 0) return;
   const {t, foes} = run, want = Math.min(MOST, calls(run) * (1 + run.curse * 0.1) * (1 + run.surge * 0.7) * (1 + late(run) * 0.1)) * (run.boss ? 0.5 : 1);
   run.spawn -= dt;
   if (run.spawn <= 0 && foes.length < want) {
@@ -66,14 +67,26 @@ export function spawner(run, dt) {
   }
   callChiefs(run);
   // Between the leaders a ring closes in, or a flight of lights comes over.
-  const wave = Math.floor((t + 22) / 45);
+  // The very first minute is short of company, so it has one more of these: a file of hats that walks straight through you, then the ring.
+  const first = run.town === 0 && !run.pass, wave = Math.floor((t + 22) / 45) + (first && t > 47 ? 1 : 0), n0 = wave - (first && wave > 2 ? 1 : 0);
   if (wave > run.waves && !run.boss) {
     run.waves = wave;
     const [x, y] = edge(run), pack = run.ids;
-    if (wave % 2) for (let i = 0; i < Math.min(60, 12 + wave * 6); i++) hatch(run, 'wisp', x + run.roll.range(-90, 90), y + run.roll.range(-90, 90), {old: older(run)});
-    else for (let i = 0, n = Math.min(80, 22 + wave * 5); i < n; i++) { const a = i / n * 6.283, g = someGhost(run); hatch(run, 'crowd', clampIn(run.hero.x + Math.cos(a) * run.reach * 0.86), clampIn(run.hero.y + Math.sin(a) * run.reach * 0.86), {old: g.old, look: g.look, pack}); }
+    if (first && wave === 1) file(run, pack);
+    else if (wave % 2) for (let i = 0; i < Math.min(60, 12 + n0 * 6); i++) hatch(run, 'wisp', x + run.roll.range(-90, 90), y + run.roll.range(-90, 90), {old: older(run)});
+    else for (let i = 0, n = Math.min(80, (first && wave === 2 ? 10 : 22) + n0 * 5); i < n; i++) { const a = i / n * 6.283, g = someGhost(run); hatch(run, 'crowd', clampIn(run.hero.x + Math.cos(a) * run.reach * 0.86), clampIn(run.hero.y + Math.sin(a) * run.reach * 0.86), {old: g.old, look: g.look, pack}); }
     run.events.push({t: 'wave', n: wave});
   }
+}
+
+// Hats in single file, going somewhere else in a hurry. Stand in their way and they go through you; step aside and they turn round.
+// They come from a side where there is ground enough for all of them to stand in line.
+function file(run, pack) {
+  const h = run.hero, far = run.reach + 13 * 34, room = v => v > 80 && v < SIZE - 80;
+  let a = Math.atan2(SIZE / 2 - h.y, SIZE / 2 - h.x);
+  for (let i = 0; i < 12; i++) { const b = run.roll() * 6.283; if (room(h.x + Math.cos(b) * far) && room(h.y + Math.sin(b) * far)) { a = b; break; } }
+  const c = Math.cos(a), s = Math.sin(a);
+  for (let i = 0; i < 14; i++) { const d = run.reach + i * 34; hatch(run, 'crowd', h.x + c * d, h.y + s * d, {look: 1, pack, line: {x: -c, y: -s, left: (d + 260) / 215}}); }
 }
 
 // What one ghost means to do this moment: how fast, and which way.
@@ -81,7 +94,8 @@ const go = {v: 0, x: 0, y: 0};
 const TURN = 2.8; // seconds between two throws of water, whoever throws
 const WALK = {
   // Straight on, in a line. Round both sides, like the horns of a moon. All stopping together, then all coming at once.
-  crowd(run, f, d) {
+  crowd(run, f, d, dt) {
+    if (f.line) { if ((f.line.left -= dt) > 0) { go.v = 215; go.x = f.line.x; go.y = f.line.y; return; } f.line = null; }
     if (f.look === 1) { go.v *= 0.9; if (d > 130) { const s = f.id & 1 ? 0.75 : -0.75, x = go.x; go.x = x * 0.75 - go.y * s; go.y = go.y * 0.75 + x * s; } }
     else if (f.look === 2 && d > 90) go.v *= Math.sin(run.t * 1.7 + (f.pack || 0)) > 0.5 ? 0.05 : 1.45;
   },
@@ -118,7 +132,7 @@ export function stepFoes(run, dt) {
     const dx = h.x - f.x, dy = h.y - f.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
     if (f.ally > 0) { bewitch(run, f, dt); continue; }
     if (d < 144) run.close++;
-    if (d > run.reach * 1.75 && !f.boss && f.state !== 'flee') { const [x, y] = edge(run, true); f.x = x; f.y = y; continue; }
+    if (d > run.reach * 1.75 && !f.boss && !f.line && f.state !== 'flee') { const [x, y] = edge(run, true); f.x = x; f.y = y; continue; }
     // Nobody but the leaders can find a hero under the hat. They mill about where he was.
     const lost = run.veil > 0 && !f.chief && !f.boss;
     if (!f.boss) {
