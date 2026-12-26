@@ -342,5 +342,53 @@ def jamyeong(K):  # the drum that sounds by itself when danger is near
             K.tube([(math.cos(a0 + t * 0.31) * r, -0.10, math.sin(a0 + t * 0.31) * r) for t in range(5)], 0.030 - 0.006 * q, wave, g)
 
 
-HOARD = {'book': lambda K: ledger(K, 'b5702c', False), 'ice': ice, 'soul': soul, 'claw': claw, 'ring': ring, 'bolt': bolt, 'ledger': ledger, 'brazier': brazier, 'straw': straw, 'quern': quern, 'post': post, 'rope': rope, 'gamtu': gamtu,
+# ---- eaten, lit and thrown on the hill: not treasures
+def soup(K):  # a brass bowl of soup and rice, still steaming
+    brass, broth, rice, leek, meat, wood, steam = K.mat('bowlb', 'd9a03a', rough=0.28, metal=1.0, bump=(22, 0.18)), K.mat('broth', 'b4622a', rough=0.12, coat=1.0, spots=('d98a3a', 3.0, 0.45, 0.7)), K.mat('rice', 'fff6e2', rough=0.55, sss=0.3), K.mat('leek', '5fa347', rough=0.5), K.mat('meat', '7a3d28', rough=0.55, bump=(20, 0.4)), WOOD(K, '8a4a26'), K.mat('steam', 'fff4dc', rough=1.0, glow=0.55)
+    K.turned([(0, 0.02), (0.26, 0.0), (0.28, 0.06), (0.25, 0.09), (0.50, 0.24), (0.62, 0.46), (0.655, 0.58), (0.63, 0.60), (0.59, 0.50)], brass, seg=80)
+    K.turned([(0, 0.52), (0.602, 0.52)], broth, seg=60)
+    for i in range(34):
+        a, r = i * 2.4, 0.052 * math.sqrt(i) * 1.05
+        K.ball((-0.12 + math.cos(a) * r, 0.05 + math.sin(a) * r, 0.62 - r * 0.42), 0.075, rice, scale=(1.25, 0.8, 0.8), seg=12)
+    for i, (x, y) in enumerate(((0.30, -0.20), (0.38, 0.02), (0.12, -0.34), (0.26, 0.24), (-0.34, -0.26))):
+        ring_ = K.turned([(0.045, 0), (0.075, 0), (0.075, 0.045), (0.045, 0.045)], leek, at=(x, y, 0.535), seg=20)
+        ring_.rotation_euler = (0.2 * (i % 3), 0.25, 0)
+    for x, y, a in ((0.20, -0.06, 0.4), (-0.10, -0.38, -0.3)):
+        K.box((x, y, 0.555), (0.24, 0.12, 0.05), meat, rot=(0.1, 0.1, a), bevel=0.02)
+    K.tube([(0.42, 0.20, 0.56), (0.66, 0.34, 0.80), (0.86, 0.44, 1.00)], 0.036, wood, r2=0.028)
+    for x, k in ((-0.26, 1.0), (0.02, 1.25), (0.26, 0.85)):
+        K.tube([(x + 0.075 * math.sin(t * 1.25 + k * 3), 0.1, 0.80 + t * 0.105 * k) for t in range(6)], 0.034, steam, r2=0.006)
+
+
+def cracker(K):  # a string of paper firecrackers, fuse already lit
+    red, band, fuse, spark, cap = K.mat('fire', 'd8362a', rough=0.7, bump=(30, 0.2)), GOLD(K), ROPE(K, 'cdb07a'), K.mat('lit', 'fff2b4', rough=0.5, glow=2.2), K.mat('capc', '5a1a16', rough=0.8)
+    g = tilt(K, (0, 0, 0.60), (-0.25, 0.30, 0))
+    for i in range(3):
+        for s in (-1, 1):
+            q = K.empty(g, (s * 0.17, 0.03 * s, 0.26 - i * 0.30))
+            q.rotation_euler = (0, s * 1.02, 0)
+            K.turned([(0, -0.24), (0.105, -0.23), (0.115, 0), (0.105, 0.23), (0, 0.24)], red, q, seg=28)
+            for z in (-0.17, 0.17):
+                K.turned([(0.114, z - 0.022), (0.122, z), (0.114, z + 0.022)], band, q, seg=28)
+            K.ball((0, 0, 0.235 * s), 0.075, cap, q, (1, 1, 0.3), seg=16)
+    K.tube([(0, 0.0, -0.50), (0.02, -0.02, 0.0), (-0.02, 0, 0.42), (0.10, 0, 0.62), (0.26, 0, 0.66)], 0.024, fuse, g)
+    for i in range(9):
+        a = i / 9 * T
+        K.turned([(0.030, 0), (0.020, 0.07), (0, 0.24 if i % 2 else 0.15)], spark, g, (0.29, -0.02, 0.66), seg=8).rotation_euler = Vector((math.cos(a), -0.3, math.sin(a))).to_track_quat('Z', 'Y').to_euler()
+    K.ball((0.29, -0.02, 0.66), 0.055, spark, g, seg=16)
+
+
+def charm(K):  # a yellow slip with a red command on it
+    paper, red, edge = K.mat('charmp', 'f7c944', rough=0.8, bump=(26, 0.2), glow=0.10), K.mat('cinnabar', 'c21f12', rough=0.6), K.mat('halo', 'bdf0ff', rough=0.5, glow=1.3)
+    g = tilt(K, (0, 0, 0.64), (-0.45, 0.16, 0))
+    slab(K, [(-0.29, -0.62), (-0.22, -0.60), (-0.10, -0.63), (0.05, -0.60), (0.18, -0.63), (0.29, -0.61), (0.30, 0.0), (0.29, 0.62), (0, 0.63), (-0.29, 0.62), (-0.30, 0.0)], 0, 0.035, paper, g, 0.008)
+    f = -0.032
+    for pts, r in (([(-0.19, 0.49), (0, 0.52), (0.19, 0.49)], 0.030), ([(0, 0.52), (0, 0.30)], 0.028), ([(-0.17, 0.34), (0, 0.36), (0.17, 0.34)], 0.028), ([(-0.18, 0.20), (0.18, 0.21), (0.16, 0.04), (-0.17, 0.04), (-0.18, 0.20)], 0.024), ([(-0.15, 0.12), (0.15, 0.125)], 0.018),
+                   ([(0, 0.02), (-0.14, -0.10), (0.13, -0.19), (-0.14, -0.29), (0.13, -0.38), (0.0, -0.50)], 0.030), ([(-0.20, -0.44), (-0.12, -0.52)], 0.022), ([(0.20, -0.44), (0.12, -0.52)], 0.022)):
+        K.tube([(x, f, z) for x, z in pts], r, red, g, r * 0.6)
+    for a0 in (0.35, 3.45):
+        K.tube([(math.cos(a0 + t * 0.26) * 0.62, -0.05, math.sin(a0 + t * 0.26) * 0.76) for t in range(6)], 0.022, edge, g, 0.004)
+
+
+HOARD = {'soup': soup, 'cracker': cracker, 'charm': charm, 'book': lambda K: ledger(K, 'b5702c', False), 'ice': ice, 'soul': soul, 'claw': claw, 'ring': ring, 'bolt': bolt, 'ledger': ledger, 'brazier': brazier, 'straw': straw, 'quern': quern, 'post': post, 'rope': rope, 'gamtu': gamtu,
          'lamp': lamp, 'bell': bell, 'scroll': scroll, 'gourd': gourd, 'horn': horn, 'lid': lid, 'cheoyong': cheoyong, 'jamyeong': jamyeong}

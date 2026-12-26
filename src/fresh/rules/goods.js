@@ -46,26 +46,26 @@ export const GRADES = [
   {name: '명품', mul: 2.6, weight: 2.4, colour: '#c8321f'},
 ];
 
-// Treasures stack without a limit. grade 0..2 sets how rare a jar makes them.
+// Treasures stack without a limit. grade 0..2 sets how rare a jar makes them; `way` is the quarter that gives them up most easily.
 export const RELICS = {
-  flint: {name: '부싯돌', hue: 'red', grade: 0, line: n => `맞히면 ${pct(chance(n, 0.16))} 확률로 불이 붙어요`},
-  ribbon: {name: '붉은 댕기', hue: 'red', grade: 1, line: n => `흥이 오를수록 공격이 빨라져요 (최대 +${n * 30}%)`},
-  rocket: {name: '신기전', hue: 'red', grade: 2, line: n => `불붙은 적이 쓰러지면 터져요 (피해 ${16 + n * 10})`},
-  sandals: {name: '짚신', hue: 'gold', grade: 0, line: n => `달리는 속도 +${n * 7}%`},
-  plank: {name: '널판', hue: 'gold', grade: 1, line: n => `더 높이, 더 오래 떠요 (+${n * 14}%)`},
-  tteok: {name: '떡메', hue: 'gold', grade: 2, line: n => `내려앉을 때 땅이 울려요 (피해 ${16 + n * 16})`},
-  dagger: {name: '은장도', hue: 'white', grade: 0, line: n => `급소를 때릴 확률 +${n * 8}%`},
-  sword: {name: '사인검', hue: 'white', grade: 1, line: n => `급소 피해 +${n * 35}%`},
-  coins: {name: '엽전 꾸러미', hue: 'white', grade: 2, line: n => `쓰러진 적이 엽전 ${2 + n}닢으로 튀어요`},
-  peach: {name: '복숭아 가지', hue: 'blue', grade: 0, line: n => `맞은 귀신이 피해를 ${n * 7}% 더 받아요`},
-  thorn: {name: '엄나무', hue: 'blue', grade: 1, line: n => `큰 적에게 피해 +${n * 30}%`},
-  ginseng: {name: '산삼', hue: 'blue', grade: 2, line: n => `1분 묵을 때마다 공격력 +${n * 9}%`},
-  inkstone: {name: '벼루', hue: 'black', grade: 0, line: n => `구슬 경험치 +${n * 12}%`},
-  feather: {name: '까치 깃털', hue: 'black', grade: 1, line: n => `운 +${n * 15}%`},
-  pearl: {name: '여의주', hue: 'black', grade: 2, line: n => `맞힐 때 효과를 ${Math.min(3, n)}번 더 굴려요`},
-  mask: {name: '하회탈', hue: null, grade: 0, line: n => `${Math.max(5, 16 - n * 2)}초마다 공격을 한 번 웃어넘겨요`},
-  yakgwa: {name: '약과', hue: null, grade: 0, line: n => `기운이 1초에 ${(n * 0.7).toFixed(1)} 돌아와요`},
-  mapae: {name: '마패', hue: null, grade: 1, line: n => `항아리 값 -${Math.round(100 - 100 * 0.88 ** n)}%`},
+  flint: {name: '부싯돌', hue: 'red', way: 'hit', grade: 0, line: n => `맞히면 ${pct(chance(n, 0.16))} 확률로 불이 붙어요`},
+  ribbon: {name: '붉은 댕기', hue: 'red', way: 'stand', grade: 1, line: n => `흥이 오를수록 공격이 빨라져요 (최대 +${n * 30}%)`},
+  rocket: {name: '신기전', hue: 'red', way: 'hit', grade: 2, line: n => `불붙은 적이 쓰러지면 터져요 (피해 ${16 + n * 10})`},
+  sandals: {name: '짚신', hue: 'gold', way: 'run', grade: 0, line: n => `달리는 속도 +${n * 7}%`},
+  plank: {name: '널판', hue: 'gold', way: 'run', grade: 1, line: n => `더 높이, 더 오래 떠요 (+${n * 14}%)`},
+  tteok: {name: '떡메', hue: 'gold', way: 'run', grade: 2, line: n => `내려앉을 때 땅이 울려요 (피해 ${16 + n * 16})`},
+  dagger: {name: '은장도', hue: 'white', way: 'crit', grade: 0, line: n => `급소를 때릴 확률 +${n * 8}%`},
+  sword: {name: '사인검', hue: 'white', way: 'crit', grade: 1, line: n => `급소 피해 +${n * 35}%`},
+  coins: {name: '엽전 꾸러미', hue: 'white', way: 'coin', grade: 2, line: n => `쓰러진 적이 엽전 ${2 + n}닢으로 튀어요`},
+  peach: {name: '복숭아 가지', hue: 'blue', way: 'hit', grade: 0, line: n => `맞은 귀신이 피해를 ${n * 7}% 더 받아요`},
+  thorn: {name: '엄나무', hue: 'blue', way: 'guard', grade: 1, line: n => `큰 적에게 피해 +${n * 30}%`},
+  ginseng: {name: '산삼', hue: 'blue', way: 'guard', grade: 2, line: n => `1분 묵을 때마다 공격력 +${n * 9}%`},
+  inkstone: {name: '벼루', hue: 'black', way: 'coin', grade: 0, line: n => `구슬 경험치 +${n * 12}%`},
+  feather: {name: '까치 깃털', hue: 'black', way: 'coin', grade: 1, line: n => `운 +${n * 15}%`},
+  pearl: {name: '여의주', hue: 'black', way: 'hit', grade: 2, line: n => `맞힐 때 효과를 ${Math.min(3, n)}번 더 굴려요`},
+  mask: {name: '하회탈', hue: null, way: 'guard', grade: 0, line: n => `${Math.max(5, 16 - n * 2)}초마다 공격을 한 번 웃어넘겨요`},
+  yakgwa: {name: '약과', hue: null, way: 'guard', grade: 0, line: n => `기운이 1초에 ${(n * 0.7).toFixed(1)} 돌아와요`},
+  mapae: {name: '마패', hue: null, way: 'coin', grade: 1, line: n => `항아리 값 -${Math.round(100 - 100 * 0.88 ** n)}%`},
 };
 export const chance = (n, k) => (n * k) / (n * k + 0.5);
 const pct = v => `${Math.round(v * 100)}%`;

@@ -125,6 +125,8 @@ export function hear(name, v = 0) {
     case 'pair': case 'grow': jing(o, t, 1.2); [0, 3, 5, 7, 10, 12].forEach((n, i) => reed(o, t + 0.06 + i * 0.09, 69 + n, i === 5 ? 0.7 : 0.12, 0.9)); [0, 0.27, 0.54].forEach(d => { buk(o, t + d, 0.8); kkwaeng(o, t + d, 0.9); }); break;
     case 'wound': tone(o, t, 210, 0.2, 0.36, {type: 'sawtooth', to: 80, cut: 900}); hiss(o, t, 0.12, 0.3, {f: 800, to: 300}); break;
     case 'block': tone(o, t, 1250, 0.3, 0.16, {type: 'triangle', to: 1180}); tone(o, t, 1870, 0.22, 0.1); break;
+    case 'lamp': hiss(o, t, 0.16, 0.12, {f: 900, to: 2600}); [0, 7, 12].forEach((n, i) => pluck(o, t + 0.05 + i * 0.05, 74 + n, 0.35, 0.55)); break;
+    case 'crock': hiss(o, t, 0.10, 0.24, {f: 3200 * r, to: 1200}); tone(o, t, 620 * r, 0.10, 0.14, {type: 'triangle', to: 240}); break;
     case 'heal': [0, 5, 9].forEach((n, i) => tone(o, t + i * 0.06, 698 * 2 ** (n / 12), 0.25, 0.12)); break;
     case 'slam': tone(o, t, 110, 0.5, 0.9, {to: 30}); hiss(o, t, 0.4, 0.5, {f: 380, to: 90}); break;
     case 'boss': jing(o, t, 2); tone(o, t, 73, 1.8, 0.45, {type: 'sawtooth', cut: 240, cutTo: 1100}); tone(o, t, 77.8, 1.8, 0.45, {type: 'sawtooth', cut: 240, cutTo: 1100}); for (let i = 0; i < 8; i++) buk(o, t + 0.25 + i * (0.2 - i * 0.012), 0.4 + i * 0.09); break;

@@ -369,10 +369,191 @@ def dolmen(K, broken=False):
             K.ball((x, y, r * 0.35), r, st, scale=(1.15, 0.9, 0.45), lump=0.4, freq=1.3, seed=int(x * 10) + 20, seg=36).rotation_euler = (0.2, t, t)
 
 
+# A silk lantern on a bent bamboo pole. One stands by every place; it is dark until somebody comes.
+def beacon(K, lit=False):
+    pole = K.mat('pole', '6f7a3a', rough=0.5, coat=0.3, spots=('4c5428', 3, 0.45, 0.65))
+    red = K.mat('silkr', 'ff3a16' if lit else '7c2a26', rough=0.6, glow=0.85 if lit else 0.0)
+    blue = K.mat('silkb', '3050ff' if lit else '27345f', rough=0.6, glow=0.8 if lit else 0.0)
+    gold, st = K.mat('gold', 'e6b040' if lit else '8a6c30', rough=0.3, metal=1.0), stone(K)
+    for i in range(5):
+        a = i * 1.257
+        rock(K, (math.cos(a) * 0.15, math.sin(a) * 0.15, 0.05), 0.11, st, seed=i)
+    K.tube([(0, 0, 0), (0.02, 0, 0.7), (0.0, 0, 1.45), (-0.10, -0.02, 1.80), (-0.34, -0.04, 1.92)], 0.036, pole, None, 0.020)
+    for z in (0.35, 0.78, 1.2):
+        K.turned([(0.036, z - 0.02), (0.046, z), (0.036, z + 0.02)], pole, seg=16)
+    g = K.empty(K.root, (-0.36, -0.05, 1.50))
+    g.scale = (1.45,) * 3
+    K.tube([(0, 0, 0.2), (0.01, 0, 0.29)], 0.008, pole, g)
+    K.turned([(0.10, 0.20), (0.150, 0.165), (0.180, 0.09), (0.186, 0.0)], red, g, seg=32)
+    K.turned([(0.186, 0.0), (0.180, -0.09), (0.150, -0.165), (0.10, -0.20)], blue, g, seg=32)
+    for a in range(10):
+        c, d = math.cos(a / 10 * math.tau), math.sin(a / 10 * math.tau)
+        K.tube([(c * q, d * q, h) for q, h in ((0.10, 0.20), (0.156, 0.165), (0.187, 0.08), (0.187, -0.08), (0.156, -0.165), (0.10, -0.20))], 0.005, gold, g)
+    for z in (0.20, -0.22):
+        K.turned([(0, z), (0.115, z), (0.115, z + 0.03), (0, z + 0.03)], gold, g, seg=24)
+    K.tube([(0, 0, -0.22), (0.01, 0, -0.42)], 0.020, red, g, 0.032)
+
+
+# A thatched inn, open at the front: a stove with a cauldron, a low table, and the strainer on a pole that says there is drink.
+def tavern(K):
+    mud, wood = K.mat('mud', 'b98d5c', rough=0.95, spots=('946a42', 2.4, 0.45, 0.7), bump=(12, 0.5)), K.mat('wood', '5c3b25', rough=0.7, bump=(10, 0.4))
+    straw, dark = K.mat('straw', 'b98f48', rough=0.95, sheen=0.4, bump=(26, 0.8)), K.mat('straw2', '86622b', rough=0.95)
+    glow, iron = K.mat('room', 'ffb84e', rough=0.8, glow=1.5), K.mat('iron', '2a2c30', rough=0.35, metal=0.7)
+    st, fire, soup = stone(K), K.mat('fire', 'ff7a10', rough=0.5, glow=1.0), K.mat('soup', 'f6e6bc', rough=0.3, glow=0.25)
+    K.root.rotation_euler = (0, 0, math.radians(15))
+    for i in range(12):
+        rock(K, (-1.25 + i * 0.228, -0.72, 0.05), 0.14, st, seed=i)
+    K.box((0, 0.06, 0.09), (2.6, 1.45, 0.15), st, bevel=0.05)
+    K.box((0, 0.62, 0.62), (2.25, 0.10, 0.95), glow, bevel=0.0)
+    for x in (-1.10, 1.10):
+        K.box((x, 0.10, 0.62), (0.12, 1.12, 0.95), mud, bevel=0.02)
+    K.box((0.86, 0.06, 0.62), (0.44, 1.12, 0.95), mud, bevel=0.03)
+    for x in (-1.12, -0.36, 0.62, 1.12):
+        K.box((x, -0.52, 0.62), (0.10, 0.10, 0.98), wood, bevel=0.02)
+    K.box((0, -0.53, 1.06), (2.35, 0.11, 0.10), wood, bevel=0.02)
+    K.box((-0.02, 0.0, 0.26), (1.6, 0.95, 0.10), wood, bevel=0.02)
+    for i, x in enumerate((-0.80, -0.52, 0.02, 0.34)):  # bowls and bottles against the light
+        K.turned([(0, 0), (0.05, 0), (0.085, 0.10), (0.05, 0.19), (0.028, 0.26), (0.034, 0.29)] if i % 2 else [(0, 0), (0.05, 0), (0.11, 0.08), (0.12, 0.10), (0, 0.08)], K.mat('pot%d' % (i % 2), 'e8dcc0' if i % 2 else '6b3520', rough=0.3, coat=0.6), at=(x, 0.05, 0.31), seg=24)
+    K.turned([(1.0, 1.02), (1.05, 1.08), (0.98, 1.24), (0.74, 1.50), (0.40, 1.68), (0, 1.74)], straw, seg=96).scale = (1.62, 1.02, 1)
+    K.turned([(0.6, 0.98), (1.0, 1.0), (1.03, 1.05), (0.98, 1.12)], dark, seg=96).scale = (1.62, 1.02, 1)
+    K.fur((0, 0, 1.08), 1.0, straw, 5200, 0.15, None, (1.62, 1.02, 0.62), seed=9, thick=0.010, wild=0.12, keep=lambda n: n.z > -0.05, lean=(0, 0, -1.1))
+    # the stove out in front
+    K.turned([(0.34, 0), (0.36, 0.12), (0.30, 0.34), (0.24, 0.36)], mud, at=(-0.55, -1.18, 0), seg=40)
+    K.ball((-0.55, -1.49, 0.12), 0.11, fire, scale=(1, 0.5, 0.9), seg=24)
+    K.turned([(0, 0.24), (0.20, 0.26), (0.32, 0.36), (0.36, 0.46), (0.34, 0.47), (0.30, 0.42)], iron, at=(-0.55, -1.18, 0), seg=48)
+    K.turned([(0, 0.44), (0.31, 0.44)], soup, at=(-0.55, -1.18, 0), seg=40)
+    K.tube([(-0.40, -1.12, 0.46), (-0.18, -1.02, 0.78)], 0.022, wood)
+    # a bench of planks with a table on it
+    K.box((0.55, -1.22, 0.20), (1.05, 0.62, 0.07), wood, bevel=0.02)
+    for x in (0.12, 0.98):
+        for y in (-1.45, -1.0):
+            K.box((x, y, 0.09), (0.07, 0.07, 0.18), wood, bevel=0.01)
+    K.turned([(0, 0.36), (0.26, 0.36), (0.27, 0.40), (0, 0.40)], K.mat('table', '8a3a22', rough=0.35, coat=0.5), at=(0.58, -1.22, 0), seg=8)
+    K.turned([(0, 0), (0.06, 0), (0.11, 0.08), (0.115, 0.11), (0.09, 0.09), (0, 0.09)], K.mat('bowl', 'f4ecd8', rough=0.3, coat=0.6), at=(0.52, -1.26, 0.40), seg=28)
+    K.tube([(1.38, -0.86, 0), (1.40, -0.86, 1.3), (1.34, -0.86, 2.15)], 0.036, wood, None, 0.026)
+    basket = K.mat('basket', 'd8b060', rough=0.9, bump=(40, 0.8))
+    K.turned([(0.02, 2.02), (0.11, 1.98), (0.14, 1.72), (0.16, 1.42), (0.13, 1.42), (0.11, 1.70)], basket, at=(1.24, -0.92, 0.22), seg=30)
+    lamp(K, (-1.28, -0.98, 0.98), None, 1.15)
+    lamp(K, (0.55, -1.06, 0.98), None, 0.9)
+
+
+# A turfed mound with its table of stone. Opened, the front has fallen in and something cold is alight inside.
+def grave(K, opened=False):
+    turf, st = K.mat('turf', '3f6a44', rough=0.95, spots=('2c4f3a', 1.8, 0.42, 0.66), bump=(14, 0.8)), stone(K, c='9ba09b', moss='56664f')
+    blades = [K.mat('tf%d' % i, c, rough=0.85) for i, c in enumerate(('4f8a52', '35684a', '7f9a56'))]
+    cold = K.mat('cold', '6fd8ff', rough=0.5, glow=1.6)
+    dent = (lambda p: Vector((p.x, p.y, p.z)) * (1 - 0.42 * max(0, 1 - math.hypot(p.x * 1.5, (p.y + 0.92) * 1.1, (p.z - 0.30) * 1.3)))) if opened else None
+    K.turned([(1.06, 0.0), (1.08, 0.12), (1.00, 0.42), (0.78, 0.74), (0.44, 0.94), (0, 1.00)], turf, seg=96, dent=dent)
+    for i, m in enumerate(blades):
+        K.fur((0, 0, 0.02), 1.02, m, 2600, 0.10, None, (1.05, 1.05, 0.95), seed=20 + i, thick=0.010, wild=0.45, keep=lambda n: n.z > 0.03 and not (opened and math.hypot(n.x * 1.5, (n.y + 0.86) * 1.2, (n.z - 0.32) * 1.4) < 0.62), lean=(0, 0, 0.2))
+    for i in range(17):
+        a = i / 17 * math.tau
+        if not (opened and abs(math.sin(a / 2 + math.pi * 0.75)) < 0.3):
+            K.box((math.cos(a) * 1.10, math.sin(a) * 1.10, 0.11), (0.12, 0.36, 0.26), st, rot=(0, 0, a), bevel=0.05)
+    if opened:
+        K.ball((0, -0.80, 0.24), 0.40, K.mat('hollow', '05070b', rough=1.0), scale=(1.05, 0.55, 0.85), lump=0.25, seg=36)
+        for i, (x, h, w) in enumerate(((-0.17, 0.30, 0.050), (0.02, 0.46, 0.070), (0.19, 0.26, 0.045))):  # cold fire standing in the hole
+            K.turned([(0, 0), (w * 0.8, h * 0.12), (w, h * 0.32), (w * 0.55, h * 0.66), (0, h)], cold, at=(x, -1.06, 0.10), seg=20)
+        for x, y, r in ((-0.52, -1.32, 0.17), (0.46, -1.40, 0.20), (0.05, -1.62, 0.12), (0.80, -1.18, 0.12)):
+            rock(K, (x, y, r * 0.6), r, st, seed=int(x * 10) + 30)
+    else:
+        K.box((0, -1.42, 0.24), (0.86, 0.46, 0.12), st, bevel=0.04)
+        for x in (-0.28, 0.28):
+            K.ball((x, -1.42, 0.09), 0.11, st, scale=(1, 1, 0.9), seg=24)
+        for i, x in enumerate((-0.24, 0.0, 0.24)):  # what was left for the dead, and the cold lights over it
+            K.turned([(0, 0), (0.03, 0), (0.07, 0.05), (0, 0.045)], K.mat('dish', 'e8dcc0', rough=0.3, coat=0.5), at=(x, -1.42, 0.30), seg=20)
+            K.ball((x, -1.42, 0.40), 0.045, cold, scale=(0.8, 0.8, 1.7), seg=18)
+    slab = K.empty(K.root, (0.98, -1.22, 0))
+    slab.rotation_euler = (0.06, 0.13 if not opened else 0.42, -0.25)
+    K.box((0, 0, 0.52), (0.42, 0.15, 0.98), st, slab, bevel=0.06)
+    K.turned([(0.20, 0.0), (0.30, 0.03), (0.25, 0.12), (0.10, 0.20), (0, 0.22)], st, slab, (0, 0, 1.00), seg=6)
+    ink = K.mat('ink', '3b413f', rough=0.95)
+    for i in range(4):
+        K.box((0, -0.080, 0.82 - i * 0.17), (0.15, 0.012, 0.022), ink, slab, bevel=0.0)
+        K.box((0.03 * (i % 2 * 2 - 1), -0.080, 0.77 - i * 0.17), (0.022, 0.012, 0.09), ink, slab, bevel=0.0)
+
+
+# Bamboo in a clump: jointed stems, and leaves in fans that all hang the same way.
+def bamboo(K):
+    rnd = random.Random(8)
+    stems = [K.mat('bs%d' % i, c, rough=0.42, coat=0.35, spots=(d, 4, 0.45, 0.65)) for i, (c, d) in enumerate((('5f9a4a', '3f7038'), ('86b356', '5a8640'), ('74b060', '4a8044')))]
+    leaf = [K.mat('bl%d' % i, c, rough=0.6, sss=0.2, sheen=0.2) for i, c in enumerate(('2f7a4c', '4fa05a', '1f5c44', '8cc060'))]
+    v, f = [[] for _ in leaf], [[] for _ in leaf]
+    for k in range(9):
+        a, r = k * 2.4, 0.07 + 0.040 * k
+        x, y, h, lean = math.cos(a) * r, math.sin(a) * r * 0.8, rnd.uniform(2.7, 3.7), rnd.uniform(0.04, 0.15)
+        pts = [(x + math.cos(a) * lean * h * t * t, y + math.sin(a) * lean * h * t * t, h * t) for t in [i / 8 for i in range(9)]]
+        w = rnd.uniform(0.058, 0.080)
+        K.tube(pts, w, stems[k % 3], None, w * 0.45)
+        for i in range(1, 8):
+            K.ball(pts[i], w * (1.30 - i * 0.07), stems[(k + 1) % 3], scale=(1, 1, 0.26), seg=14)
+        for i in range(5, 9):
+            for _ in range(6 + (i - 4) * 13):
+                c, t, m = Vector(pts[i]) + Vector((0, 0, rnd.uniform(-0.2, 0.15))), rnd.uniform(0, 6.283), rnd.randrange(4)
+                out = Vector((math.cos(t), math.sin(t), rnd.uniform(-0.05, 0.45))).normalized()
+                c = c + out * rnd.uniform(0.04, 0.34)
+                d = (out + Vector((0, 0, -rnd.uniform(0.15, 0.75)))).normalized()
+                s = d.cross(Vector((0, 0, 1))).normalized() * rnd.uniform(0.030, 0.044)
+                l, b = rnd.uniform(0.20, 0.36), len(v[m])
+                v[m] += [c, c + d * l * 0.35 + s, c + d * l, c + d * l * 0.35 - s]
+                f[m].append((b, b + 1, b + 2, b + 3))
+    for m, q, w in zip(leaf, v, f):
+        K.mesh(q, w, m, smooth=False)
+    for i in range(3):
+        a = i * 2.1 + 3.6
+        K.turned([(0.05, 0), (0.045, 0.10), (0.02, 0.22), (0, 0.26)], K.mat('shoot', '5c5030', rough=0.85), at=(math.cos(a) * 0.44, math.sin(a) * 0.36, 0), seg=14)
+
+
+# Three crocks left by the wall. They break if you so much as brush past.
+def crocks(K):
+    for i, (x, y, r, c, d) in enumerate(((-0.24, 0.06, 0.62, '7a4226', '4a2415'), (0.27, 0.12, 0.50, '8f5430', '5a301c'), (0.06, -0.30, 0.42, '5f3322', '391d13'))):
+        glaze, g = K.mat('gl%d' % i, c, rough=0.25, coat=0.7, spots=(d, 2.2, 0.42, 0.66)), K.empty(K.root, (x, y, 0))
+        g.scale = (r,) * 3
+        K.turned([(0, 0), (0.27, 0.0), (0.33, 0.05), (0.50, 0.34), (0.54, 0.54), (0.48, 0.80), (0.36, 0.95), (0.41, 1.03)], glaze, g, seg=48)
+        K.turned([(0.44, 1.00), (0.46, 1.04), (0.38, 1.11), (0.12, 1.16), (0.11, 1.24), (0, 1.25)], glaze, g, seg=48)
+        K.tube([(math.sin(a) * 0.545, -math.cos(a) * 0.545, 0.56 + 0.05 * math.sin(a * 7)) for a in [(-0.9 + q * 0.12) for q in range(16)]], 0.014, K.mat('band', 'c98d52', rough=0.35, coat=0.5), g)
+
+
+# A market stall: indigo cloth over poles, baskets of what is in season.
+def stall(K):
+    wood, dye, pale = K.mat('wood', '7a5232', rough=0.75, bump=(9, 0.5)), K.mat('dye', '274d8a', rough=0.85, sheen=0.4), K.mat('pale', 'e9dcc0', rough=0.85, sheen=0.4)
+    basket = K.mat('basket', 'c89a50', rough=0.9, bump=(40, 0.8))
+    K.root.rotation_euler = (0, 0, math.radians(-12))
+    for x in (-0.78, 0.78):
+        for y, h in ((-0.02, 1.30), (0.46, 1.46)):
+            K.tube([(x, y, 0), (x, y, h)], 0.040, wood)
+    n, v, f = 24, [], []
+    for i in range(n + 1):
+        x = -0.98 + i * 1.96 / n
+        for y, z in ((0.60, 1.60), (0.30, 1.54), (-0.02, 1.42), (-0.16, 1.28)):
+            v.append((x, y, z - 0.10 * math.sin((i / n) * math.pi) - 0.035 * math.sin(i * 1.4) * (y < 0)))
+        if i:
+            b = len(v) - 8
+            f += [(b + q, b + q + 1, b + q + 5, b + q + 4) for q in range(3)]
+    K.mesh(v, f, dye).modifiers.new('s', 'SOLIDIFY').thickness = 0.02
+    for i in range(5):
+        K.box((-0.72 + i * 0.36, -0.185, 1.22), (0.20, 0.014, 0.20), pale, rot=(-0.15, 0.04 * (i % 3 - 1), 0), bevel=0.0)
+    K.box((0, -0.42, 0.36), (1.70, 1.20, 0.07), wood, bevel=0.02)
+    for x in (-0.76, 0.76):
+        K.box((x, -0.96, 0.17), (0.08, 0.08, 0.34), wood, bevel=0.01)
+    rnd = random.Random(3)
+    for j, (x, y, c, r) in enumerate(((-0.54, -0.74, 'f0641e', 0.075), (0.02, -0.78, 'f3e4b8', 0.055), (0.56, -0.72, 'b8283a', 0.060), (-0.27, -0.28, '7f9a3a', 0.07), (0.32, -0.27, 'f4c23a', 0.065))):
+        K.turned([(0, 0), (0.19, 0), (0.25, 0.10), (0.24, 0.12), (0.20, 0.06)], basket, at=(x, y, 0.40), seg=28)
+        m = K.mat('good%d' % j, c, rough=0.4, coat=0.4)
+        for i in range(13):
+            a, q = i * 2.4, 0.045 * math.sqrt(i)
+            K.ball((x + math.cos(a) * q, y + math.sin(a) * q, 0.50 + 0.07 * (1 - i / 13) + rnd.uniform(0, 0.01)), r, m, seg=14)
+    lamp(K, (-0.86, -0.22, 1.05), None, 0.95)
+    lamp(K, (0.86, -0.22, 1.05), None, 0.95)
+
+
 PROPS = {
     'mat': (mat, 660, 560, 262, 138), 'spring': (spring, 330, 300, 110, 140), 'house': (house, 640, 560, 190, 132), 'sotdae': (sotdae, 260, 480, 70, 130),
     'lantern': (lantern, 290, 330, 100, 140), 'ginkgo': (ginkgo, 720, 720, 210, 132), 'jangseung': (jangseung, 330, 390, 100, 140), 'scarecrow': (scarecrow, 330, 340, 90, 140),
     'cairn': (cairn, 260, 270, 100, 140), 'reed': (reed, 230, 220, 70, 140), 'rock': (boulder, 220, 170, 75, 140),
     'jar': (jar, 260, 260, 90, 150), 'jar-open': (lambda K: jar(K, True), 340, 280, 95, 150), 'peddler': (peddler, 440, 470, 140, 150),
     'shrine': (shrine, 640, 700, 200, 132), 'mortar': (mortar, 300, 350, 95, 150), 'well': (well, 320, 370, 110, 150), 'dolmen': (dolmen, 660, 520, 220, 145), 'dolmen-open': (lambda K: dolmen(K, True), 700, 480, 220, 145),
+    'beacon': (beacon, 220, 330, 60, 140), 'beacon-lit': (lambda K: beacon(K, True), 220, 330, 60, 140), 'tavern': (tavern, 660, 600, 230, 132),
+    'grave': (grave, 480, 420, 190, 138), 'grave-open': (lambda K: grave(K, True), 480, 420, 190, 138), 'bamboo': (bamboo, 400, 520, 90, 132),
+    'crocks': (crocks, 230, 220, 80, 150), 'stall': (stall, 440, 400, 140, 145),
 }

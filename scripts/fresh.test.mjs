@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync} from 'node:fs';
-import {bill, choose, FOES, hatch, NIGHT, newRun, offers, step, tune} from '../src/fresh/rules/run.js';
+import {bill, boxPrice, choose, FOES, hatch, hurt, NIGHT, newRun, offers, OPENS, RUN, step, tune, wound} from '../src/fresh/rules/run.js';
+import {QUARTERS, raise, ZONES} from '../src/fresh/rules/land.js';
 import {ARMS, HUES, PAIRS, RELICS, RIPE, SKILLS} from '../src/fresh/rules/goods.js';
 import {HEROES} from '../src/fresh/rules/heroes.js';
 import {play} from './fresh-bots.mjs';
@@ -131,6 +132,72 @@ test('high spirits spread a ring round a hero who stops, and walking off folds i
   assert.ok(run.ground < 0.1, `still ${run.ground} open while running`);
 });
 
+// Puts the hero down beside a place with nobody else about.
+const beside = (run, p, gap = 20) => { const h = run.hero; h.x = p.x; h.y = p.y + p.r + gap; h.z = run.land.height(h.x, h.y); h.vx = h.vy = h.v = 0; h.air = false; };
+const wait = (run, seconds, until = () => false) => { const seen = []; for (let i = 0; i < seconds * 60 && !until(run); i++) { run.foes.length = 0; if (run.menu) break; step(run, still); seen.push(...run.events); run.events.length = 0; } return seen; };
+
+test('every village has its three quarters and all thirty-one places, whichever way it is turned', () => {
+  const want = {jar: 11, peddler: 3, tavern: 2, shrine: 5, grave: 3, sotdae: 3, well: 1, mortar: 2, dolmen: 1}, faced = new Set();
+  for (let seed = 1; seed <= 8; seed++) {
+    const land = raise(seed), got = {};
+    for (const p of land.places) { got[p.kind] = (got[p.kind] || 0) + 1; assert.ok(p.lamp, `${p.kind} has a lamp`); }
+    assert.deepEqual(got, want, `seed ${seed}`);
+    assert.deepEqual([...new Set(land.places.map(p => land.zone(p.x, p.y)))].sort(), [...QUARTERS].sort());
+    assert.ok(land.walls.length > 12, 'the grove has walls of bamboo');
+    faced.add(land.order.join());
+  }
+  assert.ok(faced.size > 1, 'the quarters change places from night to night');
+  for (const id of QUARTERS) assert.ok(ZONES[id].name && ZONES[id].line);
+});
+
+test('a lamp takes light once, and pays more to whoever comes running', () => {
+  const pay = speed => {
+    const run = newRun({hero: 'dokkaebi', seed: 6}), p = run.land.places.find(q => q.kind === 'mortar'), h = run.hero;
+    beside(run, p, 110); h.v = speed; h.vx = 0; h.vy = -speed;
+    const lamps = []; for (let i = 0; i < 40; i++) { run.foes.length = 0; h.v = speed; h.vy = -speed; step(run, {x: 0, y: -1}); lamps.push(...run.events.filter(e => e.t === 'lamp')); run.events.length = 0; }
+    assert.equal(lamps.length, 1); assert.ok(p.lit);
+    return lamps[0].n;
+  };
+  assert.ok(pay(RUN * 1.8) > pay(RUN * 0.6));
+});
+
+test('the tavern feeds you there, or packs one bowl that saves you once', () => {
+  const run = newRun({hero: 'rabbit', seed: 4}), p = run.land.places.find(q => q.kind === 'tavern'), h = run.hero;
+  run.coin = 500; beside(run, p);
+  wait(run, 3, r => r.menu); assert.equal(run.menu?.kind, 'tavern');
+  h.hp = 10; choose(run, 0);
+  assert.equal(h.hp, run.stat.hp); assert.ok(run.fed > 50);
+  wait(run, 3); assert.equal(run.menu, null, 'it does not ask again until you have left');
+  beside(run, p, 300); wait(run, 0.3); beside(run, p); wait(run, 3, r => r.menu);
+  choose(run, 1); assert.equal(run.meal, true);
+  h.safe = 0; h.hp = run.stat.hp * 0.32; wound(run, 9999, 'crowd');
+  assert.equal(run.over, null); assert.equal(h.hp, run.stat.hp); assert.equal(run.meal, false);
+});
+
+test('a peddler puts new wares out after each sale, dearer than the last', () => {
+  const run = newRun({hero: 'haetae', seed: 3}), p = run.land.places.find(q => q.kind === 'peddler');
+  run.coin = 5000; beside(run, p); wait(run, 3, r => r.menu);
+  const before = run.menu.options[0].price, shown = run.menu;
+  choose(run, 0);
+  assert.equal(run.menu, shown); assert.equal(run.menu.options.length, 3); assert.ok(run.menu.options[0].price > before);
+  assert.equal(Object.values(run.relics).reduce((a, b) => a + b, 0), 1);
+  choose(run, null); assert.equal(run.menu, null);
+});
+
+test('the grave wakes its owner, who leaves fine treasure behind', () => {
+  const run = newRun({hero: 'dokkaebi', seed: 7}), p = run.land.places.find(q => q.kind === 'grave');
+  beside(run, p);
+  for (let i = 0; i < 240 && !p.used; i++) { run.hero.hp = 1e4; if (run.menu) choose(run, 0); step(run, still); }
+  const owner = run.foes.find(f => f.grave);
+  assert.ok(owner && run.foes.length > 30);
+  hurt(run, owner, 1e7);
+  assert.ok(run.treats.some(t => t.kind === 'fine'));
+});
+
+test('a sotdae is out of reach from a walk', () => {
+  for (const seed of [1, 2, 3]) for (const p of raise(seed).places.filter(q => q.kind === 'sotdae')) assert.ok(p.perch > 345 ** 2 / 2 / 1050, `${p.perch}`);
+});
+
 test('the peddler lays out three different things', () => {
   for (const seed of [1, 2, 3, 4]) {
     const run = newRun({hero: 'haetae', seed}), p = run.land.places.find(q => q.kind === 'peddler');
@@ -143,6 +210,9 @@ test('the peddler lays out three different things', () => {
 test('the dolmen lets the serpent out, its three coils come undone in turn, and that wins the night', () => {
   const run = newRun({hero: 'dokkaebi', seed: 9}), lid = run.land.places.find(p => p.kind === 'dolmen');
   run.hero.x = lid.x; run.hero.y = lid.y + 110;
+  for (let i = 0; i < 300; i++) { clear(run); step(run, still); }
+  assert.ok(!run.boss, 'it stays shut for the first four minutes');
+  run.t = OPENS;
   let tiers = 0;
   for (let i = 0; i < 6000 && !run.over; i++) { run.hero.hp = 1e4; if (run.menu) { choose(run, 0); continue; } step(run, still); tiers += run.events.filter(e => e.t === 'tier').length; run.events.length = 0; if (run.boss) for (const arm of run.arms) { arm.dmg = 400; arm.size = 2; } }
   assert.equal(tiers, 2);

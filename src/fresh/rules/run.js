@@ -1,6 +1,6 @@
 // One night on the hills. Pure rules: no drawing, no clock but the one passed in.
 import {dice} from './dice.js';
-import {raise, EDGE, SIZE, LEAVES, MUD, WATER} from './land.js';
+import {raise, EDGE, SIZE, ZONES, LEAVES, MUD, WATER} from './land.js';
 import {ARMS, GRADES, HUES, PAIRS, RELICS, RIPE, SKILLS, SOAK, chance} from './goods.js';
 import {HEROES} from './heroes.js';
 import {shed, stepSerpent} from './serpent.js';
@@ -28,8 +28,8 @@ export function newRun({hero = 'dokkaebi', seed = 1} = {}) {
     hero: {kind: hero, x: s.x, y: s.y, z: land.height(s.x, s.y), vx: Math.cos(land.down) * 60, vy: Math.sin(land.down) * 60, vz: 0, v: 60, top: RUN * HEROES[hero].speed, air: false, face: land.down, hp: HEROES[hero].hp, safe: 1, chain: 0, keep: 0, sinceLand: 9, sinceTap: 9, airT: 0, jumps: 0, slide: false, vigor: 0, body: 1, trail: [], spent: 0},
     foes: [], shots: [], spit: [], falls: [], zones: [], blasts: [], echoes: [], orbs: [], coins: [], treats: [], path: [], heads: new Int32Array(HW * HW), links: [],
     arms: [{...sig, sig: true, lv: 1, cd: 0.4, rate: 1, last: 1, burst: 1}], skills: [], relics: {}, vows: {}, pairs: [], soaked: [], joy: 0, pace: 0, mend: 0, ground: 0, embers: [],
-    level: 1, xp: 0, coin: 0, opened: 0, curse: 0, guard: 4, spring: 0, spawn: 0, waves: 0, done: {},
-    tally: {kills: 0, top: 0, hops: 0, best: 0, air: 0, dist: 0, bursts: 0, dmg: {}, first: null, pairAt: {}},
+    level: 1, xp: 0, coin: 0, opened: 0, curse: 0, meal: false, fed: 0, hush: 0, dropAt: 0, zone: null, inZone: 0, been: {}, guard: 4, spring: 0, spawn: 0, waves: 0, done: {},
+    tally: {kills: 0, lamps: 0, places: 0, top: 0, hops: 0, best: 0, air: 0, dist: 0, bursts: 0, dmg: {}, first: null, pairAt: {}},
   };
   tune(run);
   run.hero.hp = run.stat.hp;
@@ -63,7 +63,9 @@ export function tune(run) {
 const has = (run, k) => run.relics[k] || 0;
 const pair = (run, k) => run.pairs.includes(k);
 export const need = level => Math.round(5 + level * 5 + level * level * 1.5);
-export const boxPrice = run => Math.round(18 * 1.27 ** run.opened * 0.88 ** has(run, 'mapae'));
+// Every price in the village follows the next jar's.
+export const boxPrice = run => Math.round(18 * 1.3 ** run.opened * 0.88 ** has(run, 'mapae'));
+export const askPrice = run => Math.round(boxPrice(run) * 1.5), mealPrice = run => Math.round(boxPrice(run) * 0.5);
 
 function grade(run) {
   const luck = run.stat.luck;
@@ -108,10 +110,19 @@ export function choose(run, i) {
     else if (o.kind === 'grow') grow(run, run.arms.find(v => v.id === o.id));
     else if (o.kind === 'up') { const a = run.arms.find(v => v.id === o.id); a.lv++; for (const k in o.add) a[k] += o.add[k]; }
     else { const r = run.skills.find(v => v.id === o.id); if (r) { r.add += o.add; r.lv++; } else run.skills.push({id: o.id, add: o.add, lv: 1}); }
-  } else if (m.kind === 'peddler' && o && !o.sold && run.coin >= o.price) {
+  } else if (m.kind === 'peddler' && o && run.coin >= o.price) {
+    // One bought, three new ones laid out, and everything in the village dearer.
     run.coin -= o.price;
-    o.sold = true;
+    run.opened++;
     take(run, o.id);
+    m.options = m.place.stock = wares(run);
+    run.menu = m;
+    return;
+  } else if (m.kind === 'tavern' && o && !o.off && run.coin >= o.price) {
+    run.coin -= o.price;
+    if (o.id === 'pack') run.meal = true;
+    else { run.hero.hp = run.stat.hp; run.fed = 60; }
+    run.events.push({t: 'meal', id: o.id, x: run.hero.x, y: run.hero.y});
   } else if (m.kind === 'shrine' && o) run.vows[o.id] = (run.vows[o.id] || 0) + 1;
   else if (m.kind === 'mortar' && o) {
     run.relics[o.id] -= 2;
@@ -120,8 +131,8 @@ export function choose(run, i) {
     take(run, got);
     run.queue.push({kind: 'box', id: got, from: 'mortar'});
   } else if (m.kind === 'well' && i === 0) { run.curse += 0.25; run.events.push({t: 'well'}); }
-  if (m.place && (o || m.kind === 'well' && i === 0) && m.kind !== 'peddler') m.place.used = true;
-  if (m.place) m.place.rest = 2.5;
+  if (m.place && (o || m.kind === 'well' && i === 0) && m.kind !== 'peddler' && m.kind !== 'tavern') m.place.used = true;
+  if (m.place) m.place.shut = true; // until you have stepped away once
   tune(run);
   nextMenu(run);
 }
@@ -144,10 +155,15 @@ function take(run, id) {
   run.relics[id] = (run.relics[id] || 0) + 1;
   tune(run);
 }
-function anyRelic(run) {
-  const g = run.roll.weighted([0, 1, 2], v => [100, 38 * run.stat.luck, 9 * run.stat.luck ** 1.6][v]);
-  // Jars lean a little towards colours already carried, so a pair is a plan and not a lottery.
-  return run.roll.weighted(Object.keys(RELICS).filter(k => RELICS[k].grade === g), k => 1 + Math.min(3, RELICS[k].hue ? run.hues[RELICS[k].hue] : 0) * 0.5);
+function anyRelic(run, fine) {
+  const g = fine ? run.roll() < 0.1 * run.stat.luck ? 2 : 1 : run.roll.weighted([0, 1, 2], v => [100, 38 * run.stat.luck, 9 * run.stat.luck ** 1.6][v]), {ways} = ZONES[run.land.zone(run.hero.x, run.hero.y)];
+  // Each quarter gives up its own two kinds twice as easily, and jars lean a little towards colours already carried.
+  return run.roll.weighted(Object.keys(RELICS).filter(k => RELICS[k].grade === g), k => (ways.includes(RELICS[k].way) ? 2 : 1) * (1 + Math.min(3, RELICS[k].hue ? run.hues[RELICS[k].hue] : 0) * 0.5));
+}
+function wares(run) {
+  const ids = [];
+  while (ids.length < 3) { const id = anyRelic(run); if (!ids.includes(id)) ids.push(id); }
+  return ids.map(id => ({id, price: askPrice(run)}));
 }
 function nextMenu(run) {
   if (run.menu || !run.queue.length) return;
@@ -194,12 +210,13 @@ export const might = run => 1 + run.hero.chain * 0.12 + Math.min(1.4, Math.max(0
 export function hurt(run, f, base, o = {}) {
   if (f.dead) return;
   const {roll, stat} = run, soaked = run.soaked;
-  let dmg = base * stat.dmg * (1 + has(run, 'ginseng') * 0.09 * (run.t / 60)) * (1 + f.sore * (0.07 * has(run, 'peach') + (soaked.includes('blue') ? 0.15 : 0)));
+  let dmg = base * stat.dmg * (1 + has(run, 'ginseng') * 0.09 * (run.t / 60)) * (1 + f.sore * (0.07 * has(run, 'peach') + (soaked.includes('blue') ? 0.15 : 0))) * (run.fed > 0 ? 1.3 : 1);
   if (!o.dot) dmg *= might(run);
   if (f.big) dmg *= 1 + has(run, 'thorn') * 0.3;
   if (f.stone > 0) dmg *= 1.25;
   const crit = !o.dot && roll() < stat.crit;
   if (crit) dmg *= stat.critDmg;
+  if (o.gone) dmg = o.gone; // sent off outright
   f.hp -= dmg;
   if (o.dot) f.flash = Math.max(f.flash, 0.25);
   else if (run.t > (f.lit || 0)) { f.flash = 1; f.lit = run.t + 0.3; } // a blink each time it can be seen as one
@@ -216,6 +233,7 @@ export function hurt(run, f, base, o = {}) {
   if (f.hp <= 0) fall(run, f, o);
 }
 
+const DROPS = [['persimmon', 50], ['scoop', 25], ['firework', 15], ['charm', 10]];
 function fall(run, f, o) {
   if (f.boss && f.tier > 1) return shed(run, f, -1);
   f.dead = true;
@@ -231,9 +249,9 @@ function fall(run, f, o) {
   const x = Math.max(EDGE - 20, Math.min(SIZE - EDGE + 20, f.x)), y = Math.max(EDGE - 20, Math.min(SIZE - EDGE + 20, f.y));
   if (run.orbs.length < 420) run.orbs.push({x, y, n: xp, c: (roll() * 5) | 0, born: run.t});
   else run.orbs[(roll() * run.orbs.length) | 0].n += xp;
-  if (roll() < (f.big ? 1 : 0.16) * (1 + run.curse)) run.coins.push({x: x + 8, y: y + 4, n: f.big ? 7 : 1, born: run.t});
-  if (f.elite) run.treats.push({x, y, kind: 'box'});
-  else if (roll() < 0.0035) run.treats.push({x, y, kind: roll() < 0.6 ? 'persimmon' : 'scoop'});
+  if (roll() < (f.big ? 1 : 0.15) * (1 + run.curse)) run.coins.push({x: x + 8, y: y + 4, n: f.big ? 7 : 1, born: run.t});
+  if (f.elite) run.treats.push({x, y, kind: f.grave ? 'fine' : 'box'});
+  else if (run.t > run.dropAt && roll() < 0.006) { run.dropAt = run.t + 7; run.treats.push({x, y, kind: roll.weighted(DROPS, d => d[1])[0]}); }
   if (f.kind === 'gloom') run.zones.push({kind: 'rot', x: f.x, y: f.y, r: 62, life: 7, dps: 0, foul: 9});
   const n = has(run, 'coins');
   if (n && !o.shard) for (let i = 0; i < 2 + n; i++) shoot(run, {kind: 'coin', x: f.x, y: f.y, a: roll() * 6.283, v: 380, life: 0.45, r: 9, dmg: 7 + n * 2, hue: 'white', src: 'coins', shard: true, pierce: 1});
@@ -360,19 +378,33 @@ function land_(run, ground, top) {
     h.safe = Math.max(h.safe, 0.85);
   }
 }
+// Pushes o out of whatever solid it is in, and says what that was. Bamboo is a wall: too tall to jump, and only its ends let you by.
 function walls(run, o, r, over) {
-  for (const p of run.land.solids) {
-    if (p.gone || over && p.r < 46) continue;
-    const dx = o.x - p.x, dy = o.y - p.y, q = p.r + r, d2 = dx * dx + dy * dy;
+  let hit = null;
+  for (const p of run.land.near(o.x, o.y)) {
+    if (p.gone || over && !p.tall && p.r < 46) continue;
+    let cx = p.x, cy = p.y;
+    if (p.ll) { const t = Math.max(0, Math.min(1, ((o.x - cx) * p.dx + (o.y - cy) * p.dy) / p.ll)); cx += p.dx * t; cy += p.dy * t; }
+    const dx = o.x - cx, dy = o.y - cy, q = p.r + r, d2 = dx * dx + dy * dy;
     if (d2 >= q * q) continue;
     const d = Math.sqrt(d2) || 1, nx = dx / d, ny = dy / d;
-    o.x = p.x + nx * q; o.y = p.y + ny * q;
+    o.x = cx + nx * q; o.y = cy + ny * q;
     const into = o.vx * nx + o.vy * ny;
     if (into < 0) { o.vx -= into * nx; o.vy -= into * ny; }
+    hit = p; hitX = nx; hitY = ny;
   }
   const m = o === run.hero ? EDGE : 70;
   if (o.x < m) { o.x = m; o.vx = Math.max(0, o.vx); } else if (o.x > SIZE - m) { o.x = SIZE - m; o.vx = Math.min(0, o.vx); }
   if (o.y < m) { o.y = m; o.vy = Math.max(0, o.vy); } else if (o.y > SIZE - m) { o.y = SIZE - m; o.vy = Math.min(0, o.vy); }
+  return hit;
+}
+let hitX = 0, hitY = 0;
+// A ghost with something solid between it and you goes round by the nearer end, so a lane of bamboo lets them through in a line.
+function skirt(f, p, h) {
+  let tx = -hitY, ty = hitX;
+  if (p.ll) { const by = (x, y) => Math.hypot(f.x - x, f.y - y) + Math.hypot(h.x - x, h.y - y), far = by(p.x + p.dx, p.y + p.dy) < by(p.x, p.y) ? 1 : -1, l = Math.sqrt(p.ll); tx = p.dx / l * far; ty = p.dy / l * far; }
+  else if (tx * (h.x - f.x) + ty * (h.y - f.y) < 0) { tx = -tx; ty = -ty; }
+  f.tx = tx; f.ty = ty; f.skirt = 0.45;
 }
 
 // The one thing each hero does.
@@ -601,7 +633,7 @@ function stepBlasts(run, dt) {
 
 // ---- foes
 export function hatch(run, kind, x, y, more = {}) {
-  const d = FOES[kind], m = run.t / 60, hard = (1 + m * 0.5 + m * m * 0.36 + m ** 3 * 0.13) * (1 + run.curse * 1.1) * (run.t > NIGHT ? 2 ** ((run.t - NIGHT) / 25) : 1), look = more.look || 0;
+  const d = FOES[kind], m = run.t / 60, hard = (1 + m * 0.44 + m * m * 0.32 + m ** 3 * 0.115) * (1 + run.curse * 1.1) * (run.t > NIGHT ? 2 ** ((run.t - NIGHT) / 25) : 1), look = more.look || 0;
   const hp = d.hp * hard * [1, 2.3, 5][look] * (more.elite ? 7 : 1);
   const f = {id: run.ids++, kind, look, x, y, vx: 0, vy: 0, kx: 0, ky: 0, hp, max: hp, r: d.r * (more.elite ? 1.5 : 1), dmg: d.dmg * (1 + m * 0.08) * (1 + run.curse) * (run.t > NIGHT ? 2 : 1), speed: d.speed * run.roll.range(0.88, 1.12) * [1, 1.1, 1.2][look], big: d.big || more.elite, flash: 0, slow: 0, burn: 0, sore: 0, stone: 0, clod: 0, ram: 0, wait: run.roll.range(1, 3), state: 'walk', age: run.roll() * 9, tick: 0, ...more};
   run.foes.push(f);
@@ -670,7 +702,9 @@ function stepFoes(run, dt) {
       f.puff = Math.max(0, (f.puff || 0) - dt * 2.5);
     } else if (f.kind === 'wisp') { const s = Math.sin(f.age * 5) * 0.7; wx = ux - uy * s; wy = uy + ux * s; }
     if (f.kind !== 'wisp') { const [gx, gy] = land.slope(f.x, f.y); v *= 1 - Math.max(-0.35, Math.min(0.62, (gx * wx + gy * wy) * 1.5)); if (land.wet(f.x, f.y, MUD) > 0.4) v *= 0.4; }
+    if (f.skirt > 0) { f.skirt -= dt; if (f.state !== 'rush') { wx = f.tx * 0.92 + ux * 0.25; wy = f.ty * 0.92 + uy * 0.25; } }
     if (f.slow > 0 && !f.boss) v *= 0.45;
+    if (run.hush > (f.boss ? 4 : 0)) v = 0;
     if (f.held > 0) { f.held -= dt; if (!f.boss) v *= f.big ? 0.5 : 0.16; }
     if (f.stone > 0) v = 0;
     f.vx = wx * v; f.vy = wy * v;
@@ -685,9 +719,9 @@ function stepFoes(run, dt) {
         if (gap > 0) { const w = g.big && !f.big ? 1 : f.big && !g.big ? 0.08 : 0.5; px -= gx / q * gap * w; py -= gy / q * gap * w; }
       });
       f.x += px * 0.45; f.y += py * 0.45;
-      if (f.kind !== 'wisp' && (f.id + run.frame) % 3 === 0) walls(run, f, f.r * 0.8, false);
+      if (f.kind !== 'wisp' && (f.id + run.frame) % 3 === 0) { const p = walls(run, f, f.r * 0.8, false); if (p && ux * hitX + uy * hitY < -0.2) skirt(f, p, h); }
     }
-    if (d < f.r + body && hz < (f.kind === 'wisp' ? 74 : 26 + f.r * 0.35) && f.stone <= 0 && !(f.held > 0) && !(f.ram > run.t)) wound(run, f.dmg, f.boss ? '강철이' : f.kind === 'crowd' ? ['달걀귀신', '몽달귀신', '처녀귀신'][f.look] : {wisp: '귀신불', brute: '두억시니', drowned: '물귀신', gloom: '어둑시니'}[f.kind], f);
+    if (d < f.r + body && hz < (f.kind === 'wisp' ? 74 : 26 + f.r * 0.35) && f.stone <= 0 && !(run.hush > 0) && !(f.held > 0) && !(f.ram > run.t)) wound(run, f.dmg, f.boss ? '강철이' : f.kind === 'crowd' ? ['달걀귀신', '몽달귀신', '처녀귀신'][f.look] : {wisp: '귀신불', brute: '두억시니', drowned: '물귀신', gloom: '어둑시니'}[f.kind], f);
   }
 }
 export function spit(run, x, y, a, v, dmg, more = {}) {
@@ -740,6 +774,8 @@ export function wound(run, dmg, by) {
   if (has(run, 'mask') && run.guard <= 0) { run.guard = Math.max(5, 16 - has(run, 'mask') * 2); h.safe = 0.8; run.events.push({t: 'block', x: h.x, y: h.y}); return; }
   h.hp -= dmg;
   h.safe = 0.6;
+  // The bowl you carried goes down by itself when you need it, even out of a blow that would have ended the night.
+  if (run.meal && h.hp < run.stat.hp * 0.3) { run.meal = false; h.hp = run.stat.hp; h.safe = 1.2; run.events.push({t: 'meal', id: 'gulp', x: h.x, y: h.y}); return; }
   run.events.push({t: 'wound', x: h.x, y: h.y, n: dmg});
   if (h.hp <= 0) { h.hp = 0; run.cause = by; finish(run, false); }
 }
@@ -750,7 +786,7 @@ function finish(run, won) {
 
 // ---- things on the ground
 function gather(run, dt) {
-  const h = run.hero, pull = 62 + run.joy * 150 + run.ground * 170;
+  const h = run.hero, pull = 90 + run.joy * 150 + run.ground * 170;
   for (let i = run.orbs.length - 1; i >= 0; i--) {
     const s = run.orbs[i], dx = h.x - s.x, dy = h.y - s.y, d = Math.hypot(dx, dy) || 1;
     if (d < pull || s.v) { s.v = Math.min(900, (s.v || 60) + 1100 * dt); s.x += dx / d * s.v * dt; s.y += dy / d * s.v * dt; }
@@ -763,7 +799,9 @@ function gather(run, dt) {
     }
   }
   for (let i = run.coins.length - 1; i >= 0; i--) {
-    const s = run.coins[i], dx = h.x - s.x, dy = h.y - s.y, d = Math.hypot(dx, dy) || 1;
+    const s = run.coins[i];
+    if (s.wait > 0) { s.wait -= dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.wait <= 0) s.v = 160; continue; }
+    const dx = h.x - s.x, dy = h.y - s.y, d = Math.hypot(dx, dy) || 1;
     if (d < pull || s.v) { s.v = Math.min(900, (s.v || 60) + 1100 * dt); s.x += dx / d * s.v * dt; s.y += dy / d * s.v * dt; }
     if (d < 20 || s.v && d < s.v * dt + 14) { run.coins.splice(i, 1); run.coin += Math.round(s.n * (1 + run.curse)); run.events.push({t: 'coin'}); }
   }
@@ -773,38 +811,70 @@ function gather(run, dt) {
     run.treats.splice(i, 1);
     if (s.kind === 'persimmon') { h.hp = Math.min(run.stat.hp, h.hp + 20); run.events.push({t: 'heal', x: h.x, y: h.y}); }
     else if (s.kind === 'scoop') { for (const o of run.orbs) o.v = 300; run.events.push({t: 'scoop'}); }
-    else gift(run);
+    else if (s.kind === 'firework') { run.events.push({t: 'firework', x: h.x, y: h.y}); near(run, h.x, h.y, 470, f => hurt(run, f, 0, {gone: f.boss || f.elite ? f.max * 0.05 : f.hp, src: 'firework', dry: true, hue: 'red'})); }
+    else if (s.kind === 'charm') { run.hush = 5; run.events.push({t: 'hush', x: h.x, y: h.y}); }
+    else gift(run, s.kind === 'fine' ? 'grave' : 'big', s.kind === 'fine');
+  }
+  for (const p of run.land.crocks) if (!p.used && Math.abs(p.x - h.x) < 40 && Math.abs(p.y - h.y) < 34) {
+    p.used = true;
+    run.events.push({t: 'crock', x: p.x, y: p.y});
+    if (run.roll() < 0.08) run.treats.push({x: p.x, y: p.y, kind: 'persimmon'});
+    else for (let i = 0; i < 3; i++) run.orbs.push({x: p.x + run.roll.range(-26, 26), y: p.y + run.roll.range(-20, 20), n: Math.max(1, Math.round(need(run.level) * 0.04)), c: (run.roll() * 5) | 0, born: run.t});
   }
 }
-function gift(run) {
-  const id = anyRelic(run);
+function gift(run, from, fine) {
+  const id = anyRelic(run, fine);
   take(run, id);
-  run.queue.push({kind: 'box', id});
+  run.queue.push({kind: 'box', id, from});
   run.events.push({t: 'open'});
 }
-export const STAY = {jar: 0.35, peddler: 0.45, mortar: 0.45, well: 0.6, dolmen: 1.1, shrine: 5};
+export const STAY = {jar: 0.45, peddler: 0.5, tavern: 0.5, mortar: 0.5, grave: 0.8, well: 0.6, dolmen: 2, shrine: 5};
+// The dolmen will not open before OPENS. A sotdae's prize hangs just above what a walking jump can touch from anywhere: it takes a run at the hill, or a hero with wings of its own.
+export const OPENS = 240;
 function visit(run, dt) {
-  const h = run.hero;
+  const h = run.hero, price = boxPrice(run), zone = run.land.zone(h.x, h.y);
+  // Say where you are once you are properly there.
+  if (zone !== run.zone) { run.zone = zone; run.inZone = 0; }
+  if ((run.inZone += dt) > 0.8 && !run.been[zone] && Math.hypot(h.x - run.land.start.x, h.y - run.land.start.y) > 480) { run.been[zone] = true; run.events.push({t: 'zone', id: zone}); }
   run.near = null;
   for (const p of run.land.places) {
+    const dx = p.x - h.x, dy = p.y - h.y;
+    if (dx > 420 || dx < -420 || dy > 420 || dy < -420) { if (p.stay) p.stay = 0; p.shut = false; continue; }
+    const d = Math.hypot(dx, dy), inside = d < (p.kind === 'shrine' ? 150 : p.r + 46);
+    if (!p.lit && d < p.r + 96) light(run, p, price);
+    if (!inside) p.shut = false;
     // Nobody trades while the serpent is up.
     if (p.used || p.gone || run.boss && p.kind !== 'jar') continue;
-    p.rest = Math.max(0, (p.rest || 0) - dt);
-    const d = Math.hypot(p.x - h.x, p.y - h.y), inside = d < (p.kind === 'shrine' ? 150 : p.r + 46);
-    if (d < p.r + 170) { p.known = true; if (!run.near || d < run.near.d) run.near = {p, d}; }
-    if (!inside || p.rest > 0) { p.stay = Math.max(0, (p.stay || 0) - dt * 0.6); continue; }
-    if (p.kind === 'jar' && !p.first && run.coin < boxPrice(run)) continue;
-    if (p.kind === 'mortar' && !poundable(run).length) continue;
+    if (d < p.r + 170 && (!run.near || d < run.near.d)) run.near = {p, d};
+    if (p.kind === 'sotdae') { if (d < 54 && h.air && h.z - p.z > p.perch) { p.used = true; run.tally.places++; gift(run, 'sotdae'); run.events.push({t: 'box', x: p.x, y: p.y, z: p.perch}); } continue; }
+    if (!inside || p.shut) { p.stay = Math.max(0, (p.stay || 0) - dt * 0.6); continue; }
+    if (p.kind === 'jar' && !p.first && run.coin < price || p.kind === 'mortar' && !poundable(run).length || p.kind === 'dolmen' && run.t < OPENS) continue;
     p.stay = (p.stay || 0) + dt;
     if (p.stay < STAY[p.kind]) continue;
     p.stay = 0;
-    if (p.kind === 'jar') { if (!p.first) { run.coin -= boxPrice(run); run.opened++; } p.used = true; gift(run); run.events.push({t: 'box', x: p.x, y: p.y}); }
+    if (p.kind === 'jar') { if (!p.first) { run.coin -= price; run.opened++; } p.used = true; run.tally.places++; gift(run, 'jar'); run.events.push({t: 'box', x: p.x, y: p.y}); }
     else if (p.kind === 'dolmen') { p.used = p.gone = true; run.tally.bossAt = run.t; run.boss = shed(run, hatch(run, 'serpent', p.x, p.y, {boss: true, tier: 4, stone: 0}), 0); run.events.push({t: 'boss', x: p.x, y: p.y}); }
-    else if (p.kind === 'peddler') { const had = []; p.stock ??= [0, 0, 0].map(() => { let id = anyRelic(run); for (let i = 0; i < 12 && had.includes(id); i++) id = anyRelic(run); had.push(id); const g = RELICS[id].grade; return {id, base: [16, 34, 80][g]}; }); run.queue.push({kind: 'peddler', place: p, options: p.stock}); for (const o of p.stock) o.price ??= Math.round(o.base * (1 + run.opened * 0.12)); }
+    else if (p.kind === 'grave') {
+      // Whoever lies here gets up angry, with thirty more behind.
+      p.used = true; run.tally.places++;
+      hatch(run, run.t < 170 || run.roll() < 0.5 ? 'brute' : 'gloom', p.x, p.y + 10, {elite: true, grave: true});
+      for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283, r = run.roll.range(170, 250); hatch(run, 'crowd', clampIn(p.x + Math.cos(a) * r), clampIn(p.y + Math.sin(a) * r), {look: run.t > 260 ? 2 : run.t > 110 ? 1 : 0}); }
+      run.events.push({t: 'grave', x: p.x, y: p.y});
+    }
+    else if (p.kind === 'peddler') { p.stock = p.stock ? p.stock.map(o => ({...o, price: askPrice(run)})) : wares(run); run.queue.push({kind: 'peddler', place: p, options: p.stock}); }
+    else if (p.kind === 'tavern') run.queue.push({kind: 'tavern', place: p, options: [{id: 'eat', price: mealPrice(run)}, {id: 'pack', price: mealPrice(run), off: run.meal}]});
     else if (p.kind === 'shrine') run.queue.push({kind: 'shrine', place: p, options: Object.keys(HUES).map(id => ({id}))});
     else if (p.kind === 'mortar') run.queue.push({kind: 'mortar', place: p, options: poundable(run).map(id => ({id}))});
     else if (p.kind === 'well') run.queue.push({kind: 'well', place: p});
   }
+}
+// The first time anyone comes by, the lamp beside a place takes light and coins spill out: more for those who come running.
+function light(run, p, price) {
+  const fast = run.hero.v > RUN * run.stat.speed * 1.4, sum = Math.max(3, Math.round(price * (fast ? 0.3 : 0.2))), n = Math.min(7, sum), {x, y} = p.lamp;
+  p.lit = run.t || 0.01;
+  run.tally.lamps++;
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283 + run.roll.range(-0.3, 0.3), v = run.roll.range(110, 230); run.coins.push({x, y, n: Math.floor(sum / n) + (i < sum % n ? 1 : 0), born: run.t, wait: run.roll.range(0.22, 0.4), vx: Math.cos(a) * v, vy: Math.sin(a) * v}); }
+  run.events.push({t: 'lamp', x, y, n: sum, fast});
 }
 // What the night was worth, in nyang.
 export const bill = run => Math.round(run.tally.kills * 12 + run.t * 9 + run.tally.bursts * 25 + run.level * 60 + (run.over?.won ? 5000 : 0)) * 10;
@@ -818,6 +888,8 @@ export function step(run, input, dt = STEP) {
   const h = run.hero;
   h.safe -= dt;
   run.guard -= dt;
+  run.fed -= dt;
+  run.hush -= dt;
   h.hp = Math.min(run.stat.hp, h.hp + has(run, 'yakgwa') * 0.7 * dt);
   if (run.t > NIGHT && !run.late) { run.late = true; run.events.push({t: 'midnight'}); }
   sort(run);

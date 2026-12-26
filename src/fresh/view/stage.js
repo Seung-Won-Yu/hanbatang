@@ -2,8 +2,8 @@
 import {program, quads, rgba, hex, target, texture} from './gl.js';
 import {paintDabs} from './dabs.js';
 import {cell, FRAMES, MARK} from './strokes.js';
-import {CELL, N, SIZE} from '../rules/land.js';
-import {FOES, RUN} from '../rules/run.js';
+import {CELL, N, QUARTERS, SIZE} from '../rules/land.js';
+import {FOES, NIGHT, RUN} from '../rules/run.js';
 import {HUES} from '../rules/goods.js';
 
 const FLAT = Math.sin(50 * Math.PI / 180), RISE = Math.cos(50 * Math.PI / 180);
@@ -14,19 +14,25 @@ const LAND_VERT = `
   void main(){ float i=mod(float(gl_VertexID),n), j=floor(float(gl_VertexID)/n); w=vec2(i,j)*cell; s=a.yzw;
     vec2 p=vec2(w.x,w.y*${FLAT.toFixed(5)}-a.x*${RISE.toFixed(5)}); gl_Position=vec4((p-view.xy)*view.zw,0.,1.); }`;
 const LAND_FRAG = `
-  in vec2 w; in vec3 s; out vec4 o; uniform sampler2D spill; uniform float size,cell,time,fine;
+  in vec2 w; in vec3 s; out vec4 o; uniform sampler2D spill; uniform float size,cell,time,fine; uniform vec3 hub,order;
   float hash(vec2 p){ p=fract(p*vec2(.1031,.103)); p+=dot(p,p.yx+33.3); return fract((p.x+p.y)*p.y); }
   float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
   vec3 leaf(vec2 p, float many){ vec2 i=floor(p), f=fract(p)-.5; float h=hash(i), a=h*40.; f-=(vec2(hash(i+3.1),hash(i+7.7))-.5)*.5; f=mat2(cos(a),-sin(a),sin(a),cos(a))*f;
     float r=length(f), t=atan(f.x,f.y), on=step(hash(i+1.7),many)*smoothstep(.40,.36,r+.10*abs(t)*.55)*smoothstep(1.35,1.2,abs(t)); return vec3(on, .72+.5*hash(i+5.5)-.25*abs(t)*.4, h); }
   vec4 wet(vec2 p){ return texture(spill,(p/cell+.5)/(size/cell+1.)); }
+  // Each quarter has its own grass: dry straw in the market, gold on the ridge, blue-green in the grove.
+  vec3 turf(float k, float broad){ return k<.5?mix(vec3(.235,.265,.165),vec3(.365,.360,.200),broad):k<1.5?mix(vec3(.175,.300,.140),vec3(.355,.420,.165),broad):mix(vec3(.070,.225,.205),vec3(.140,.335,.265),broad); }
   void main(){
     float edge=min(min(w.x,w.y),min(size-w.x,size-w.y));
+    vec2 out_=w-hub.xy; float far=length(out_), turn=mod((atan(out_.y,out_.x)+.24*sin(far*.0019+1.)+.1*sin(far*.0053)-hub.z)/6.2831853*3.+6.,3.);
+    float here=floor(turn), off=fract(turn), rim=min(off,1.-off)*far*2.0944, there=mod(here+(off>.5?1.:2.),3.);
+    float kh=here<.5?order.x:here<1.5?order.y:order.z, kt=there<.5?order.x:there<1.5?order.y:order.z;
     vec2 g=s.xy; vec4 q=wet(w); float e=7., rough=(noise(w*.06)-.5)*.30+(noise(w*.19)-.5)*.12;
     // Grass: broad drifts of tone, then blades that lean downhill, then a few flowers.
     float broad=noise(w*.0052)*.6+noise(w*.014+7.)*.4, mid=noise(w*.045);
-    vec3 col=mix(vec3(.125,.285,.225),vec3(.215,.410,.262),smoothstep(.25,.75,broad));
-    col=mix(col,vec3(.300,.415,.205),smoothstep(.60,.82,noise(w*.0085+31.))*.55);
+    float tone=smoothstep(.25,.75,broad), seam=.5-.5*smoothstep(0.,130.,rim+(noise(w*.02+5.)-.5)*110.);
+    vec3 col=mix(turf(kh,tone),turf(kt,tone),seam);
+    col=mix(col,col*vec3(1.32,1.16,.86),smoothstep(.60,.82,noise(w*.0085+31.))*.5);
     float blades=noise(vec2(w.x*.42+noise(w*.05)*5.,w.y*.085))*.6+noise(vec2(w.x*.9,w.y*.16+3.))*.4;
     col*=.80+.20*mid+(blades-.5)*.46*fine;
     vec2 fc=floor(w/26.), ff=fract(w/26.)-.5; float fh=hash(fc); ff-=(vec2(hash(fc+2.),hash(fc+5.))-.5)*.7;
@@ -177,7 +183,22 @@ export function openStage(canvas, art) {
       case 'joy': spray(70, i => { const a = R(0, 6.3), v = R(90, 420); return {x: e.x ?? run.hero.x, y: e.y ?? run.hero.y, z: run.hero.z + 14, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: R(120, 520), g: 420, life: R(0.7, 1.3), r: R(4, 9), c: FIVE[i % 5], dab: i % 3 ? 'streak' : 'spark', light: 0.5, turn: a, spin: R(-6, 6), drag: 1.6}; }); FIVE.forEach((c, i) => marks.push({x: run.hero.x, y: run.hero.y, r: 20, r2: 170 + i * 46, life: 0.5 + i * 0.08, age: 0, c, dab: 'thin'})); break;
       case 'ground': FIVE.forEach((c, i) => marks.push({x: e.x, y: e.y, r: 30, r2: 120 + i * 14, life: 0.4 + i * 0.05, age: 0, c, dab: 'thin'})); break;
       case 'grow': spray(44, i => { const a = i / 44 * 6.283; return {x: run.hero.x + Math.cos(a) * 26, y: run.hero.y + Math.sin(a) * 26, z: run.hero.z + 4, vx: Math.cos(a) * R(30, 90), vy: Math.sin(a) * R(30, 90), vz: R(180, 420), g: -40, life: R(0.6, 1), r: R(6, 12), c: i % 3 ? '#ffd45a' : '#fff6d8', dab: 'spark', light: 0.9, spin: 5}; }); marks.push({x: run.hero.x, y: run.hero.y, r: 20, r2: 260, life: 0.6, age: 0, c: '#ffe08a', dab: 'ring'}); break;
-      case 'box': spray(26, () => ({x: e.x + R(-10, 10), y: e.y, z: run.land.height(e.x, e.y) + 40, vx: R(-160, 160), vy: R(-160, 160), vz: R(140, 380), life: R(0.5, 1), r: R(4, 8), c: FIVE[Math.random() * 5 | 0], dab: 'spark', light: 0.6, spin: 8})); break;
+      case 'lamp': {
+        const z = run.land.height(e.x, e.y);
+        blow('star', e.x - 25, e.y, 44, 0.3, {z: z + 100, c: '#ffd98a'}); blow('enso', e.x, e.y, 84, 0.42, {lie: 1, c: '#ffd98a'}); lamp_(e.x, e.y, z + 40, 190, '#ffb45a', 0.7);
+        spray(e.fast ? 22 : 12, () => ({x: e.x - 25 + R(-8, 8), y: e.y, z: z + 100, vx: R(-120, 120), vy: R(-90, 90), vz: R(60, 330), life: R(0.5, 1), r: R(3, 7), c: Math.random() < 0.6 ? '#ffc45a' : '#fff1c4', dab: 'spark', light: 0.9, spin: 6}));
+        nums.push({x: e.x, y: e.y, z: z + 96, n: e.n, age: 0, crit: true, c: '#ffd23f', plus: true});
+        break;
+      }
+      case 'crock': spray(13, i => ({x: e.x + R(-14, 14), y: e.y, z: run.land.height(e.x, e.y) + R(8, 34), vx: R(-210, 210), vy: R(-150, 150), vz: R(120, 380), life: R(0.45, 0.85), r: R(8, 15), c: '#8a5a3c', sprite: i % 4 ? 'b/shard' : null, dab: 'disc', turn: R(0, 6), spin: R(-9, 9), drag: 2.6})); blow('cloud', e.x, e.y, 30, 0.42, {c: '#e6d6ae'}); break;
+      case 'grave': cam.shake = Math.min(1, cam.shake + 0.7); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; blow('cloud', e.x + Math.cos(a) * 92, e.y + Math.sin(a) * 78, 32, 0.6, {c: '#c9bfa0', wait: R(0, 0.1)}); }
+        spray(34, () => ({x: e.x + R(-40, 40), y: e.y + 20, z: run.land.height(e.x, e.y) + 8, vx: R(-60, 60), vy: R(-50, 50), vz: R(120, 420), g: 60, life: R(0.7, 1.3), r: R(8, 18), c: Math.random() < 0.6 ? '#4ab0ff' : '#b9e6ff', dab: 'soft', light: 0.8})); lamp_(e.x, e.y, 30, 260, '#4a9cff', 0.8); break;
+      case 'meal': spray(16, () => ({x: e.x + R(-18, 18), y: e.y, z: run.hero.z + R(0, 26), vz: R(40, 120), g: -20, life: R(0.6, 1.1), r: R(9, 17), r2: 24, c: '#fff1d6', a: 0.55, dab: 'smoke'})); blow('enso', e.x, e.y, 90, 0.4, {lie: 1, c: '#ffd9a0'}); break;
+      case 'firework': cam.shake = Math.min(1, cam.shake + 0.8); for (let i = 0; i < 12; i++) { const a = i * 2.4, d = 60 + i * 30; blow(['petal', 'petal2', 'petal3'][i % 3], e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, R(70, 105), 0.5, {wait: i * 0.022, turn: R(-0.7, 0.7)}); }
+        marks.push({x: e.x, y: e.y, r: 30, r2: 480, life: 0.5, age: 0, c: '#ffcf6a', dab: 'ring'}); lamp_(e.x, e.y, 40, 460, '#ffb050', 0.5);
+        spray(70, i => { const a = R(0, 6.3), v = R(160, 620); return {x: e.x, y: e.y, z: run.hero.z + 20, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: R(120, 520), life: R(0.6, 1.2), r: R(4, 9), c: FIVE[i % 5], dab: i % 3 ? 'streak' : 'spark', light: 0.7, turn: a, spin: R(-6, 6), drag: 1.5}; }); break;
+      case 'hush': for (let i = 0; i < 3; i++) marks.push({x: e.x, y: e.y, r: 20, r2: 300 + i * 120, life: 0.6 + i * 0.12, age: 0, c: i % 2 ? '#fff2b0' : '#bdf0ff', dab: 'ring'}); break;
+      case 'box': spray(26, () => ({x: e.x + R(-10, 10), y: e.y, z: run.land.height(e.x, e.y) + (e.z || 40), vx: R(-160, 160), vy: R(-160, 160), vz: R(140, 380), life: R(0.5, 1), r: R(4, 8), c: FIVE[Math.random() * 5 | 0], dab: 'spark', light: 0.6, spin: 8})); break;
     }
   }
   function boom(e) {
@@ -258,7 +279,7 @@ export function openStage(canvas, art) {
     gl.disable(gl.BLEND);
     gl.useProgram(land.p);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, spillTex);
-    gl.uniform1i(land.at.spill, 0); gl.uniform4fv(land.at.view, view); gl.uniform1f(land.at.n, N); gl.uniform1f(land.at.cell, CELL); gl.uniform1f(land.at.size, SIZE); gl.uniform1f(land.at.time, clock); gl.uniform1f(land.at.fine, Math.min(1, cam.zoom * cam.dpr / 1.6));
+    gl.uniform1i(land.at.spill, 0); gl.uniform4fv(land.at.view, view); gl.uniform1f(land.at.n, N); gl.uniform1f(land.at.cell, CELL); gl.uniform1f(land.at.size, SIZE); gl.uniform1f(land.at.time, clock); gl.uniform3f(land.at.hub, L.start.x, L.start.y, L.turn); gl.uniform3f(land.at.order, ...L.order.map(z => QUARTERS.indexOf(z))); gl.uniform1f(land.at.fine, Math.min(1, cam.zoom * cam.dpr / 1.6));
     const r0 = Math.max(0, Math.floor(y0 / FLAT / CELL) - 1), r1 = Math.min(N - 1, Math.ceil((y1 + 170 * RISE) / FLAT / CELL) + 1);
     gl.bindVertexArray(ground.vao);
     if (r1 > r0) gl.drawElements(gl.TRIANGLES, (r1 - r0) * (N - 1) * 6, gl.UNSIGNED_INT, r0 * (N - 1) * 24);
@@ -296,7 +317,8 @@ export function openStage(canvas, art) {
 
     // Standing things, far to near
     const list = [];
-    for (const p of L.props) { if (p.kind === 'mat') continue; const y = Y(p.y, p.z); if (seen(p.x, y, 240)) list.push([p.kind === 'dolmen' && p.used ? -1 : p.y, 0, p, y]); }
+    for (const p of L.places) { const y = Y(p.lamp.y, p.lamp.z); if (seen(p.lamp.x, y, 100)) list.push([p.lamp.y, 8, p, y]); }
+    for (const p of L.props) { if (p.kind === 'mat' || p.kind === 'crocks' && p.used) continue; const y = Y(p.y, p.z); if (seen(p.x, y, 240)) list.push([p.kind === 'dolmen' && p.used ? -1 : p.y, 0, p, y]); }
     for (const f of run.foes) { const y = Y(f.y, L.height(f.x, f.y)); if (seen(f.x, y, 90)) list.push([f.y, 1, f, y]); }
     for (const s of run.orbs) { const y = Y(s.y, L.height(s.x, s.y)); if (seen(s.x, y, 12)) list.push([s.y, 2, s, y]); }
     for (const s of run.coins) { const y = Y(s.y, L.height(s.x, s.y)); if (seen(s.x, y, 12)) list.push([s.y, 3, s, y]); }
@@ -312,7 +334,7 @@ export function openStage(canvas, art) {
     // Night: everything so far is multiplied by the lamp picture.
     gl.bindFramebuffer(gl.FRAMEBUFFER, glow.f);
     gl.viewport(0, 0, glow.w, glow.h);
-    const late = run.late ? Math.min(1, (run.t - 420) / 6) : 0, dusk = run.t / 420;
+    const late = run.late ? Math.min(1, (run.t - NIGHT) / 6) : 0, dusk = Math.min(1.2, run.t / NIGHT);
     gl.clearColor(0.44 - 0.03 * dusk + 0.02 * late, 0.50 - 0.04 * dusk - 0.14 * late, 0.62 - 0.03 * dusk - 0.12 * late, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.blendFunc(gl.ONE, gl.ONE);
@@ -325,13 +347,18 @@ export function openStage(canvas, art) {
       if (p.kind === 'house') lit(p.x - 10, y + 6, 260, 0.44, 0.27, 0.10);
       else if (p.kind === 'ginkgo') lit(p.x, y - 60, 260, 0.13, 0.09, 0.0);
       else if (p.kind === 'lantern') lit(p.x, y - 90, 380 + 16 * Math.sin(clock * 9 + p.x) + 10 * Math.sin(clock * 23), 0.52, 0.32, 0.12);
+      else if (p.kind === 'tavern') lit(p.x - 8, y + 16, 290, 0.46, 0.28, 0.10);
+      else if (p.kind === 'grave') lit(p.x, y + 20, p.used ? 230 : 190, 0.04, 0.14, 0.34);
       else if (p.used) continue;
+      else if (p.kind === 'sotdae') lit(p.x, y - p.perch * RISE, 170, 0.24, 0.24, 0.22);
       else if (p.kind === 'peddler') lit(p.x, y - 30, 270, 0.40, 0.20, 0.14);
       else if (p.kind === 'shrine') lit(p.x, y - 40, 260, 0.14, 0.26, 0.24);
       else if (p.kind === 'well') lit(p.x, y - 20, 210, 0.42, 0.03, 0.08);
       else if (p.kind === 'jar' || p.kind === 'mortar') lit(p.x, y - 20, 150, 0.22, 0.17, 0.08);
       else if (p.kind === 'dolmen') lit(p.x, y - 20, 330, 0.42, 0.14, 0.04);
     }
+    // Lamps already lit stay lit: the more you have been about, the brighter the village.
+    for (const p of L.places) if (p.lit) { const y = Y(p.lamp.y, p.lamp.z); if (seen(p.lamp.x, y, 360)) { const up = Math.min(1, (run.t - p.lit) * 3); lit(p.lamp.x - 25, y - 50, (300 + 12 * Math.sin(clock * 9 + p.x)) * up, 0.46 * up, 0.27 * up, 0.10 * up); } }
     // The serpent burns from inside.
     if (run.boss && !run.boss.dead) { const b = run.boss, y = Y(b.y, L.height(b.x, b.y)) - (b.up || 0) * RISE, w = 14 * Math.sin(clock * 9); lit(b.x, y - 50, 420 + w, 0.36, 0.14, 0.04); lit(b.x, y - 90, 190 + w, 0.20, 0.10, 0.02); }
     for (let i = 0; i < lights.length; i += 6) lit(lights[i], lights[i + 1], lights[i + 2], lights[i + 3], lights[i + 4], lights[i + 5]);
@@ -349,6 +376,11 @@ export function openStage(canvas, art) {
 
     // Things that make their own light, then the numbers
     for (const p of L.props) if (p.kind === 'lantern') { const y = Y(p.y, p.z); if (seen(p.x, y, 200)) { const f = Math.sin(clock * 13 + p.x) * 0.08 + Math.sin(clock * 29) * 0.05, at = y - 1.14 * 64 * RISE - 1; daub('core', p.x, at, 58, 52, rgba(1, 0.60, 0.20, 0.55 + f), 1); daub('soft', p.x, at, 13, 9, rgba(1, 0.93, 0.70, 0.95), 0.8); } }
+    for (const p of L.places) {
+      if (p.lit) { const y = Y(p.lamp.y, p.lamp.z); if (seen(p.lamp.x, y, 120)) { const f = Math.sin(clock * 13 + p.x) * 0.07; daub('core', p.lamp.x - 25, y - 66, 50, 46, rgba(1, 0.56, 0.18, 0.46 + f), 1); daub('soft', p.lamp.x - 25, y - 66, 10, 9, rgba(1, 0.92, 0.70, 0.8), 0.8); } }
+      if (p.kind === 'sotdae' && !p.used) { const y = Y(p.y, p.z) - p.perch * RISE; if (seen(p.x, y, 120)) { daub('core', p.x, y, 44, 44, rgba(1, 0.95, 0.75, 0.40 + 0.12 * Math.sin(clock * 3)), 1); daub('spark', p.x + 12 * Math.cos(clock * 1.7), y + 9 * Math.sin(clock * 2.3), 8, 8, rgba(1, 1, 0.9, 0.9), 1, clock * 2); } }
+      if (p.kind === 'grave') { const y = Y(p.y, p.z), n = p.used ? 1 : 3; if (seen(p.x, y, 160)) for (let i = 0; i < n; i++) { const a = clock * 0.7 + i * 2.1, x = p.x + Math.cos(a) * 74, yy = y - 20 + Math.sin(a) * 26 - 8 * Math.sin(clock * 2 + i); daub('soft', x, yy, 22, 22, rgba(0.25, 0.6, 1, 0.6), 1); daub('soft', x, yy, 6, 7, rgba(0.85, 0.97, 1, 0.95), 0.9); } }
+    }
     for (const e of run.embers) swing(e, h);
     for (const z of run.zones) if (z.kind === 'fire') { const y = Y(z.y, L.height(z.x, z.y)); if (seen(z.x, y, 40)) flames(z, y); }
     for (const f of run.foes) if (f.burn > 0 && (thick < 0.45 || f.big || f.id % 3 === 0)) { const y = Y(f.y, L.height(f.x, f.y)); if (seen(f.x, y, 30)) fire(f.x, y + 3, f.r * 0.92, f.r * 1.3, f.id); }
@@ -384,11 +416,12 @@ export function openStage(canvas, art) {
     (p, y) => {
       const wait = p.stay ? 1 + Math.sin(clock * 34) * 0.02 : 1;
       let name = p.kind;
-      if (p.used) name = p.kind === 'jar' ? 'jar-open' : p.kind === 'dolmen' ? 'dolmen-open' : p.kind;
-      const tall = {house: 170, spring: 80, scarecrow: 110, peddler: 160, mortar: 110, dolmen: 150, lantern: 110, jar: 80, well: 120, shrine: 260, ginkgo: 270, jangseung: 130}[p.kind], h = run.hero, hides = tall && h.y < p.y && h.y > p.y - tall && Math.abs(h.x - p.x) < (p.r || 40) + 30;
+      if (p.used) name = {jar: 'jar-open', dolmen: 'dolmen-open', grave: 'grave-open'}[p.kind] || p.kind;
+      const tall = {house: 170, spring: 80, scarecrow: 110, peddler: 160, mortar: 110, dolmen: 150, lantern: 110, jar: 80, well: 120, shrine: 260, ginkgo: 270, jangseung: 130, tavern: 170, stall: 150, bamboo: 190, sotdae: 0}[p.kind], h = run.hero, hides = tall && h.y < p.y && h.y > p.y - tall && Math.abs(h.x - p.x) < (p.r || 40) + 30;
       p.fade = (p.fade ?? 1) + ((hides ? 0.4 : 1) - (p.fade ?? 1)) * 0.12;
       const spent = p.used && (p.kind === 'shrine' || p.kind === 'mortar' || p.kind === 'well') ? 0.62 : 1;
-      put('table', 0, name, p.x, y, 1, {sx: wait, sy: 2 - wait, c: rgba(spent, spent, spent, p.fade)});
+      put('table', 0, name, p.x, y, p.k || 1, {sx: wait, sy: 2 - wait, c: rgba(spent, spent, spent, p.fade), flip: p.flip, turn: p.kind === 'bamboo' ? Math.sin(clock * 0.9 + p.x * 0.01) * 0.018 : 0});
+      if (p.kind === 'sotdae' && !p.used) { const a = Math.sin(clock * 1.6 + p.x) * 0.10, top = y - 132, at = y - p.perch * RISE, l = at - top; daub('white', p.x + Math.sin(a) * l * -0.5, (top + at) / 2 - 6, 0.9, Math.max(4, l / 2), rgba(0.80, 0.66, 0.42), 0, a); put('table', 0, 'b/fortune', p.x - Math.sin(a) * l, at + 4, 0.92, {turn: a, glow: 0.2}); }
     },
     (f, y) => {
       if (f.boss) { const s = f.mode === 'crouch' ? 0.82 : f.mode === 'dash' ? 0.94 + 0.05 * Math.sin(clock * 40) : 1 + 0.025 * Math.sin(clock * 5), up = f.up * RISE; put('table', 0, `serpent${f.tier}/0-0`, f.x, y - up, f.tier === 1 ? 1.2 : 1.12, {sx: 2 - s, sy: s, flash: f.flash * 0.22, turn: f.mode === 'dash' ? f.ax * 0.14 : Math.sin(clock * 3) * 0.02}); return; }
@@ -410,7 +443,7 @@ export function openStage(canvas, art) {
     },
     (s, y) => { const pop = Math.min(1, (run.t - s.born) * 5), b = Math.sin(clock * 3 + s.x) * 1.5; daub('soft', s.x, y - 7 - b, 15, 15, hex(FIVE[s.c], 0.40 * pop), 1); put('table', 0, 'b/orb' + s.c, s.x, y - 7 - b, (s.n > 9 ? 0.48 : s.n > 2 ? 0.37 : 0.28) * pop, {turn: Math.sin(clock * 2 + s.y) * 0.3, glow: 0.30, flash: Math.sin(clock * 3 + s.x * 0.7) > 0.96 ? 0.7 : 0.1}); },
     (s, y) => { const w = Math.cos(clock * 4 + s.x); put('table', 0, 'b/coin', s.x, y - 9, s.n > 1 ? 0.5 : 0.38, {sx: 0.35 + 0.65 * Math.abs(w), flash: Math.abs(w) > 0.96 ? 0.6 : 0}); },
-    (s, y) => { const b = Math.sin(clock * 3.4) * 4; daub('soft', s.x, y, 24, 15, rgba(1, 0.85, 0.4, 0.4), 1); put('table', 0, s.kind === 'box' ? 'jar' : s.kind === 'persimmon' ? 'b/persimmon' : 'b/scoop', s.x, y - 9 - b, s.kind === 'box' ? 0.72 : 0.8); },
+    (s, y) => { const b = Math.sin(clock * 3.4) * 4; daub('soft', s.x, y, 24, 15, rgba(1, 0.85, 0.4, 0.4), 1); put('table', 0, s.kind === 'box' || s.kind === 'fine' ? 'jar' : {firework: 'b/cracker'}[s.kind] || 'b/' + s.kind, s.x, y - 9 - b, s.kind === 'box' ? 0.72 : s.kind === 'fine' ? 0.86 : 0.8, s.kind === 'fine' ? {c: rgba(0.62, 0.86, 1)} : {}); if (s.kind === 'fine') daub('core', s.x, y - 24 - b, 58, 58, rgba(0.3, 0.7, 1, 0.5), 1); },
     (s, y) => {
       const a = Math.atan2(s.vy * FLAT, s.vx), k = s.r / 10, T = clock * 9 + s.spin, dim = s.echo ? rgba(1, 0.86, 0.9, 0.8) : 0xffffffff;
       if (s.kind === 'spark') { const g = Math.min(1, 0.5 + s.age * 5) * Math.min(1, (s.life - s.age) * 6); cut('star', 1, s.x, y, k * 14 * g, k * 14 * g, hex('#ffe9a8'), s.spin + s.age * 5); }
@@ -438,6 +471,7 @@ export function openStage(canvas, art) {
         put(heroKind, 1, name, x, y + 1, s, {...pose, flash: hurt > 0.8 ? 0.55 : blink});
       };
     },
+    (p, y) => { const since = p.lit ? run.t - p.lit : 9, k = since < 0.4 ? 1 + Math.sin(since / 0.4 * Math.PI) * 0.16 : 1; put('table', 0, p.lit ? 'beacon-lit' : 'beacon', p.lamp.x, y, 1, {sx: 2 - k, sy: k, flash: since < 0.25 ? 0.5 : 0, turn: Math.sin(clock * 1.3 + p.x) * 0.012}); },
   ];
   // A can of embers leaves a long streak of fire, the way a slow camera sees it.
   function swing(e, h) {

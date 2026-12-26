@@ -5,26 +5,47 @@ import {listen} from './input.js';
 import {hear, mute, rest, scene, wake} from './sound.js';
 import {load, save} from './save.js';
 import {bill, choose, newRun, step, STEP, NIGHT} from './rules/run.js';
+import {ZONES} from './rules/land.js';
+import {HEROES} from './rules/heroes.js';
 
 const kept = load(), art = await loadArt(kept.hero), stage = openStage(document.querySelector('#stage'), art), ui = paper(art), input = listen(document.querySelector('#pad'), ui.jump);
-const touch = matchMedia('(pointer: coarse)').matches;
+const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let run = null, playing = false, held = false, acc = 0, last = 0, freeze = 0, slow = 0, slowTo = 1, wait = 0, seen = null;
 document.body.classList.toggle('touch', touch);
 mute(kept.mute);
-stage.still(kept.still || matchMedia('(prefers-reduced-motion: reduce)').matches);
+stage.still(kept.still || calm);
 
 function menu() {
   playing = false; input.on = false; input.clear();
   ui.close(); ui.hud.hidden = true;
   scene('menu');
-  ui.front(kept, {
-    hero: async id => { wake(); hear('tick'); kept.hero = id; save(kept); ui.front(kept, menu.on); document.querySelector(`[data-hero=${id}]`).focus({preventScroll: true}); await loadHero(id); },
-    mute: () => { kept.mute = !kept.mute; mute(kept.mute); wake(); save(kept); ui.front(kept, menu.on); },
-    go: start,
-  });
+  ui.front(kept, yardDo);
 }
-const front = ui.front;
-ui.front = (k, on) => { menu.on = on; front(k, on); };
+const pickHero = id => { wake(); hear('tick'); kept.hero = id; save(kept); ui.front(kept, yardDo); loadHero(id); };
+const shutPaper = () => { ui.close(); document.querySelector(`[data-hero=${kept.hero}]`).focus({preventScroll: true}); };
+const knob = i => {
+  if (i === null) return shutPaper();
+  if (i) { kept.still = !kept.still; stage.still(kept.still || calm); } else { kept.mute = !kept.mute; mute(kept.mute); wake(); }
+  save(kept); ui.knobs(kept, knob);
+  ui.sheet.querySelector(`[data-i="${i}"]`).focus({preventScroll: true});
+};
+const yardDo = {
+  hero: pickHero,
+  about: () => { hear('tick'); ui.about(kept, shutPaper); },
+  knobs: () => { hear('tick'); ui.knobs(kept, knob); },
+  book: () => { hear('tick'); ui.book(kept, shutPaper); },
+  hoard: () => { hear('tick'); ui.hoard(kept, shutPaper); },
+  ring: () => { wake(); hear('block'); },
+  poke: () => { wake(); hear('hop', 1); },
+  // Off they run, and the hills are there before the feet have left the screen.
+  go: async () => { if (ui.menu.classList.contains('leave')) return; wake(); hear('jump'); ui.leave(); await Promise.all([loadHero(kept.hero), new Promise(ok => setTimeout(ok, calm ? 0 : 430))]); start(); },
+};
+addEventListener('keydown', e => {
+  if (ui.menu.hidden || !ui.sheet.hidden || e.metaKey || e.ctrlKey || e.altKey) return;
+  const d = {ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1}[e.code], all = Object.keys(HEROES);
+  if (d) { e.preventDefault(); const id = all[(all.indexOf(kept.hero) + d + all.length) % all.length]; pickHero(id); document.querySelector(`[data-hero=${id}]`).focus({preventScroll: true}); }
+  else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && !document.activeElement?.closest('button')) { e.preventDefault(); yardDo.go(); }
+});
 
 async function start() {
   wake();
@@ -34,6 +55,7 @@ async function start() {
   seen = {moved: 0, hops: 0, slid: 0, joy: 0, chant: 0};
   stage.lay(run);
   ui.forget(); ui.close(); ui.menu.hidden = true; ui.hud.hidden = false;
+  document.body.classList.remove('arrive'); void document.body.offsetWidth; document.body.classList.add('arrive');
   document.querySelector('meta[name=theme-color]').content = '#1d2a37';
   playing = true; held = false; freeze = slow = acc = wait = 0;
   input.clear(); input.on = true;
@@ -44,11 +66,11 @@ function pause() {
   if (!playing || held || run.menu || run.over) return;
   held = true; input.on = false; input.clear();
   const back = () => { ui.close(); held = false; input.on = true; };
-  const on = [back, () => { held = false; menu(); }, () => { kept.mute = !kept.mute; mute(kept.mute); save(kept); ui.pause(run, kept, on); }, () => { kept.still = !kept.still; stage.still(kept.still); save(kept); ui.pause(run, kept, on); }];
+  const on = [back, () => { held = false; menu(); }, () => { kept.mute = !kept.mute; mute(kept.mute); save(kept); ui.pause(run, kept, on); }, () => { kept.still = !kept.still; stage.still(kept.still || calm); save(kept); ui.pause(run, kept, on); }];
   ui.pause(run, kept, on);
 }
 ui.pauseButton.addEventListener('click', pause);
-addEventListener('keydown', e => { if (e.code !== 'Escape' && e.code !== 'KeyP') return; if (held) ui.sheet.querySelector('[data-i="0"]')?.click(); else pause(); });
+addEventListener('keydown', e => { if (e.code !== 'Escape' && e.code !== 'KeyP') return; if (held) ui.sheet.querySelector('[data-i="0"]')?.click(); else if (!ui.menu.hidden && !ui.sheet.hidden) shutPaper(); else pause(); });
 document.addEventListener('visibilitychange', () => { rest(document.hidden); if (document.hidden) pause(); });
 addEventListener('resize', () => stage.size());
 document.addEventListener('contextmenu', e => { if (playing) e.preventDefault(); });
@@ -68,6 +90,13 @@ function answer(events) {
     case 'level': hear('level'); break;
     case 'box': case 'open': hear('open'); break;
     case 'heal': case 'scoop': case 'freeze': hear('heal'); break;
+    case 'lamp': hear('lamp'); if (e.fast) { buzz(12); if (!kept.learned.fast) { kept.learned.fast = 1; save(kept); } } break;
+    case 'crock': hear('crock'); buzz(8); break;
+    case 'meal': hear('heal'); hear('pick'); if (e.id === 'gulp') ui.say('국밥 한 그릇으로 기운을 되찾았어요'); break;
+    case 'firework': hear('thump'); hear('blast'); buzz(45); freeze = Math.max(freeze, 0.05); break;
+    case 'hush': hear('gong'); ui.say('부적을 붙였어요. 귀신이 5초 동안 멈춰요'); break;
+    case 'grave': hear('slam'); hear('crack'); buzz(40); ui.say('무덤 임자가 깨어났어요. 잡으면 귀한 보물이 나와요'); break;
+    case 'zone': hear('ground'); ui.enter(ZONES[e.id].name, ZONES[e.id].line); break;
     case 'wound': hear('wound'); buzz(35); freeze = Math.max(freeze, 0.05); break;
     case 'block': hear('block'); break;
     case 'lasso': hear('lasso'); if (e.n) { freeze = Math.max(freeze, Math.min(0.09, 0.03 + e.n * 0.006)); buzz(18); } break;
@@ -97,7 +126,7 @@ function teach() {
   const lift = run.joy > 0.72 ? 3 : run.joy > 0.48 ? 2 : run.joy > 0.24 ? 1 : 0;
   if (lift > seen.joy && run.t > seen.chant) { ui.chant(['얼씨구', '지화자', '좋다'][lift - 1]); hear('chant', lift); seen.chant = run.t + 5; }
   seen.joy = lift;
-  ui.hint(!L.move ? touch ? '왼쪽 화면을 끌어서 달려요' : 'WASD나 방향키로 달려요' : !L.hop ? `${touch ? '뛰기' : '스페이스'}로 뛰고, 내려앉는 순간 또 뛰면 빨라지고 세져요` : !L.slide ? `${touch ? '뛰기를' : '스페이스를'} 누르고 있으면 미끄러져요` : run.t < 60 && run.land.places.some(p => p.first && !p.used) ? '화살표를 따라가면 공짜 항아리가 있어요' : !L.stand && run.joy > 0.34 && !run.boss ? '흥이 올랐어요. 멈춰 서면 판이 커져요' : '');
+  ui.hint(!L.move ? touch ? '왼쪽 화면을 끌어서 달려요' : 'WASD나 방향키로 달려요' : !L.hop ? `${touch ? '뛰기' : '스페이스'}로 뛰고, 내려앉는 순간 또 뛰면 빨라지고 세져요` : !L.slide ? `${touch ? '뛰기를' : '스페이스를'} 누르고 있으면 미끄러져요` : run.t < 60 && run.land.places.some(p => p.first && !p.used) ? '화살표를 따라가면 공짜 항아리가 있어요' : !L.fast && run.tally.lamps > 1 && run.tally.lamps < 8 ? '빠르게 달려서 초롱을 켜면 엽전이 더 나와요' : !L.stand && run.joy > 0.34 && !run.boss ? '흥이 올랐어요. 멈춰 서면 판이 커져요' : '');
 }
 
 let shown = null, slowFrames = 0, frames = 0;
@@ -119,7 +148,7 @@ function frame(now) {
   if (run.events.length) { stage.react(run.events); answer(run.events); run.events.length = 0; }
   if (run.menu && run.menu !== shown) {
     shown = run.menu; input.on = false; input.clear(); acc = 0;
-    const pick = i => { hear('pick'); const again = shown.kind === 'peddler' && i !== null; choose(run, i); if (again && !run.menu) { shown.place.rest = 0; run.menu = shown; ui.show(run, pick); return; } if (!run.menu) { ui.close(); input.on = true; shown = null; } };
+    const pick = i => { hear('pick'); choose(run, i); if (run.menu === shown) { ui.show(run, pick); return; } if (!run.menu) { ui.close(); input.on = true; shown = null; } };
     ui.show(run, pick);
   }
   scene(run.boss && !run.boss.dead ? 'boss' : run.t > NIGHT ? 'late' : 'play', Math.min(1, run.joy * 0.75 + run.foes.length / 900));
@@ -132,6 +161,7 @@ function frame(now) {
     ui.receipt(run, kept, best, [start, menu]);
     hear('print');
     kept.best[run.hero.kind] = Math.max(best, bill(run)); kept.nights++;
+    for (const [id, n] of Object.entries(run.relics)) if (n) kept.seen[id] = Math.max(kept.seen[id] || 0, n);
     save(kept);
   }
 }
