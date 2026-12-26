@@ -1,3 +1,4 @@
+import {outline} from '../art.js';
 // Soft shapes painted once at load: shadows, glows, rings, smoke, splats and the numbers that pop.
 export function paintDabs() {
   const c = document.createElement('canvas'), W = 1024, H = 640, at = {};
@@ -17,9 +18,8 @@ export function paintDabs() {
   cell('spark', 194, 258, 60, 60, w => { g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832 - 1.5708, r = i % 2 ? 5 : 29; g.lineTo(w / 2 + Math.cos(a) * r, w / 2 + Math.sin(a) * r); } g.fill(); });
   cell('white', 200, 322, 20, 20, (w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); });
   cell('wedge', 386, 262, 252, 252, w => { const f = g.createLinearGradient(0, 0, w, 0); f.addColorStop(0, 'rgba(255,255,255,.75)'); f.addColorStop(1, 'rgba(255,255,255,.12)'); g.fillStyle = f; g.fillRect(0, 0, w, w); });
-  // Numbers: heavy, dark-edged, like a price sticker.
-  g.font = '900 62px "Helvetica Neue", Arial, sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  [...'0123456789'].forEach((d, i) => cell('n' + d, 2 + i * 48, 524, 46, 76, (w, h) => { g.strokeStyle = 'rgba(30,8,12,.92)'; g.lineWidth = 11; g.strokeText(d, w / 2, h / 2 + 2); g.fillStyle = '#fff'; g.fillText(d, w / 2, h / 2 + 2); }));
+  // Numbers in the same brush as the signs, dark-edged so they read over anything.
+  g.lineJoin = 'round';
+  [...'0123456789'].forEach((d, i) => cell('n' + d, 2 + i * 48, 524, 46, 76, (w, h) => { const [wide, path] = outline(d), k = 0.142, shape = new Path2D(path); g.translate(w / 2 - wide * k / 2, 2); g.scale(k, k); g.strokeStyle = 'rgba(20,10,8,.94)'; g.lineWidth = 70; g.stroke(shape); g.fillStyle = '#fff'; g.fill(shape); g.lineWidth = 12; g.strokeStyle = '#fff'; g.stroke(shape); }));
   return {canvas: c, at};
 }

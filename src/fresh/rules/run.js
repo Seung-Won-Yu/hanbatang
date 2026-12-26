@@ -1,34 +1,35 @@
-// One night on the table. Pure rules: no drawing, no clock but the one passed in.
+// One night on the hills. Pure rules: no drawing, no clock but the one passed in.
 import {dice} from './dice.js';
-import {layTable, SIZE, BUTTER, SYRUP, WATER} from './land.js';
-import {ARMS, BLENDS, FOODS, GRADES, RECIPES, SOAK, TASTES, chance} from './pantry.js';
+import {raise, EDGE, SIZE, LEAVES, MUD, WATER} from './land.js';
+import {ARMS, GRADES, HUES, PAIRS, RELICS, RIPE, SKILLS, SOAK, chance} from './goods.js';
 import {HEROES} from './heroes.js';
-import {bakeCake, stepCake} from './cake.js';
+import {shed, stepSerpent} from './serpent.js';
 
 export const NIGHT = 420, STEP = 1 / 60;
-export const RUN = 172, G = 1050, LEAP = 345, HOP = 0.12, ARM_SLOTS = 4, RECIPE_SLOTS = 4;
+export const RUN = 172, G = 1050, LEAP = 345, HOP = 0.12, ARM_SLOTS = 4, SKILL_SLOTS = 4;
+// What each hero begins with. Grown up, each one holds its ground in its own way.
 const SIGNATURE = {
-  chik: {id: 'fizz', name: '거품', taste: null, line: '달리는 반대쪽으로 거품을 뿜어요', dmg: 5, every: 0.17, n: 1, size: 1, up: {dmg: 1.6, size: 0.13, rate: 0.1, burst: 0.2}},
-  kkong: {id: 'icicle', name: '고드름', taste: null, line: '가까운 적에게 고드름을 던져요. 들이받는 힘도 세져요', dmg: 12, every: 0.95, n: 1, size: 1, up: {dmg: 4, n: 0.5, rate: 0.1, burst: 0.2}},
-  peong: {id: 'kernel', name: '옥수수알', taste: null, line: '사방으로 튀어요. 공중에서는 더 자주 튀어요', dmg: 7, every: 1.05, n: 6, size: 1, up: {dmg: 2, n: 1, rate: 0.1, burst: 0.2}},
-  jjuk: {id: 'string', name: '치즈 실', taste: null, line: '닿은 적은 붙들려 물지 못해요. 원을 닫으면 조여요', dmg: 7, every: 0.3, n: 1, size: 1, up: {dmg: 2.4, size: 0.16, burst: 0.25}},
+  dokkaebi: {id: 'club', name: '도깨비 방망이', hue: 'gold', line: '휘두를 때마다 금빛 불티가 튀어요', dmg: 5, every: 0.17, n: 1, size: 1, up: {dmg: 1.6, size: 0.13, rate: 0.1, burst: 0.2}, grown: {name: '금 나와라 뚝딱', line: '서 있어도 신명이 차고, 제자리에서 땅을 내리쳐요'}},
+  haetae: {id: 'scale', name: '돌비늘', hue: 'blue', line: '가까운 적에게 비늘을 날려요. 들이받는 힘도 세져요', dmg: 12, every: 0.95, n: 1, size: 1, up: {dmg: 4, n: 0.5, rate: 0.1, burst: 0.2}, grown: {name: '돌이 된 해태', line: '멈춰 서면 둘레의 적이 돌로 굳고 비늘이 사방으로 나가요'}},
+  rabbit: {id: 'ricecake', name: '찹쌀떡', hue: 'white', line: '사방으로 튀어요. 공중에서는 더 자주 튀어요', dmg: 7, every: 1.05, n: 6, size: 1, up: {dmg: 2, n: 1, rate: 0.1, burst: 0.2}, grown: {name: '떡비', line: '달에서 떡이 쏟아져 적들 머리 위로 떨어져요'}},
+  sangmo: {id: 'streamer', name: '상모 띠', hue: 'black', line: '닿은 적은 붙들려 때리지 못해요. 원을 닫으면 조여요', dmg: 7, every: 0.3, n: 1, size: 1, up: {dmg: 2.4, size: 0.16, burst: 0.25}, grown: {name: '열두 발 상모', line: '제자리에서도 띠가 스스로 돌아 원을 닫아요'}},
 };
 const UP_NAME = {dmg: '피해', n: '평균 개수', size: '크기', rate: '빠르기', last: '지속', bounce: '튕김', burst: '큰 한 방'};
 export const FOES = {
-  mold: {hp: 9, speed: 64, dmg: 6, r: 15, xp: 1, looks: 3}, fly: {hp: 6, speed: 118, dmg: 5, r: 11, xp: 1}, bread: {hp: 70, speed: 52, dmg: 13, r: 28, xp: 5, big: true},
-  spore: {hp: 28, speed: 42, dmg: 8, r: 17, xp: 3}, tomato: {hp: 260, speed: 46, dmg: 15, r: 36, xp: 14, big: true}, cake: {hp: 3400, speed: 34, dmg: 24, r: 100, xp: 0, big: true},
+  crowd: {hp: 9, speed: 64, dmg: 6, r: 15, xp: 1, looks: 3}, wisp: {hp: 6, speed: 118, dmg: 5, r: 11, xp: 1}, brute: {hp: 70, speed: 52, dmg: 13, r: 28, xp: 5, big: true},
+  drowned: {hp: 28, speed: 42, dmg: 8, r: 17, xp: 3}, gloom: {hp: 260, speed: 46, dmg: 15, r: 36, xp: 14, big: true}, serpent: {hp: 8500, speed: 34, dmg: 24, r: 100, xp: 0, big: true},
 };
 const HASH = 60, HW = Math.ceil(SIZE / HASH) + 2;
 
-export function newRun({hero = 'chik', seed = 1} = {}) {
-  const land = layTable(seed), s = land.start, sig = SIGNATURE[hero];
+export function newRun({hero = 'dokkaebi', seed = 1} = {}) {
+  const land = raise(seed), s = land.start, sig = SIGNATURE[hero];
   const run = {
     seed, land, roll: dice(seed ^ 0x5bd1e995), t: 0, over: null, menu: null, queue: [], events: [], ids: 1, reach: 620,
-    hero: {kind: hero, x: s.x, y: s.y, z: land.height(s.x, s.y), vx: Math.cos(land.down) * 60, vy: Math.sin(land.down) * 60, vz: 0, v: 60, top: RUN * HEROES[hero].speed, air: false, face: land.down, hp: HEROES[hero].hp, safe: 1, chain: 0, keep: 0, sinceLand: 9, sinceTap: 9, airT: 0, jumps: 0, slide: false, pressure: 0, body: 1, trail: [], spent: 0},
-    foes: [], shots: [], spit: [], zones: [], blasts: [], echoes: [], stars: [], coins: [], treats: [], path: [], heads: new Int32Array(HW * HW), links: [],
-    arms: [{...sig, sig: true, lv: 1, cd: 0.4, rate: 1, last: 1, burst: 1}], recipes: [], foods: {}, broth: {}, blends: [], soaked: [],
-    level: 1, xp: 0, coin: 0, opened: 0, curse: 0, foil: 4, geyser: 0, spawn: 0, waves: 0, done: {},
-    tally: {kills: 0, top: 0, hops: 0, best: 0, air: 0, dist: 0, bursts: 0, dmg: {}, first: null, blendAt: {}},
+    hero: {kind: hero, x: s.x, y: s.y, z: land.height(s.x, s.y), vx: Math.cos(land.down) * 60, vy: Math.sin(land.down) * 60, vz: 0, v: 60, top: RUN * HEROES[hero].speed, air: false, face: land.down, hp: HEROES[hero].hp, safe: 1, chain: 0, keep: 0, sinceLand: 9, sinceTap: 9, airT: 0, jumps: 0, slide: false, vigor: 0, body: 1, trail: [], spent: 0},
+    foes: [], shots: [], spit: [], zones: [], blasts: [], echoes: [], orbs: [], coins: [], treats: [], path: [], heads: new Int32Array(HW * HW), links: [],
+    arms: [{...sig, sig: true, lv: 1, cd: 0.4, rate: 1, last: 1, burst: 1}], skills: [], relics: {}, vows: {}, pairs: [], soaked: [], joy: 0, pace: 0, mend: 0, ground: 0, embers: [],
+    level: 1, xp: 0, coin: 0, opened: 0, curse: 0, guard: 4, spring: 0, spawn: 0, waves: 0, done: {},
+    tally: {kills: 0, top: 0, hops: 0, best: 0, air: 0, dist: 0, bursts: 0, dmg: {}, first: null, pairAt: {}},
   };
   tune(run);
   run.hero.hp = run.stat.hp;
@@ -37,32 +38,32 @@ export function newRun({hero = 'chik', seed = 1} = {}) {
 
 // ---- growth
 export function tune(run) {
-  const f = k => run.foods[k] || 0, s = {dmg: 1, rate: 1, size: 1, n: 0, xp: 1, luck: 1, hp: HEROES[run.hero.kind].hp, speed: HEROES[run.hero.kind].speed};
-  for (const r of run.recipes) s[RECIPES[r.id].stat] += r.add;
-  s.speed += f('cube') * 0.07;
-  s.xp += f('kelp') * 0.12;
-  s.luck += f('anchovy') * 0.15;
-  s.crit = 0.05 + f('sea') * 0.08;
-  s.critDmg = 2 + f('soy') * 0.35;
-  const taste = Object.fromEntries(Object.keys(TASTES).map(k => [k, run.broth[k] || 0]));
-  for (const [k, n] of Object.entries(run.foods)) if (FOODS[k].taste) taste[FOODS[k].taste] += n;
-  for (const a of run.arms) if (a.taste) taste[a.taste]++;
-  run.taste = taste;
-  run.soaked = Object.keys(taste).filter(k => taste[k] >= SOAK);
-  if (run.soaked.includes('salt')) s.crit += 0.1;
-  if (run.soaked.includes('umami')) s.xp += 0.2;
-  for (const [id, b] of Object.entries(BLENDS)) if (!run.blends.includes(id) && b.of.every(k => run.soaked.includes(k))) {
-    run.blends.push(id);
-    run.tally.blendAt[id] = run.t;
-    run.events.push({t: 'blend', id});
+  const f = k => run.relics[k] || 0, s = {dmg: 1, rate: 1, size: 1, n: 0, xp: 1, luck: 1, hp: HEROES[run.hero.kind].hp, speed: HEROES[run.hero.kind].speed};
+  for (const r of run.skills) s[SKILLS[r.id].stat] += r.add;
+  s.speed += f('sandals') * 0.07;
+  s.xp += f('inkstone') * 0.12;
+  s.luck += f('feather') * 0.15;
+  s.crit = 0.05 + f('dagger') * 0.08;
+  s.critDmg = 2 + f('sword') * 0.35;
+  const hue = Object.fromEntries(Object.keys(HUES).map(k => [k, run.vows[k] || 0]));
+  for (const [k, n] of Object.entries(run.relics)) if (RELICS[k].hue) hue[RELICS[k].hue] += n;
+  for (const a of run.arms) if (a.hue) hue[a.hue]++;
+  run.hues = hue;
+  run.soaked = Object.keys(hue).filter(k => hue[k] >= SOAK);
+  if (run.soaked.includes('white')) s.crit += 0.1;
+  if (run.soaked.includes('black')) s.xp += 0.2;
+  for (const [id, b] of Object.entries(PAIRS)) if (!run.pairs.includes(id) && b.of.every(k => run.soaked.includes(k))) {
+    run.pairs.push(id);
+    run.tally.pairAt[id] = run.t;
+    run.events.push({t: 'pair', id});
   }
   if (run.stat && s.hp > run.stat.hp) run.hero.hp += s.hp - run.stat.hp;
   run.stat = s;
 }
-const has = (run, k) => run.foods[k] || 0;
-const blend = (run, k) => run.blends.includes(k);
-export const need = level => Math.round(5 + level * 5 + level * level * 1.15);
-export const boxPrice = run => Math.round(18 * 1.27 ** run.opened * 0.88 ** has(run, 'coupon'));
+const has = (run, k) => run.relics[k] || 0;
+const pair = (run, k) => run.pairs.includes(k);
+export const need = level => Math.round(5 + level * 5 + level * level * 1.5);
+export const boxPrice = run => Math.round(18 * 1.27 ** run.opened * 0.88 ** has(run, 'mapae'));
 
 function grade(run) {
   const luck = run.stat.luck;
@@ -70,13 +71,15 @@ function grade(run) {
 }
 export function offers(run) {
   const {roll} = run, list = [], open = [];
-  for (const a of run.arms) open.push({w: a.sig ? 2.2 : 2, make: () => armUp(run, a)});
-  if (run.arms.length < ARM_SLOTS) for (const id of Object.keys(ARMS)) if (!run.arms.some(a => a.id === id)) open.push({w: run.level < 6 ? 1.1 : 0.55, make: () => ({kind: 'arm', id, name: ARMS[id].name, taste: ARMS[id].taste, line: ARMS[id].line, tag: '새 공격', rows: []})});
-  for (const id of Object.keys(RECIPES)) {
-    const own = run.recipes.find(r => r.id === id);
-    if (own || run.recipes.length < RECIPE_SLOTS) open.push({w: own ? 1.1 : 0.7, make: () => {
-      const g = grade(run), r = RECIPES[id], add = r.by * g.mul, now = own?.add || 0, show = v => r.unit === '%' ? `+${Math.round(v * 100)}%` : `+${Math.round(v * 10) / 10}`;
-      return {kind: 'recipe', id, name: r.name, line: r.line, grade: g, tag: own ? `${own.lv} → ${own.lv + 1}` : '새 조리법', add, rows: [[r.line, show(now), show(now + add)]]};
+  // A weapon that is ripe always shows its last form: the plan pays off when it is ready, not when luck says so.
+  for (const a of run.arms) if (list.length < 2 && ripe(run, a)) list.push({kind: 'grow', id: a.id, name: a.grown.name, hue: a.hue, line: a.grown.line, grade: GRADES[3], tag: `${a.name} 진화`, rows: []});
+  for (const a of run.arms) if (!list.some(o => o.id === a.id)) open.push({w: a.sig ? 2.2 : 2, make: () => armUp(run, a)});
+  if (run.arms.length < ARM_SLOTS) for (const id of Object.keys(ARMS)) if (!run.arms.some(a => a.id === id)) open.push({w: run.level < 6 ? 1.1 : 0.55, make: () => ({kind: 'arm', id, name: ARMS[id].name, hue: ARMS[id].hue, line: ARMS[id].line, tag: '새 무기', rows: []})});
+  for (const id of Object.keys(SKILLS)) {
+    const own = run.skills.find(r => r.id === id);
+    if (own || run.skills.length < SKILL_SLOTS) open.push({w: own ? 1.1 : 0.7, make: () => {
+      const g = grade(run), r = SKILLS[id], add = r.by * g.mul, now = own?.add || 0, show = v => r.unit === '%' ? `+${Math.round(v * 100)}%` : `+${Math.round(v * 10) / 10}`;
+      return {kind: 'skill', id, name: r.name, line: r.line, grade: g, tag: own ? `${own.lv} → ${own.lv + 1}` : '새 재주', add, rows: [[r.line, show(now), show(now + add)]]};
     }});
   }
   while (list.length < 3 && open.length) {
@@ -86,6 +89,7 @@ export function offers(run) {
   }
   return list;
 }
+export const ripe = (run, a) => !a.big && a.lv >= RIPE && run.hues[a.hue] >= SOAK;
 const ROUND = v => Math.round(v * 10) / 10;
 function armUp(run, a) {
   const g = grade(run), keys = Object.keys(a.up), rows = [], add = {};
@@ -94,40 +98,56 @@ function armUp(run, a) {
     add[k] = by;
     rows.push(k === 'dmg' || k === 'n' || k === 'bounce' ? [UP_NAME[k], ROUND(a[k]), ROUND(a[k] + by)] : [UP_NAME[k], `${Math.round(a[k] * 100)}%`, `${Math.round((a[k] + by) * 100)}%`]);
   }
-  return {kind: 'up', id: a.id, name: a.name, taste: a.taste, line: a.line, grade: g, tag: `${a.lv} → ${a.lv + 1}`, add, rows};
+  return {kind: 'up', id: a.id, name: a.name, hue: a.hue, line: a.line, grade: g, tag: `${a.lv} → ${a.lv + 1}`, add, rows};
 }
 export function choose(run, i) {
   const m = run.menu, o = m.options?.[i];
   run.menu = null;
   if (m.kind === 'level' && o) {
     if (o.kind === 'arm') run.arms.push({...ARMS[o.id], id: o.id, lv: 1, cd: 0.2, rate: 1, last: 1, burst: 1, bounce: ARMS[o.id].bounce || 0});
+    else if (o.kind === 'grow') grow(run, run.arms.find(v => v.id === o.id));
     else if (o.kind === 'up') { const a = run.arms.find(v => v.id === o.id); a.lv++; for (const k in o.add) a[k] += o.add[k]; }
-    else { const r = run.recipes.find(v => v.id === o.id); if (r) { r.add += o.add; r.lv++; } else run.recipes.push({id: o.id, add: o.add, lv: 1}); }
-  } else if (m.kind === 'vend' && o && !o.sold && run.coin >= o.price) {
+    else { const r = run.skills.find(v => v.id === o.id); if (r) { r.add += o.add; r.lv++; } else run.skills.push({id: o.id, add: o.add, lv: 1}); }
+  } else if (m.kind === 'peddler' && o && !o.sold && run.coin >= o.price) {
     run.coin -= o.price;
     o.sold = true;
-    eat(run, o.id);
-  } else if (m.kind === 'pot' && o) run.broth[o.id] = (run.broth[o.id] || 0) + 1;
-  else if (m.kind === 'blender' && o) {
-    run.foods[o.id] -= 2;
-    const better = Object.keys(FOODS).filter(k => FOODS[k].taste === FOODS[o.id].taste && FOODS[k].grade > FOODS[o.id].grade);
+    take(run, o.id);
+  } else if (m.kind === 'shrine' && o) run.vows[o.id] = (run.vows[o.id] || 0) + 1;
+  else if (m.kind === 'mortar' && o) {
+    run.relics[o.id] -= 2;
+    const better = Object.keys(RELICS).filter(k => RELICS[k].hue === RELICS[o.id].hue && RELICS[k].grade > RELICS[o.id].grade);
     const got = run.roll.pick(better);
-    eat(run, got);
-    run.queue.push({kind: 'box', id: got, from: 'blender'});
-  } else if (m.kind === 'milk' && i === 0) { run.curse += 0.25; run.events.push({t: 'milk'}); }
-  if (m.place && (o || m.kind === 'milk' && i === 0) && m.kind !== 'vend') m.place.used = true;
+    take(run, got);
+    run.queue.push({kind: 'box', id: got, from: 'mortar'});
+  } else if (m.kind === 'well' && i === 0) { run.curse += 0.25; run.events.push({t: 'well'}); }
+  if (m.place && (o || m.kind === 'well' && i === 0) && m.kind !== 'peddler') m.place.used = true;
   if (m.place) m.place.rest = 2.5;
   tune(run);
   nextMenu(run);
 }
-function eat(run, id) {
-  run.foods[id] = (run.foods[id] || 0) + 1;
+function grow(run, a) {
+  a.big = true;
+  a.name = a.grown.name;
+  a.line = a.grown.line;
+  a.dmg *= 1.35;
+  if (a.id === 'jegi') { a.n = a.n * 3; a.bounce += 5; }
+  if (a.id === 'brush') { a.n = a.n * 2.4; a.size *= 1.25; }
+  if (a.id === 'kite') { a.n = Math.max(8, a.n * 2); a.size *= 1.15; }
+  if (a.id === 'ember') { a.n = Math.max(4, a.n * 1.6); a.size *= 1.15; }
+  if (a.id === 'drum') { a.size *= 1.2; a.rate *= 1.25; }
+  if (a.id === 'syrup') { a.n += 1; a.last *= 1.4; }
+  run.tally.grown = (run.tally.grown || 0) + 1;
+  run.tally.grownAt ??= run.t;
+  run.events.push({t: 'grow', id: a.id, name: a.name});
+}
+function take(run, id) {
+  run.relics[id] = (run.relics[id] || 0) + 1;
   tune(run);
 }
-function anyFood(run) {
+function anyRelic(run) {
   const g = run.roll.weighted([0, 1, 2], v => [100, 38 * run.stat.luck, 9 * run.stat.luck ** 1.6][v]);
-  // Boxes lean a little towards tastes already on the plate, so a blend is a plan and not a lottery.
-  return run.roll.weighted(Object.keys(FOODS).filter(k => FOODS[k].grade === g), k => 1 + Math.min(3, FOODS[k].taste ? run.taste[FOODS[k].taste] : 0) * 0.5);
+  // Jars lean a little towards colours already carried, so a pair is a plan and not a lottery.
+  return run.roll.weighted(Object.keys(RELICS).filter(k => RELICS[k].grade === g), k => 1 + Math.min(3, RELICS[k].hue ? run.hues[RELICS[k].hue] : 0) * 0.5);
 }
 function nextMenu(run) {
   if (run.menu || !run.queue.length) return;
@@ -168,53 +188,60 @@ export function blast(run, x, y, r, dmg, kind, delay = 0, more = {}) {
   if (run.blasts.length < 160) run.blasts.push({x, y, r, dmg, kind, delay, ...more});
 }
 
-// The first promise: how well you run is how hard you hit. Each kept beat and each step above a walk adds to every blow.
-export const might = run => 1 + run.hero.chain * 0.12 + Math.min(1.4, Math.max(0, run.hero.v / (RUN * run.stat.speed) - 1)) * 0.6;
+// Two ways to hit hard. Early on it is how well you run. Later it is joy: how fast ghosts are falling to you,
+// which only a grown build can keep up, and which does not care whether you move.
+export const might = run => 1 + run.hero.chain * 0.12 + Math.min(1.4, Math.max(0, run.hero.v / (RUN * run.stat.speed) - 1)) * 0.6 + run.joy * 0.6;
 export function hurt(run, f, base, o = {}) {
   if (f.dead) return;
   const {roll, stat} = run, soaked = run.soaked;
-  let dmg = base * stat.dmg * (1 + has(run, 'kimchi') * 0.09 * (run.t / 60)) * (1 + f.sour * (0.07 * has(run, 'juice') + (soaked.includes('sour') ? 0.15 : 0)));
+  let dmg = base * stat.dmg * (1 + has(run, 'ginseng') * 0.09 * (run.t / 60)) * (1 + f.sore * (0.07 * has(run, 'peach') + (soaked.includes('blue') ? 0.15 : 0)));
   if (!o.dot) dmg *= might(run);
-  if (f.big) dmg *= 1 + has(run, 'vinegar') * 0.3;
-  if (f.frozen > 0) dmg *= 1.25;
+  if (f.big) dmg *= 1 + has(run, 'thorn') * 0.3;
+  if (f.stone > 0) dmg *= 1.25;
   const crit = !o.dot && roll() < stat.crit;
   if (crit) dmg *= stat.critDmg;
   f.hp -= dmg;
-  f.flash = o.dot ? Math.max(f.flash, 0.25) : 1;
+  if (o.dot) f.flash = Math.max(f.flash, 0.25);
+  else if (run.t > (f.lit || 0)) { f.flash = 1; f.lit = run.t + 0.3; } // a blink each time it can be seen as one
   const src = o.src || 'etc';
   run.tally.dmg[src] = (run.tally.dmg[src] || 0) + Math.min(dmg, dmg + f.hp);
-  if (!o.dot || roll() < 0.3) run.events.push({t: 'hit', x: f.x, y: f.y, n: dmg, crit, dot: o.dot, taste: o.taste});
+  if (!o.dot || roll() < 0.3) run.events.push({t: 'hit', x: f.x, y: f.y, n: dmg, crit, dot: o.dot, hue: o.hue});
   if (o.push && !f.boss) { const k = o.push * (f.big ? 0.25 : 1), d = Math.hypot(o.dx, o.dy) || 1; f.kx += o.dx / d * k; f.ky += o.dy / d * k; }
-  if (!o.dot && !o.dry) for (let i = 0; i <= Math.min(3, has(run, 'msg')); i++) {
-    if (roll() < chance(has(run, 'gochu'), 0.16) + (soaked.includes('hot') ? 0.12 : 0) || o.taste === 'hot' && roll() < 0.35) f.burn = Math.max(f.burn, 2.5);
-    if (soaked.includes('sweet')) f.slow = Math.max(f.slow, 1.2);
-    if (has(run, 'juice') || soaked.includes('sour') || o.taste === 'sour') f.sour = Math.min(5, f.sour + 1);
-    if (blend(run, 'maep') && roll() < 0.3) f.glaze = 6;
+  if (!o.dot && !o.dry) for (let i = 0; i <= Math.min(3, has(run, 'pearl')); i++) {
+    if (roll() < chance(has(run, 'flint'), 0.16) + (soaked.includes('red') ? 0.12 : 0) || o.hue === 'red' && roll() < 0.35) f.burn = Math.max(f.burn, 2.5);
+    if (soaked.includes('gold')) f.slow = Math.max(f.slow, 1.2);
+    if (has(run, 'peach') || soaked.includes('blue') || o.hue === 'blue') f.sore = Math.min(5, f.sore + 1);
+    if (pair(run, 'clod') && roll() < 0.3) f.clod = 6;
   }
   if (f.hp <= 0) fall(run, f, o);
 }
 
 function fall(run, f, o) {
-  if (f.boss && f.tier > 1) return bakeCake(run, f, -1);
+  if (f.boss && f.tier > 1) return shed(run, f, -1);
   f.dead = true;
   run.tally.kills++;
+  run.pace += f.big ? 4 : 1;
   const {roll, hero} = run;
-  run.events.push({t: 'fall', x: f.x, y: f.y, kind: f.kind, look: f.look, r: f.r, frozen: f.frozen > 0, taste: o.taste, burn: f.burn > 0});
+  // In full swing every ghost sent home gives a little back.
+  if (run.joy > 0.3 && run.mend > 0) { const back = Math.min(run.mend, run.joy * 0.16, run.stat.hp - hero.hp); run.mend -= back; hero.hp += back; }
+  run.events.push({t: 'fall', x: f.x, y: f.y, kind: f.kind, look: f.look, r: f.r, stone: f.stone > 0, hue: o.hue, burn: f.burn > 0});
   if (f.boss) return finish(run, true);
   const xp = FOES[f.kind].xp * (f.elite ? 5 : 1);
-  if (run.stars.length < 420) run.stars.push({x: f.x, y: f.y, n: xp, c: (roll() * 5) | 0, born: run.t});
-  else run.stars[(roll() * run.stars.length) | 0].n += xp;
-  if (roll() < (f.big ? 1 : 0.16) * (1 + run.curse)) run.coins.push({x: f.x + 8, y: f.y + 4, n: f.big ? 7 : 1, born: run.t});
-  if (f.elite) run.treats.push({x: f.x, y: f.y, kind: 'box'});
-  else if (roll() < 0.0035) run.treats.push({x: f.x, y: f.y, kind: roll() < 0.6 ? 'berry' : 'spoon'});
-  if (f.kind === 'tomato') run.zones.push({kind: 'rot', x: f.x, y: f.y, r: 62, life: 7, dps: 0, foul: 9});
-  const n = has(run, 'crystal');
-  if (n && !o.shard) for (let i = 0; i < 2 + n; i++) shoot(run, {kind: 'crystal', x: f.x, y: f.y, a: roll() * 6.283, v: 380, life: 0.45, r: 9, dmg: 7 + n * 2, taste: 'salt', src: 'crystal', shard: true, pierce: 1});
-  if (f.burn > 0 && has(run, 'capsa')) blast(run, f.x, f.y, 58, 20 + has(run, 'capsa') * 14, 'fire', 0.06, {taste: 'hot', src: 'capsa', dry: run.blasts.length > 30});
-  if (f.glaze > 0 && f.burn > 0) blast(run, f.x, f.y, 66, 12 + run.t * 0.04, 'glaze', 0.08, {taste: 'hot', src: 'maep', ignite: true, dry: true});
-  if (hero.kind === 'peong') {
+  // Whatever falls in the mist rolls back out to where you can reach it.
+  const x = Math.max(EDGE - 20, Math.min(SIZE - EDGE + 20, f.x)), y = Math.max(EDGE - 20, Math.min(SIZE - EDGE + 20, f.y));
+  if (run.orbs.length < 420) run.orbs.push({x, y, n: xp, c: (roll() * 5) | 0, born: run.t});
+  else run.orbs[(roll() * run.orbs.length) | 0].n += xp;
+  if (roll() < (f.big ? 1 : 0.16) * (1 + run.curse)) run.coins.push({x: x + 8, y: y + 4, n: f.big ? 7 : 1, born: run.t});
+  if (f.elite) run.treats.push({x, y, kind: 'box'});
+  else if (roll() < 0.0035) run.treats.push({x, y, kind: roll() < 0.6 ? 'persimmon' : 'scoop'});
+  if (f.kind === 'gloom') run.zones.push({kind: 'rot', x: f.x, y: f.y, r: 62, life: 7, dps: 0, foul: 9});
+  const n = has(run, 'coins');
+  if (n && !o.shard) for (let i = 0; i < 2 + n; i++) shoot(run, {kind: 'coin', x: f.x, y: f.y, a: roll() * 6.283, v: 380, life: 0.45, r: 9, dmg: 7 + n * 2, hue: 'white', src: 'coins', shard: true, pierce: 1});
+  if (f.burn > 0 && has(run, 'rocket')) blast(run, f.x, f.y, 58, 16 + has(run, 'rocket') * 10, 'fire', 0.06, {hue: 'red', src: 'rocket', dry: run.blasts.length > 30});
+  if (f.clod > 0 && f.burn > 0) blast(run, f.x, f.y, 60, 10 + run.t * 0.03, 'clod', 0.08, {hue: 'red', src: 'clod', ignite: true, dry: true});
+  if (hero.kind === 'rabbit') {
     if (hero.air) { if ((hero.hops || 0) < 3) hero.jumps = 1; run.tally.air++; }
-    if (roll() < (hero.air ? 0.36 : 0.18)) blast(run, f.x, f.y, 50 * run.stat.size, 9 * run.arms[0].burst + run.arms[0].dmg * 0.6, 'pop', 0.09, {src: 'kernel', dry: true});
+    if (roll() < (hero.air ? 0.36 : 0.18)) blast(run, f.x, f.y, 50 * run.stat.size, 9 * run.arms[0].burst + run.arms[0].dmg * 0.6, 'puff', 0.09, {src: 'ricecake', dry: true});
   }
 }
 
@@ -226,16 +253,16 @@ function shoot(run, s) {
 // ---- hero
 function leap(run, power, h = run.hero) {
   h.air = true;
-  h.vz = LEAP * power * (1 + has(run, 'floss') * 0.07);
+  h.vz = LEAP * power * (1 + has(run, 'plank') * 0.07);
   h.airT = 0;
   h.sinceTap = 9;
 }
 function moveHero(run, input, dt) {
-  const h = run.hero, {land} = run, ice = h.kind === 'kkong', top = RUN * run.stat.speed * (ice ? 1 + (1 - h.body) * 0.55 : 1);
+  const h = run.hero, {land} = run, slick = h.kind === 'haetae', top = RUN * run.stat.speed * (slick ? 1 + (1 - h.body) * 0.55 : 1);
   const push = Math.min(1, Math.hypot(input.x, input.y)), ax = push ? input.x / Math.hypot(input.x, input.y) : 0, ay = push ? input.y / Math.hypot(input.x, input.y) : 0;
   let v = Math.hypot(h.vx, h.vy);
-  const ground0 = land.height(h.x, h.y), butter = !h.air && land.wet(h.x, h.y, BUTTER) > 0.35, syrup = !h.air && land.wet(h.x, h.y, SYRUP) > 0.4, water = !h.air && land.wet(h.x, h.y, WATER) > 0.4;
-  h.onButter = butter; h.onWater = water;
+  const ground0 = land.height(h.x, h.y), ginkgo = !h.air && land.wet(h.x, h.y, LEAVES) > 0.35, mud = !h.air && land.wet(h.x, h.y, MUD) > 0.4, water = !h.air && land.wet(h.x, h.y, WATER) > 0.4;
+  h.onLeaves = ginkgo; h.onWater = water;
   h.sinceTap += dt;
   h.keep -= dt;
   if (input.tap) h.sinceTap = 0;
@@ -243,19 +270,19 @@ function moveHero(run, input, dt) {
   const [gx, gy] = land.slope(h.x, h.y);
   if (!h.air) {
     h.sinceLand += dt;
-    const pull = h.slide || butter ? 980 : ice ? 620 : 240;
+    const pull = h.slide || ginkgo ? 980 : slick ? 620 : 240;
     h.vx -= gx * pull * dt; h.vy -= gy * pull * dt;
     v = Math.hypot(h.vx, h.vy);
-    const grip = h.slide ? 0.42 : butter ? 0.55 : ice ? 0.5 : 1;
+    const grip = h.slide ? 0.42 : ginkgo ? 0.55 : slick ? 0.5 : 1;
     if (push && !h.slide) {
       const want = Math.max(top * push, v * (v > top ? 1 : 0)), a = (grip < 1 ? 620 : 1700) * dt, dx = ax * want - h.vx, dy = ay * want - h.vy, d = Math.hypot(dx, dy) || 1;
       h.vx += dx / d * Math.min(d, a); h.vy += dy / d * Math.min(d, a);
     } else if (push) turn(h, ax, ay, 2.7 * dt);
-    else if (!h.slide) { const k = Math.exp(-(ice || butter ? 1.1 : 9) * dt); h.vx *= k; h.vy *= k; }
+    else if (!h.slide) { const k = Math.exp(-(slick || ginkgo ? 1.1 : 9) * dt); h.vx *= k; h.vy *= k; }
     v = Math.hypot(h.vx, h.vy);
-    const drag = syrup ? 3.2 : h.slide || butter ? (v > top ? 0.22 : 0.5) : v > top ? (ice ? 0.32 : 1.5) : 0;
-    if (drag && (v > top || syrup || h.slide)) { const k = Math.exp(-drag * dt); h.vx *= k; h.vy *= k; }
-    if (h.sinceLand > 0.3 && !h.slide && !butter && h.keep <= 0) h.chain = 0;
+    const drag = mud ? 3.2 : h.slide || ginkgo ? (v > top ? 0.22 : 0.5) : v > top ? (slick ? 0.32 : 1.5) : 0;
+    if (drag && (v > top || mud || h.slide)) { const k = Math.exp(-drag * dt); h.vx *= k; h.vy *= k; }
+    if (h.sinceLand > 0.3 && !h.slide && !ginkgo && h.keep <= 0) h.chain = 0;
   } else if (push) {
     turn(h, ax, ay, 2.2 * dt);
     if (v < top) { h.vx += ax * 560 * dt; h.vy += ay * 560 * dt; }
@@ -273,15 +300,15 @@ function moveHero(run, input, dt) {
   if (v > cap) { h.vx *= cap / v; h.vy *= cap / v; v = cap; }
   const climb = gx * h.vx + gy * h.vy;
   h.x += h.vx * dt; h.y += h.vy * dt;
-  walls(run, h, h.kind === 'kkong' ? 15 * h.body : 15, h.z - ground0 > 30);
+  walls(run, h, h.kind === 'haetae' ? 15 * h.body : 15, h.z - ground0 > 30);
   const ground = land.height(h.x, h.y);
   if (h.air) {
     h.airT += dt;
-    h.vz -= G * (1 - Math.min(0.4, has(run, 'floss') * 0.07)) * dt;
+    h.vz -= G * (1 - Math.min(0.4, has(run, 'plank') * 0.07)) * dt;
     h.z += h.vz * dt;
     if (h.z <= ground && h.vz < 0) land_(run, ground, top);
   } else {
-    // Over a crest at speed the feet leave the cloth.
+    // Over a crest at speed the feet leave the grass.
     const free = h.z + climb * dt - 0.5 * G * dt * dt;
     if (free > ground + 1.4 && v > top * 1.5) { h.air = true; h.vz = Math.max(40, climb); h.airT = 0.1; h.z = free; }
     else h.z = ground;
@@ -319,14 +346,14 @@ function land_(run, ground, top) {
   h.vx -= gx * fallV * 0.55; h.vy -= gy * fallV * 0.55;
   run.events.push({t: 'land', x: h.x, y: h.y, hard: fallV / 400});
   near(run, h.x, h.y, 36, (f, d, dx, dy) => hurt(run, f, 5 + h.chain * 3, {push: 160, dx, dy, src: 'stomp', dry: true}));
-  if (has(run, 'jelly')) blast(run, h.x, h.y, 80 + h.chain * 8, 16 + has(run, 'jelly') * 16, 'ring', 0, {src: 'jelly', taste: 'sweet', push: 220});
-  if (h.kind === 'peong') h.jumps = h.hops = 0;
-  if (h.kind === 'chik' && h.pressure >= 1) {
+  if (has(run, 'tteok')) blast(run, h.x, h.y, 80 + h.chain * 8, 16 + has(run, 'tteok') * 16, 'ring', 0, {src: 'tteok', hue: 'gold', push: 220});
+  if (h.kind === 'rabbit') h.jumps = h.hops = 0;
+  if (h.kind === 'dokkaebi' && h.vigor >= 1) {
     const a = run.arms[0], v = Math.max(1, Math.hypot(h.vx, h.vy));
-    h.pressure = 0;
+    h.vigor = 0;
     run.tally.bursts++;
     run.tally.first ??= run.t;
-    blast(run, h.x, h.y, 150 * a.size * run.stat.size, (32 + a.dmg * 4) * a.burst, 'fizz', 0, {src: 'burst', push: 420});
+    blast(run, h.x, h.y, 150 * a.size * run.stat.size, (32 + a.dmg * 4) * a.burst, 'thump', 0, {src: 'burst', push: 420});
     const k = Math.max(top * 1.7, v) / v;
     h.vx *= k; h.vy *= k;
     leap(run, 1.45);
@@ -343,7 +370,7 @@ function walls(run, o, r, over) {
     const into = o.vx * nx + o.vy * ny;
     if (into < 0) { o.vx -= into * nx; o.vy -= into * ny; }
   }
-  const m = 70;
+  const m = o === run.hero ? EDGE : 70;
   if (o.x < m) { o.x = m; o.vx = Math.max(0, o.vx); } else if (o.x > SIZE - m) { o.x = SIZE - m; o.vx = Math.min(0, o.vx); }
   if (o.y < m) { o.y = m; o.vy = Math.max(0, o.vy); } else if (o.y > SIZE - m) { o.y = SIZE - m; o.vy = Math.min(0, o.vy); }
 }
@@ -351,32 +378,45 @@ function walls(run, o, r, over) {
 // The one thing each hero does.
 function habit(run, dt) {
   const h = run.hero, sig = run.arms[0], fast = h.v / (RUN * run.stat.speed);
-  const ram = h.kind === 'kkong' ? fast > 1.05 : (h.slide || h.onButter) && fast > 1.3;
-  if (ram && h.z - run.land.height(h.x, h.y) < 26) near(run, h.x, h.y, 20 * (h.kind === 'kkong' ? 0.5 + h.body : 1), (f, d, dx, dy) => {
+  const ram = h.kind === 'haetae' ? fast > 1.05 : (h.slide || h.onLeaves) && fast > 1.3;
+  if (ram && h.z - run.land.height(h.x, h.y) < 26) near(run, h.x, h.y, 20 * (h.kind === 'haetae' ? 0.5 + h.body : 1), (f, d, dx, dy) => {
     if (f.ram > run.t) return;
     f.ram = run.t + 0.3;
-    if (h.kind === 'kkong') {
+    if (h.kind === 'haetae') {
       run.tally.first ??= run.t;
       h.safe = Math.max(h.safe, 0.32);
-      if (!f.boss) f.frozen = 1.6;
+      if (!f.boss) f.stone = 1.6;
       hurt(run, f, (15 + sig.dmg * 1.3) * fast * (0.55 + h.body * 0.6) * sig.burst, {push: 240, dx: dx + h.vx, dy: dy + h.vy, src: 'ram', dry: false});
       beat(run, 1, 1.6);
-      if (f.dead) { h.body = Math.min(1, h.body + 0.02); h.hp = Math.min(run.stat.hp, h.hp + 0.7); for (let i = 0; i < 4; i++) shoot(run, {kind: 'shard', x: f.x, y: f.y, a: h.face + (i - 1.5) * 0.6, v: 420, life: 0.4, r: 9, dmg: sig.dmg * 0.6, src: 'shard', shard: true, pierce: 1}); }
+      if (f.dead) { h.body = Math.min(1, h.body + 0.02); h.hp = Math.min(run.stat.hp, h.hp + 1.6); for (let i = 0; i < 4; i++) shoot(run, {kind: 'shard', x: f.x, y: f.y, a: h.face + (i - 1.5) * 0.6, v: 420, life: 0.4, r: 9, dmg: sig.dmg * 0.6, src: 'shard', shard: true, pierce: 1}); }
     } else hurt(run, f, 7 * fast * fast, {push: 260, dx: dx + h.vx, dy: dy + h.vy, src: 'ram', dry: true});
   });
-  if (h.kind === 'chik') {
-    const was = h.pressure;
-    h.pressure = Math.min(1, h.pressure + dt * (h.v / 860 + (h.air ? 0.05 : 0)) + (h.sinceLand === 0 ? 0.05 + h.chain * 0.03 : 0));
-    if (was < 1 && h.pressure >= 1) run.events.push({t: 'full'});
-  } else if (h.kind === 'kkong') {
-    h.body = Math.max(0.45, Math.min(1, h.body + (h.onWater ? 0.6 : -0.0075) * dt));
+  if (h.kind === 'dokkaebi') {
+    const was = h.vigor;
+    h.vigor = Math.min(1, h.vigor + dt * (sig.big ? 0.30 + run.joy * 0.35 : 0) + dt * (h.v / 860 + (h.air ? 0.05 : 0)) + (h.sinceLand === 0 ? 0.05 + h.chain * 0.03 : 0));
+    if (was < 1 && h.vigor >= 1) run.events.push({t: 'full'});
+    if (sig.big && h.vigor >= 1 && !h.air && h.v < 60) leap(run, 1.05);
+  } else if (h.kind === 'haetae') {
+    h.body = Math.max(0.45, Math.min(1, h.body + (h.onWater ? 0.6 : -0.005) * dt));
     if (h.onWater && !h.wasWet) run.events.push({t: 'freeze', x: h.x, y: h.y});
     h.wasWet = h.onWater;
-    near(run, h.x, h.y, 66 * sig.size, f => { f.slow = Math.max(f.slow, 0.3); });
-  } else if (h.kind === 'peong') { if (h.air && h.airT > 1) run.tally.first ??= run.t; }
-  else if (h.kind === 'jjuk') lasso(run, h, sig, dt);
+    const calm = sig.big && h.v < 60;
+    near(run, h.x, h.y, (calm ? 120 : 66) * sig.size, f => { f.slow = Math.max(f.slow, 0.3); if (calm && !f.boss && run.roll() < dt * 1.6) { f.stone = Math.max(f.stone, 1.4); h.body = Math.min(1, h.body + 0.004); } });
+  } else if (h.kind === 'rabbit') { if (h.air && h.airT > 1) run.tally.first ??= run.t; }
+  else if (h.kind === 'sangmo') lasso(run, h, sig, dt);
 }
 function lasso(run, h, sig, dt) {
+  // Grown up, the streamer turns by itself while you stand.
+  if (sig.big && h.v < 60) {
+    if ((sig.whirl = (sig.whirl ?? 1) - dt * run.stat.rate * (1 + run.joy * 0.6)) <= 0) {
+      sig.whirl = 1.7;
+      const R = 118 * sig.size * run.stat.size, loop = Array.from({length: 26}, (_, i) => ({x: h.x + Math.cos(i / 26 * 6.283) * R, y: h.y + Math.sin(i / 26 * 6.283) * R})), inside = [];
+      near(run, h.x, h.y, R, f => inside.push(f));
+      run.events.push({t: 'lasso', loop, x: h.x, y: h.y, n: inside.length});
+      if (inside.length) run.tally.bursts++;
+      for (const f of inside) { f.held = Math.max(f.held || 0, 0.8); hurt(run, f, (26 + sig.dmg * 3.2) * sig.burst, {push: 170, dx: f.x - h.x, dy: f.y - h.y, src: 'lasso'}); }
+    }
+  }
   const t = h.trail, last = t[t.length - 1], most = Math.round(64 * sig.size * run.stat.size * Math.max(1, h.v / RUN));
   sig.tick = (sig.tick || 0) - dt;
   if (!last || Math.hypot(h.x - last.x, h.y - last.y) > 12) {
@@ -397,10 +437,12 @@ function lasso(run, h, sig, dt) {
         for (let j = 0; j < loop.length; j += 2) near(run, loop[j].x, loop[j].y, 46, f => { if (!f.dead && !stuck.has(f)) { stuck.add(f); inside.push(f); } });
         run.events.push({t: 'lasso', loop, x: cx, y: cy, n: inside.length});
         if (inside.length) { run.tally.bursts++; run.tally.first ??= run.t; beat(run, inside.length > 3 ? 2 : 1, 5); }
-        for (const f of inside) hurt(run, f, (40 + sig.dmg * 5) * sig.burst * (1 + Math.min(2, inside.length * 0.08)), {push: 300, dx: cx - f.x, dy: cy - f.y, src: 'lasso'});
+        for (const f of inside) hurt(run, f, (52 + sig.dmg * 6.5) * sig.burst * (1 + Math.min(2, inside.length * 0.08)), {push: 300, dx: cx - f.x, dy: cy - f.y, src: 'lasso'});
         h.trail = [{x: h.x, y: h.y}];
+        // The tug holds everyone close by for a moment, a gap to leave through.
+        if (inside.length) near(run, h.x, h.y, 170, f => { if (!f.big) f.held = Math.max(f.held || 0, 1.3); });
         // Closing it snaps you out of the ring, faster for every one caught.
-        if (inside.length) { h.hp = Math.min(run.stat.hp, h.hp + Math.min(8, inside.length * 0.8)); const k = Math.min(2.5 * h.top, h.v * 1.25 + inside.length * 9) / Math.max(60, h.v); if (k > 1) { h.vx *= k; h.vy *= k; } h.safe = Math.max(h.safe, 0.9); }
+        if (inside.length) { h.hp = Math.min(run.stat.hp, h.hp + Math.min(8, inside.length * 1.1)); const k = Math.min(2.5 * h.top, h.v * 1.25 + inside.length * 9) / Math.max(60, h.v); if (k > 1) { h.vx *= k; h.vy *= k; } h.safe = Math.max(h.safe, 0.9); }
         break;
       }
     }
@@ -408,7 +450,7 @@ function lasso(run, h, sig, dt) {
   if (sig.tick <= 0) {
     sig.tick = sig.every;
     const seen = new Set();
-    for (let i = 0; i < h.trail.length; i += 2) near(run, h.trail[i].x, h.trail[i].y, 14, f => { if (!seen.has(f)) { seen.add(f); f.held = 0.7; hurt(run, f, sig.dmg * 0.35, {src: 'string', dry: true}); } });
+    for (let i = 0; i < h.trail.length; i += 2) near(run, h.trail[i].x, h.trail[i].y, 14, f => { if (!seen.has(f)) { seen.add(f); f.held = 0.7; hurt(run, f, sig.dmg * 0.6, {src: 'streamer', dry: true}); } });
   }
 }
 const side = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
@@ -425,51 +467,78 @@ function count(run, a, n = a.n) {
   return Math.floor(whole) + (run.roll() < whole % 1 ? 1 : 0);
 }
 function fire(run, a, echo) {
-  const h = run.hero, {roll, stat} = run, k = echo ? 0.7 : 1, size = a.size * stat.size, dmg = a.dmg * k, base = {x: h.x, y: h.y, dmg, taste: a.taste, src: a.id, echo};
+  const h = run.hero, {roll, stat} = run, k = echo ? 0.7 : 1, size = a.size * stat.size * (1 + run.ground * 0.25), dmg = a.dmg * k, base = {x: h.x, y: h.y, dmg, hue: a.hue, src: a.id, echo};
   const target = closest(run, h.x, h.y, 420), aim = target ? Math.atan2(target.y - h.y, target.x - h.x) : h.face;
   switch (a.id) {
-    case 'fizz': for (let i = 0; i < count(run, a); i++) shoot(run, {...base, kind: 'foam', a: (h.v > 40 ? h.face + Math.PI : roll() * 6.28) + roll.range(-0.42, 0.42), v: roll.range(190, 270), life: 0.5, r: 14 * size, pierce: 2, push: 60}); return true;
-    case 'icicle': if (!target) return false; { const n = count(run, a); for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'icicle', a: aim + (i - (n - 1) / 2) * 0.17, v: 470, life: 0.9, r: 11 * size, pierce: 3, chill: 1}); } return true;
-    case 'kernel': { const n = count(run, a), o = roll() * 6.28; for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'kernel', a: o + i / n * 6.283, v: 330, life: 0.62, r: 10 * size, pierce: 1, push: 70}); } return true;
-    case 'salt': if (!target) return false; { const n = count(run, a); for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'grain', a: aim + roll.range(-0.42, 0.42), v: roll.range(360, 480), life: 0.38 * size, r: 8 * size, pierce: 1, push: 50}); } return true;
-    case 'lemon': { const n = count(run, a); for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'lemon', a: aim + i / n * 6.283, v: 430, life: 1.5, r: 18 * size, pierce: 99, back: true}); } return true;
-    case 'peas': if (!target) return false; { const n = count(run, a); for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'pea', a: aim + roll.range(-0.2, 0.2), v: 440, life: 1.3, r: 8 * size, bounce: a.bounce, push: 40}); } return true;
-    case 'honey': { const n = count(run, a); for (let i = 0; i < n; i++) { const f = run.foes.length ? run.foes[(roll() * run.foes.length) | 0] : null, ok = f && Math.hypot(f.x - h.x, f.y - h.y) < 420; lob(run, ok ? f.x : h.x + roll.range(-160, 160), ok ? f.y : h.y + roll.range(-160, 160), {...base, r: 60 * size, last: a.last}); } } return true;
-    case 'wasabi': blast(run, h.x, h.y, 118 * size, dmg, 'wasabi', 0, {taste: 'hot', src: 'wasabi', push: 380, echo}); return true;
+    case 'club': for (let i = 0; i < count(run, a); i++) shoot(run, {...base, kind: 'spark', a: (h.v > 40 ? h.face + Math.PI : roll() * 6.28) + roll.range(-0.42, 0.42), v: roll.range(190, 270) * (1 + run.joy * 0.3), life: 0.5, r: 14 * size, pierce: 2, push: 60}); return true;
+    case 'scale': if (!target) return false; { const calm = a.big && h.v < 60, n = count(run, a) * (calm ? 3 : 1); for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'chip', a: calm ? aim + i / n * 6.283 : aim + (i - (n - 1) / 2) * 0.17, v: 470, life: 0.9, r: 11 * size, pierce: 3, chill: 1}); } return true;
+    case 'ricecake': {
+      const n = count(run, a), o = roll() * 6.28;
+      for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'cake', a: o + i / n * 6.283, v: 330, life: 0.62, r: 10 * size, pierce: 1, push: 70});
+      if (a.big) for (let i = 0; i < Math.min(9, n); i++) { const f = someone(run, 330); if (f) blast(run, f.x, f.y, 46 * size, dmg * 1.5 * a.burst, 'puff', 0.05 + i * 0.05, {src: 'ricecake', push: 60, dry: i > 2}); }
+      return true;
+    }
+    case 'brush': if (!target && !a.big) return false; { const n = count(run, a); for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'ink', a: a.big ? aim + i / n * 6.283 + roll.range(-0.1, 0.1) : aim + roll.range(-0.42, 0.42), v: roll.range(360, 480), life: 0.38 * size, r: 8 * size, pierce: a.big ? 2 : 1, push: 50}); } return true;
+    case 'kite': { const n = count(run, a); for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'kite', a: aim + i / n * 6.283, v: 430, life: 1.5, r: 18 * size, pierce: 99, back: true, bend: a.big ? 2.1 : 0}); } return true;
+    case 'jegi': if (!target) return false; { const n = count(run, a); for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'jegi', a: a.big ? roll() * 6.283 : aim + roll.range(-0.2, 0.2), v: 440, life: 1.3, r: 8 * size, bounce: a.bounce, push: 40}); } return true;
+    case 'syrup': {
+      const n = count(run, a);
+      for (let i = 0; i < n; i++) { const f = someone(run, 420); lob(run, f ? f.x : h.x + roll.range(-160, 160), f ? f.y : h.y + roll.range(-160, 160), {...base, r: 60 * size, last: a.last}); }
+      if (a.big) puddle(run, h.x, h.y, 105 * size, 2.2, dmg);
+      return true;
+    }
+    case 'drum': for (let i = 0; i < (a.big ? 3 : 1); i++) blast(run, h.x, h.y, (118 + i * 42) * size, dmg * (1 - i * 0.2), 'drum', i * 0.14, {hue: 'red', src: 'drum', push: i ? 140 : 380, echo, dry: i > 0}); return true;
     default: return true;
   }
 }
-const lob = (run, x, y, s) => run.shots.push({...s, kind: 'honey', lob: true, sx: s.x, sy: s.y, tx: x, ty: y, age: 0, life: 0.55, spin: 0, seen: []});
+function someone(run, reach) {
+  const h = run.hero;
+  for (let i = 0; i < 6 && run.foes.length; i++) { const f = run.foes[(run.roll() * run.foes.length) | 0]; if (!f.dead && Math.hypot(f.x - h.x, f.y - h.y) < reach) return f; }
+  return null;
+}
+const lob = (run, x, y, s) => run.shots.push({...s, kind: 'syrup', lob: true, sx: s.x, sy: s.y, tx: x, ty: y, age: 0, life: 0.55, spin: 0, seen: []});
+const puddle = (run, x, y, r, life, dps) => run.zones.push({kind: 'syrup', x, y, r, life, max: life, dps, hue: 'gold', src: 'syrup', tick: 0, slow: 0.4});
 
+// Cans of embers swing round the hero, standing or running.
+function swing(run, a, dt) {
+  const h = run.hero, size = a.size * run.stat.size * (1 + run.ground * 0.25), twice = pair(run, 'twice'), n = Math.min(14, Math.floor(a.n + run.stat.n) + (twice ? 1 : 0));
+  a.spin = (a.spin || 0) + dt * 3.3 * Math.sqrt(run.quick * a.rate);
+  run.embers.length = 0;
+  for (let i = 0; i < n; i++) {
+    const out = a.big && i % 2, R = (out ? 128 : 78) * size, w = (out ? -0.72 : 1) * a.spin + i / n * 6.283, e = {x: h.x + Math.cos(w) * R, y: h.y + Math.sin(w) * R, r: 15 * size, w: w + (out ? -1.57 : 1.57)};
+    run.embers.push(e);
+    near(run, e.x, e.y, e.r, (f, d, dx, dy) => { if (f.lit > run.t) return; f.lit = run.t + 0.32 / Math.max(1, run.quick * a.rate * 0.7); hurt(run, f, a.dmg, {hue: 'red', src: 'ember', push: 110, dx: f.x - h.x, dy: f.y - h.y}); });
+  }
+  if (a.big && (a.cd -= dt) <= 0) { a.cd = 0.55; run.zones.push({kind: 'fire', x: h.x, y: h.y, r: 96 * size, wide: true, life: 0.7, max: 0.7, dps: a.dmg * 0.8, hue: 'red', src: 'ember', tick: 0}); }
+}
 function attacks(run, dt) {
-  const h = run.hero, fast = Math.max(0, h.v / (RUN * run.stat.speed) - 1), quick = run.stat.rate * (1 + Math.min(1.3, fast) * 0.45 + has(run, 'cheong') * 0.45 * Math.min(1, fast));
+  const h = run.hero, fast = Math.max(0, h.v / (RUN * run.stat.speed) - 1), quick = run.stat.rate * (1 + Math.min(1.3, fast) * 0.45 + run.joy * (0.35 + has(run, 'ribbon') * 0.3) + run.ground * 0.2);
   run.quick = quick;
   for (const a of run.arms) {
-    if (a.id === 'string') continue;
-    if (a.id === 'oil') {
-      a.cd -= h.air ? 0 : h.v * dt;
-      if (a.cd <= 0) { a.cd = 34; oil(run, a, 1); if (blend(run, 'dan')) run.echoes.push({a, t: 0.16, oil: true, x: h.x, y: h.y}); }
-      continue;
-    }
-    a.cd -= dt * quick * a.rate * (a.id === 'kernel' && h.air ? 1.1 : 1);
+    if (a.id === 'streamer') continue;
+    if (a.id === 'ember') { swing(run, a, dt); continue; }
+    a.cd -= dt * quick * a.rate * (a.id === 'ricecake' && h.air ? 1.1 : 1);
     if (a.cd > 0) continue;
-    if (fire(run, a, false)) { a.cd += a.every; if (a.cd < 0) a.cd = 0; run.events.push({t: 'fire', id: a.id}); if (blend(run, 'dan')) run.echoes.push({a, t: 0.16}); }
+    if (fire(run, a, false)) { a.cd += a.every; if (a.cd < 0) a.cd = 0; run.events.push({t: 'fire', id: a.id}); if (pair(run, 'twice')) run.echoes.push({a, t: 0.16}); }
     else a.cd = 0.1;
   }
-  for (let i = run.echoes.length - 1; i >= 0; i--) {
-    const e = run.echoes[i];
-    if ((e.t -= dt) > 0) continue;
-    run.echoes.splice(i, 1);
-    if (e.oil) oil(run, e.a, 0.7, e.x + run.roll.range(-26, 26), e.y + run.roll.range(-26, 26)); else fire(run, e.a, true);
-  }
-  if (blend(run, 'eol')) {
-    const last = run.path[run.path.length - 1];
-    if (!h.air && (!last || Math.hypot(last.x - h.x, last.y - h.y) > 66)) { run.path.push({x: h.x, y: h.y}); if (run.path.length > 9) run.path.shift(); }
-    if ((run.geyser -= dt) <= 0 && run.path.length > 4) { run.geyser = 2.3; run.path.forEach((p, i) => blast(run, p.x, p.y, 56 * run.stat.size, 30, 'geyser', i * 0.09, {taste: 'hot', src: 'eol', push: 120, ignite: true})); run.path = []; }
+  for (let i = run.echoes.length - 1; i >= 0; i--) if ((run.echoes[i].t -= dt) <= 0) fire(run, run.echoes.splice(i, 1)[0].a, true);
+  if (pair(run, 'spring') && (run.spring -= dt * quick) <= 0) {
+    run.spring = 2.3;
+    for (let i = 0; i < 8; i++) { const f = someone(run, 340); if (f) blast(run, f.x, f.y, 56 * run.stat.size, 26 + run.t * 0.05, 'spring', i * 0.07, {hue: 'black', src: 'spring', push: 120}); }
   }
 }
-function oil(run, a, k, x = run.hero.x, y = run.hero.y) {
-  run.zones.push({kind: 'fire', x, y, r: 24 * a.size * run.stat.size, life: 1.9 * a.last, max: 1.9 * a.last, dps: a.dmg * k, taste: 'hot', src: 'oil', tick: 0});
+// Joy follows the pace of ghosts falling. Hold your ground in full swing and the yard opens up round you.
+function swell(run, dt) {
+  const h = run.hero, was = run.joy, k = Math.exp(-dt / 3);
+  run.pace *= k;
+  run.mend = Math.min(1.5, run.mend + dt * 1.8);
+  run.joy = Math.min(1, run.pace / 3 / 32);
+  if (run.joy >= 0.98 && !run.full) { run.full = true; run.tally.fulls = (run.tally.fulls || 0) + 1; run.events.push({t: 'joy'}); } else if (run.joy < 0.55) run.full = false;
+  if (run.joy > 0.9) run.tally.joyed = (run.tally.joyed || 0) + dt;
+  const plant = h.v < 60 && run.joy > 0.3 ? 1 : 0, g = run.ground;
+  run.ground = Math.max(0, Math.min(1, g + (plant ? dt / 1.1 : -dt / 0.5)));
+  if (g < 1 && run.ground >= 1) run.events.push({t: 'ground', x: h.x, y: h.y});
 }
 
 function stepShots(run, dt) {
@@ -480,7 +549,7 @@ function stepShots(run, dt) {
     if (s.lob) {
       const k = Math.min(1, s.age / s.life);
       s.x = s.sx + (s.tx - s.sx) * k; s.y = s.sy + (s.ty - s.sy) * k;
-      if (k >= 1) { run.zones.push({kind: 'honey', x: s.x, y: s.y, r: s.r, life: 2.6 * s.last, max: 2.6 * s.last, dps: s.dmg, taste: 'sweet', src: 'honey', tick: 0, slow: 0.4}); run.events.push({t: 'splat', x: s.x, y: s.y}); shots.splice(i, 1); }
+      if (k >= 1) { puddle(run, s.x, s.y, s.r, 2.6 * s.last, s.dmg); run.events.push({t: 'splat', x: s.x, y: s.y}); shots.splice(i, 1); }
       continue;
     }
     if (s.back && s.age > 0.45) {
@@ -493,13 +562,14 @@ function stepShots(run, dt) {
       const f = closest(run, s.x, s.y, 300);
       if (f) { const d = Math.hypot(f.x - s.x, f.y - s.y) || 1, k = 1 - Math.exp(-9 * dt); s.vx += ((f.x - s.x) / d * 480 - s.vx) * k; s.vy += ((f.y - s.y) / d * 480 - s.vy) * k; }
     }
+    if (s.bend && !s.turned) { const w = s.bend * dt * 2, c = Math.cos(w), q = Math.sin(w), vx = s.vx; s.vx = vx * c - s.vy * q; s.vy = vx * q + s.vy * c; }
     s.x += s.vx * dt; s.y += s.vy * dt;
     let gone = s.age > s.life;
     if (!gone) near(run, s.x, s.y, s.r, (f, d, dx, dy) => {
       if (gone || s.seen.includes(f.id)) return;
       s.seen.push(f.id);
       if (s.chill && !f.boss) f.slow = Math.max(f.slow, 1);
-      hurt(run, f, s.dmg, {taste: s.taste, src: s.src, push: s.push, dx: s.vx, dy: s.vy, shard: s.shard, dry: s.shard});
+      hurt(run, f, s.dmg, {hue: s.hue, src: s.src, push: s.push, dx: s.vx, dy: s.vy, shard: s.shard, dry: s.shard});
       if (s.bounce > 0) {
         s.bounce--;
         const g = closest(run, s.x, s.y, 220, s.seen);
@@ -514,10 +584,10 @@ function stepZones(run, dt) {
   for (let i = run.zones.length - 1; i >= 0; i--) {
     const z = run.zones[i];
     if ((z.life -= dt) <= 0) { run.zones.splice(i, 1); continue; }
-    if (z.foul && !h.air && Math.hypot(h.x - z.x, h.y - z.y) < z.r) wound(run, z.foul, '썩은 토마토');
+    if (z.foul && !h.air && Math.hypot(h.x - z.x, h.y - z.y) < z.r) wound(run, z.foul, z.by || '어둑시니의 그늘');
     if (!z.dps || (z.tick -= dt) > 0) continue;
     z.tick = 0.3;
-    near(run, z.x, z.y, z.r * 0.8, f => { if (z.slow) f.slow = Math.max(f.slow, 0.5); hurt(run, f, z.dps * 0.42, {taste: z.taste, src: z.src, dry: run.roll() < 0.6}); });
+    near(run, z.x, z.y, z.r * 0.8, f => { if (z.slow) f.slow = Math.max(f.slow, 0.5); hurt(run, f, z.dps * 0.42, {hue: z.hue, src: z.src, dry: run.roll() < 0.6}); });
   }
 }
 function stepBlasts(run, dt) {
@@ -525,15 +595,15 @@ function stepBlasts(run, dt) {
   for (let i = run.blasts.length - 1; i >= 0; i--) if ((run.blasts[i].delay -= dt) <= 0) due.push(...run.blasts.splice(i, 1));
   for (const b of due) {
     run.events.push({t: 'blast', x: b.x, y: b.y, r: b.r, kind: b.kind, echo: b.echo});
-    near(run, b.x, b.y, b.r, (f, d, dx, dy) => { if (b.ignite) f.burn = Math.max(f.burn, 2); hurt(run, f, b.dmg, {taste: b.taste, src: b.src, push: b.push || 90, dx, dy, dry: b.dry}); });
+    near(run, b.x, b.y, b.r, (f, d, dx, dy) => { if (b.ignite) f.burn = Math.max(f.burn, 2); hurt(run, f, b.dmg, {hue: b.hue, src: b.src, push: b.push || 90, dx, dy, dry: b.dry}); });
   }
 }
 
 // ---- foes
 export function hatch(run, kind, x, y, more = {}) {
-  const d = FOES[kind], m = run.t / 60, hard = (1 + m * 0.36 + m * m * 0.15) * (1 + run.curse * 1.1) * (run.t > NIGHT ? 2 ** ((run.t - NIGHT) / 25) : 1), look = more.look || 0;
+  const d = FOES[kind], m = run.t / 60, hard = (1 + m * 0.5 + m * m * 0.36 + m ** 3 * 0.13) * (1 + run.curse * 1.1) * (run.t > NIGHT ? 2 ** ((run.t - NIGHT) / 25) : 1), look = more.look || 0;
   const hp = d.hp * hard * [1, 2.3, 5][look] * (more.elite ? 7 : 1);
-  const f = {id: run.ids++, kind, look, x, y, vx: 0, vy: 0, kx: 0, ky: 0, hp, max: hp, r: d.r * (more.elite ? 1.5 : 1), dmg: d.dmg * (1 + m * 0.08) * (1 + run.curse) * (run.t > NIGHT ? 2 : 1), speed: d.speed * run.roll.range(0.88, 1.12) * [1, 1.1, 1.2][look], big: d.big || more.elite, flash: 0, slow: 0, burn: 0, sour: 0, frozen: 0, glaze: 0, ram: 0, wait: run.roll.range(1, 3), state: 'walk', age: run.roll() * 9, tick: 0, ...more};
+  const f = {id: run.ids++, kind, look, x, y, vx: 0, vy: 0, kx: 0, ky: 0, hp, max: hp, r: d.r * (more.elite ? 1.5 : 1), dmg: d.dmg * (1 + m * 0.08) * (1 + run.curse) * (run.t > NIGHT ? 2 : 1), speed: d.speed * run.roll.range(0.88, 1.12) * [1, 1.1, 1.2][look], big: d.big || more.elite, flash: 0, slow: 0, burn: 0, sore: 0, stone: 0, clod: 0, ram: 0, wait: run.roll.range(1, 3), state: 'walk', age: run.roll() * 9, tick: 0, ...more};
   run.foes.push(f);
   return f;
 }
@@ -547,61 +617,61 @@ function edge(run, lead = false) {
   return [h.x + Math.cos(a) * run.reach, h.y + Math.sin(a) * run.reach];
 }
 function spawner(run, dt) {
-  const t = run.t, late = t > NIGHT, m = t / 60, want = Math.min(late ? 420 : 380, (12 + t * 0.36 + m * m * 5) * (1 + run.curse * 0.7) * (late ? 2 : 1)) * (run.boss ? 0.55 : 1);
+  const t = run.t, late = t > NIGHT, m = t / 60, want = Math.min(600, (15 + t * 0.42 + m * m * 5 + Math.max(0, m - 3) ** 3 * 5) * (1 + run.curse * 0.7) * (1 + run.joy * 0.35 + run.ground * 0.25) * (late ? 2 : 1)) * (run.boss ? 0.5 : 1);
   run.spawn -= dt;
   if (run.spawn <= 0 && run.foes.length < want) {
     run.spawn = 0.22;
-    const batch = Math.min(14, 2 + Math.ceil((want - run.foes.length) * 0.16)), [x, y] = edge(run, true);
+    const batch = Math.min(run.joy > 0.6 ? 22 : 14, 2 + Math.ceil((want - run.foes.length) * 0.16)), [x, y] = edge(run, true);
     for (let i = 0; i < batch; i++) {
-      const r = run.roll(), look = late ? 2 : r < (t - 190) / 420 ? 2 : r < (t - 75) / 260 ? 1 : 0;
-      hatch(run, 'mold', x + run.roll.range(-70, 70), y + run.roll.range(-70, 70), {look});
+      const r = run.roll(), look = late ? 2 : r < (t - 190) / 420 ? 2 : r < (t - 40) / 420 ? 1 : 0;
+      hatch(run, 'crowd', x + run.roll.range(-70, 70), y + run.roll.range(-70, 70), {look});
     }
-    if (t > 70 && run.roll() < 0.1 + m * 0.012) hatch(run, 'bread', ...edge(run, true));
-    if (t > 80 && run.roll() < 0.05) { const [fx, fy] = edge(run, true); for (let i = 0; i < 4 + m; i++) hatch(run, 'fly', fx + run.roll.range(-50, 50), fy + run.roll.range(-50, 50)); }
-    if (t > 100 && run.roll() < 0.10 + m * 0.012) hatch(run, 'spore', ...edge(run, true));
-    if (t > 165 && run.roll() < 0.045) hatch(run, 'tomato', ...edge(run, true));
+    if (t > 85 && run.roll() < 0.02 + m * 0.04) hatch(run, 'brute', ...edge(run, true));
+    if (t > 80 && run.roll() < 0.05) { const [fx, fy] = edge(run, true); for (let i = 0; i < 4 + m; i++) hatch(run, 'wisp', fx + run.roll.range(-50, 50), fy + run.roll.range(-50, 50)); }
+    if (t > 115 && run.roll() < 0.04 + m * 0.04) hatch(run, 'drowned', ...edge(run, true));
+    if (t > 165 && run.roll() < 0.045) hatch(run, 'gloom', ...edge(run, true));
   }
   // Something bigger every so often.
   const wave = Math.floor(t / 45);
   if (wave > run.waves && !run.boss) {
     run.waves = wave;
     const [x, y] = edge(run);
-    if (wave % 2) for (let i = 0; i < 16 + wave * 6; i++) hatch(run, 'fly', x + run.roll.range(-90, 90), y + run.roll.range(-90, 90));
-    else for (let i = 0, n = 22 + wave * 4; i < n; i++) { const a = i / n * 6.283; hatch(run, 'mold', clampIn(run.hero.x + Math.cos(a) * run.reach * 0.86), clampIn(run.hero.y + Math.sin(a) * run.reach * 0.86), {look: wave > 5 ? 2 : wave > 2 ? 1 : 0}); }
-    if (wave >= 2 && wave % 2 === 0) hatch(run, wave % 4 ? 'bread' : 'tomato', ...edge(run), {elite: true});
+    if (wave % 2) for (let i = 0; i < 16 + wave * 6; i++) hatch(run, 'wisp', x + run.roll.range(-90, 90), y + run.roll.range(-90, 90));
+    else for (let i = 0, n = 22 + wave * 4; i < n; i++) { const a = i / n * 6.283; hatch(run, 'crowd', clampIn(run.hero.x + Math.cos(a) * run.reach * 0.86), clampIn(run.hero.y + Math.sin(a) * run.reach * 0.86), {look: wave > 5 ? 2 : wave > 2 ? 1 : 0}); }
+    if (wave >= 2 && wave % 2 === 0) hatch(run, wave % 4 ? 'brute' : 'gloom', ...edge(run), {elite: true});
     run.events.push({t: 'wave', n: wave});
   }
 }
 const clampIn = v => Math.max(60, Math.min(SIZE - 60, v));
 
 function stepFoes(run, dt) {
-  const {foes, hero: h, land} = run, hz = h.z - land.height(h.x, h.y), glue = blend(run, 'maep'), body = h.kind === 'kkong' ? 9 + 7 * h.body : 15;
+  const {foes, hero: h, land} = run, hz = h.z - land.height(h.x, h.y), glue = pair(run, 'clod'), body = h.kind === 'haetae' ? 9 + 7 * h.body : 15;
   for (let i = foes.length - 1; i >= 0; i--) {
     const f = foes[i];
     if (f.dead) { foes[i] = foes[foes.length - 1]; foes.pop(); continue; }
     f.age += dt;
     f.flash = Math.max(0, f.flash - dt * 7);
-    f.slow -= dt; f.burn -= dt; f.frozen -= dt; f.glaze -= dt;
-    if (f.burn > 0 && (f.tick -= dt) <= 0) { f.tick = 0.4; hurt(run, f, 3.2 + run.t * 0.012, {dot: true, taste: 'hot', src: 'burn'}); if (f.dead) continue; }
-    if (f.boss) { stepCake(run, f, dt); }
+    f.slow -= dt; f.burn -= dt; f.stone -= dt; f.clod -= dt;
+    if (f.burn > 0 && (f.tick -= dt) <= 0) { f.tick = 0.4; hurt(run, f, 3.2 + run.t * 0.012, {dot: true, hue: 'red', src: 'burn'}); if (pair(run, 'wild') && run.roll() < 0.3) near(run, f.x, f.y, 44, g => { if (g !== f && g.burn <= 0) g.burn = 2.2; }); if (f.dead) continue; }
+    if (f.boss) { stepSerpent(run, f, dt); }
     const dx = h.x - f.x, dy = h.y - f.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
     if (d > run.reach * 1.75 && !f.boss) { const [x, y] = edge(run, true); f.x = x; f.y = y; continue; }
     let v = f.speed, wx = ux, wy = uy;
-    if (f.kind === 'bread' && !f.boss) {
+    if (f.kind === 'brute' && !f.boss) {
       f.wait -= dt;
       if (f.state === 'walk' && f.wait < 0 && d < 300) { f.state = 'aim'; f.wait = 0.7; f.ax = ux; f.ay = uy; run.events.push({t: 'aim', id: f.id}); }
       else if (f.state === 'aim') { v = 0; f.ax += (ux - f.ax) * dt * 2; f.ay += (uy - f.ay) * dt * 2; if (f.wait < 0) { f.state = 'rush'; f.wait = 0.75; const q = Math.hypot(f.ax, f.ay) || 1; f.ax /= q; f.ay /= q; } }
       else if (f.state === 'rush') { v = 390; wx = f.ax; wy = f.ay; if (f.wait < 0) { f.state = 'walk'; f.wait = run.roll.range(2, 3.4); } }
-    } else if (f.kind === 'spore') {
+    } else if (f.kind === 'drowned') {
       f.wait -= dt;
       if (d < 250) v *= d < 170 ? -0.5 : 0;
-      if (f.wait < 0 && d < 380) { f.wait = 2.7; for (let k = -1; k <= 1; k++) spit(run, f.x, f.y, Math.atan2(dy, dx) + k * 0.24, 155, f.dmg); f.puff = 1; }
+      if (f.wait < 0 && d < 380 && run.spit.length < 14) { f.wait = 2.7; for (let k = -1; k <= 1; k++) spit(run, f.x, f.y, Math.atan2(dy, dx) + k * 0.24, 155, f.dmg); f.puff = 1; }
       f.puff = Math.max(0, (f.puff || 0) - dt * 2.5);
-    } else if (f.kind === 'fly') { const s = Math.sin(f.age * 5) * 0.7; wx = ux - uy * s; wy = uy + ux * s; }
-    if (f.kind !== 'fly') { const [gx, gy] = land.slope(f.x, f.y); v *= 1 - Math.max(-0.35, Math.min(0.62, (gx * wx + gy * wy) * 1.5)); if (land.wet(f.x, f.y, SYRUP) > 0.4) v *= 0.4; }
+    } else if (f.kind === 'wisp') { const s = Math.sin(f.age * 5) * 0.7; wx = ux - uy * s; wy = uy + ux * s; }
+    if (f.kind !== 'wisp') { const [gx, gy] = land.slope(f.x, f.y); v *= 1 - Math.max(-0.35, Math.min(0.62, (gx * wx + gy * wy) * 1.5)); if (land.wet(f.x, f.y, MUD) > 0.4) v *= 0.4; }
     if (f.slow > 0 && !f.boss) v *= 0.45;
     if (f.held > 0) { f.held -= dt; if (!f.boss) v *= f.big ? 0.5 : 0.16; }
-    if (f.frozen > 0) v = 0;
+    if (f.stone > 0) v = 0;
     f.vx = wx * v; f.vy = wy * v;
     f.x += (f.vx + f.kx) * dt; f.y += (f.vy + f.ky) * dt;
     const k = Math.exp(-7 * dt); f.kx *= k; f.ky *= k;
@@ -610,25 +680,31 @@ function stepFoes(run, dt) {
       near(run, f.x, f.y, f.r * 0.25, (g, q, gx, gy) => {
         if (g === f || seen > 6) return;
         seen++;
-        const gap = (f.r + g.r) * (glue && f.glaze > 0 && g.glaze > 0 ? 0.62 : 0.92) - q;
+        const gap = (f.r + g.r) * (glue && f.clod > 0 && g.clod > 0 ? 0.62 : 0.92) - q;
         if (gap > 0) { const w = g.big && !f.big ? 1 : f.big && !g.big ? 0.08 : 0.5; px -= gx / q * gap * w; py -= gy / q * gap * w; }
       });
       f.x += px * 0.45; f.y += py * 0.45;
-      if (f.kind !== 'fly' && (f.id + run.frame) % 3 === 0) walls(run, f, f.r * 0.8, false);
+      if (f.kind !== 'wisp' && (f.id + run.frame) % 3 === 0) walls(run, f, f.r * 0.8, false);
     }
-    if (d < f.r + body && hz < (f.kind === 'fly' ? 74 : 26 + f.r * 0.35) && f.frozen <= 0 && !(f.held > 0) && !(f.ram > run.t)) wound(run, f.dmg, f.boss ? '웨딩케이크' : {mold: '곰팡이', fly: '초파리', bread: '식빵곰팡이', spore: '포자버섯', tomato: '썩은 토마토'}[f.kind], f);
+    if (d < f.r + body && hz < (f.kind === 'wisp' ? 74 : 26 + f.r * 0.35) && f.stone <= 0 && !(f.held > 0) && !(f.ram > run.t)) wound(run, f.dmg, f.boss ? '강철이' : f.kind === 'crowd' ? ['달걀귀신', '몽달귀신', '처녀귀신'][f.look] : {wisp: '귀신불', brute: '두억시니', drowned: '물귀신', gloom: '어둑시니'}[f.kind], f);
   }
 }
 export function spit(run, x, y, a, v, dmg, more = {}) {
   if (run.spit.length < 160) run.spit.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 9, life: 3.4, age: 0, dmg, ...more});
 }
 function stepSpit(run, dt) {
-  const h = run.hero, up = h.z - run.land.height(h.x, h.y);
+  const h = run.hero, up = h.z - run.land.height(h.x, h.y), sig = run.arms[0];
+  // Haetae turns shots away with its scales while it charges, or while it stands as stone. Each one wears it down.
+  const shield = h.kind === 'haetae' && (h.v > RUN * run.stat.speed * 1.05 || sig.big && h.v < 60);
   for (let i = run.spit.length - 1; i >= 0; i--) {
     const s = run.spit[i];
     s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt;
     const hit = up < 44 && Math.hypot(s.x - h.x, s.y - h.y) < s.r + 11;
-    if (hit) wound(run, s.dmg, s.from || '포자');
+    if (hit && shield && h.body > 0.5) {
+      h.body = Math.max(0.45, h.body - 0.04);
+      shoot(run, {kind: 'chip', x: h.x, y: h.y, a: Math.atan2(-s.vy, -s.vx), v: 520, life: 0.8, r: 12, dmg: s.dmg + sig.dmg * 2, src: 'shard', pierce: 3, push: 80});
+      run.events.push({t: 'block', x: h.x, y: h.y});
+    } else if (hit) wound(run, s.dmg, s.from || '물귀신의 물벼락');
     if (hit || (s.life -= dt) < 0) run.spit.splice(i, 1);
   }
 }
@@ -638,14 +714,14 @@ function stepRings(run, dt) {
   if (run.rings) for (let i = run.rings.length - 1; i >= 0; i--) {
     const r = run.rings[i];
     r.r += r.v * dt;
-    if (!r.hit && Math.abs(Math.hypot(h.x - r.x, h.y - r.y) - r.r) < 15) { r.hit = true; if (h.z - run.land.height(h.x, h.y) < 20) wound(run, 20, '케이크가 뛴 자리'); }
+    if (!r.hit && Math.abs(Math.hypot(h.x - r.x, h.y - r.y) - r.r) < 15) { r.hit = true; if (h.z - run.land.height(h.x, h.y) < 20) wound(run, 20, '강철이의 꼬리질'); }
     if (r.r > 520) run.rings.splice(i, 1);
   }
 }
 export function wound(run, dmg, by) {
   const h = run.hero;
   if (h.safe > 0 || run.over) return;
-  if (has(run, 'foil') && run.foil <= 0) { run.foil = Math.max(5, 16 - has(run, 'foil') * 2); h.safe = 0.8; run.events.push({t: 'block', x: h.x, y: h.y}); return; }
+  if (has(run, 'mask') && run.guard <= 0) { run.guard = Math.max(5, 16 - has(run, 'mask') * 2); h.safe = 0.8; run.events.push({t: 'block', x: h.x, y: h.y}); return; }
   h.hp -= dmg;
   h.safe = 0.6;
   run.events.push({t: 'wound', x: h.x, y: h.y, n: dmg});
@@ -658,15 +734,15 @@ function finish(run, won) {
 
 // ---- things on the ground
 function gather(run, dt) {
-  const h = run.hero, pull = 62;
-  for (let i = run.stars.length - 1; i >= 0; i--) {
-    const s = run.stars[i], dx = h.x - s.x, dy = h.y - s.y, d = Math.hypot(dx, dy) || 1;
+  const h = run.hero, pull = 62 + run.joy * 150 + run.ground * 170;
+  for (let i = run.orbs.length - 1; i >= 0; i--) {
+    const s = run.orbs[i], dx = h.x - s.x, dy = h.y - s.y, d = Math.hypot(dx, dy) || 1;
     if (d < pull || s.v) { s.v = Math.min(900, (s.v || 60) + 1100 * dt); s.x += dx / d * s.v * dt; s.y += dy / d * s.v * dt; }
     if (d < 20 || s.v && d < s.v * dt + 14) {
-      run.stars.splice(i, 1);
+      run.orbs.splice(i, 1);
       run.xp += s.n * run.stat.xp * (1 + run.curse);
-      run.events.push({t: 'star', c: s.c});
-      if (blend(run, 'sae')) shoot(run, {kind: 'candy', x: h.x, y: h.y, a: run.roll() * 6.283, v: 300, life: 1.2, r: 10, dmg: 13, taste: 'sour', src: 'sae', home: true, c: s.c});
+      run.events.push({t: 'orb', c: s.c});
+      if (pair(run, 'sprout')) shoot(run, {kind: 'orb', x: h.x, y: h.y, a: run.roll() * 6.283, v: 300, life: 1.2, r: 10, dmg: 13, hue: 'blue', src: 'sprout', home: true, c: s.c});
       while (run.xp >= need(run.level)) { run.xp -= need(run.level); run.level++; run.queue.push({kind: 'level'}); run.events.push({t: 'level'}); }
     }
   }
@@ -679,44 +755,44 @@ function gather(run, dt) {
     const s = run.treats[i];
     if (Math.hypot(h.x - s.x, h.y - s.y) > 34) continue;
     run.treats.splice(i, 1);
-    if (s.kind === 'berry') { h.hp = Math.min(run.stat.hp, h.hp + 20); run.events.push({t: 'heal', x: h.x, y: h.y}); }
-    else if (s.kind === 'spoon') { for (const o of run.stars) o.v = 300; run.events.push({t: 'spoon'}); }
+    if (s.kind === 'persimmon') { h.hp = Math.min(run.stat.hp, h.hp + 20); run.events.push({t: 'heal', x: h.x, y: h.y}); }
+    else if (s.kind === 'scoop') { for (const o of run.orbs) o.v = 300; run.events.push({t: 'scoop'}); }
     else gift(run);
   }
 }
 function gift(run) {
-  const id = anyFood(run);
-  eat(run, id);
+  const id = anyRelic(run);
+  take(run, id);
   run.queue.push({kind: 'box', id});
   run.events.push({t: 'open'});
 }
-export const STAY = {snack: 0.35, vending: 0.45, blender: 0.45, milk: 0.6, cloche: 1.1, pot: 5};
+export const STAY = {jar: 0.35, peddler: 0.45, mortar: 0.45, well: 0.6, dolmen: 1.1, shrine: 5};
 function visit(run, dt) {
   const h = run.hero;
   run.near = null;
   for (const p of run.land.places) {
-    // Nobody shops while the cake is up.
-    if (p.used || p.gone || run.boss && p.kind !== 'snack') continue;
+    // Nobody trades while the serpent is up.
+    if (p.used || p.gone || run.boss && p.kind !== 'jar') continue;
     p.rest = Math.max(0, (p.rest || 0) - dt);
-    const d = Math.hypot(p.x - h.x, p.y - h.y), inside = d < (p.kind === 'pot' ? 150 : p.r + 46);
+    const d = Math.hypot(p.x - h.x, p.y - h.y), inside = d < (p.kind === 'shrine' ? 150 : p.r + 46);
     if (d < p.r + 170) { p.known = true; if (!run.near || d < run.near.d) run.near = {p, d}; }
     if (!inside || p.rest > 0) { p.stay = Math.max(0, (p.stay || 0) - dt * 0.6); continue; }
-    if (p.kind === 'snack' && !p.first && run.coin < boxPrice(run)) continue;
-    if (p.kind === 'blender' && !mashable(run).length) continue;
+    if (p.kind === 'jar' && !p.first && run.coin < boxPrice(run)) continue;
+    if (p.kind === 'mortar' && !poundable(run).length) continue;
     p.stay = (p.stay || 0) + dt;
     if (p.stay < STAY[p.kind]) continue;
     p.stay = 0;
-    if (p.kind === 'snack') { if (!p.first) { run.coin -= boxPrice(run); run.opened++; } p.used = true; gift(run); run.events.push({t: 'box', x: p.x, y: p.y}); }
-    else if (p.kind === 'cloche') { p.used = p.gone = true; run.boss = bakeCake(run, hatch(run, 'cake', p.x, p.y, {boss: true, tier: 4, frozen: 0}), 0); run.events.push({t: 'boss', x: p.x, y: p.y}); }
-    else if (p.kind === 'vending') { p.stock ??= [0, 0, 0].map(() => { const id = anyFood(run), g = FOODS[id].grade; return {id, base: [16, 34, 80][g]}; }); run.queue.push({kind: 'vend', place: p, options: p.stock}); for (const o of p.stock) o.price ??= Math.round(o.base * (1 + run.opened * 0.12)); }
-    else if (p.kind === 'pot') run.queue.push({kind: 'pot', place: p, options: Object.keys(TASTES).map(id => ({id}))});
-    else if (p.kind === 'blender') run.queue.push({kind: 'blender', place: p, options: mashable(run).map(id => ({id}))});
-    else if (p.kind === 'milk') run.queue.push({kind: 'milk', place: p});
+    if (p.kind === 'jar') { if (!p.first) { run.coin -= boxPrice(run); run.opened++; } p.used = true; gift(run); run.events.push({t: 'box', x: p.x, y: p.y}); }
+    else if (p.kind === 'dolmen') { p.used = p.gone = true; run.tally.bossAt = run.t; run.boss = shed(run, hatch(run, 'serpent', p.x, p.y, {boss: true, tier: 4, stone: 0}), 0); run.events.push({t: 'boss', x: p.x, y: p.y}); }
+    else if (p.kind === 'peddler') { const had = []; p.stock ??= [0, 0, 0].map(() => { let id = anyRelic(run); for (let i = 0; i < 12 && had.includes(id); i++) id = anyRelic(run); had.push(id); const g = RELICS[id].grade; return {id, base: [16, 34, 80][g]}; }); run.queue.push({kind: 'peddler', place: p, options: p.stock}); for (const o of p.stock) o.price ??= Math.round(o.base * (1 + run.opened * 0.12)); }
+    else if (p.kind === 'shrine') run.queue.push({kind: 'shrine', place: p, options: Object.keys(HUES).map(id => ({id}))});
+    else if (p.kind === 'mortar') run.queue.push({kind: 'mortar', place: p, options: poundable(run).map(id => ({id}))});
+    else if (p.kind === 'well') run.queue.push({kind: 'well', place: p});
   }
 }
-// What the night was worth, in won.
+// What the night was worth, in nyang.
 export const bill = run => Math.round(run.tally.kills * 12 + run.t * 9 + run.tally.bursts * 25 + run.level * 60 + (run.over?.won ? 5000 : 0)) * 10;
-export const mashable = run => Object.keys(run.foods).filter(k => run.foods[k] >= 2 && FOODS[k].taste && FOODS[k].grade < 2).slice(0, 4);
+export const poundable = run => Object.keys(run.relics).filter(k => run.relics[k] >= 2 && RELICS[k].hue && RELICS[k].grade < 2).slice(0, 4);
 
 export function step(run, input, dt = STEP) {
   if (run.over) return;
@@ -725,11 +801,12 @@ export function step(run, input, dt = STEP) {
   run.frame = (run.frame || 0) + 1;
   const h = run.hero;
   h.safe -= dt;
-  run.foil -= dt;
-  h.hp = Math.min(run.stat.hp, h.hp + has(run, 'pack') * 0.7 * dt);
+  run.guard -= dt;
+  h.hp = Math.min(run.stat.hp, h.hp + has(run, 'yakgwa') * 0.7 * dt);
   if (run.t > NIGHT && !run.late) { run.late = true; run.events.push({t: 'midnight'}); }
   sort(run);
   moveHero(run, input, dt);
+  swell(run, dt);
   habit(run, dt);
   attacks(run, dt);
   stepShots(run, dt);

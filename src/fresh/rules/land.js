@@ -1,21 +1,22 @@
-// The table: a cloth with hills under it, spilled things on it, and places to visit.
-// Heights and spills live on one grid that both the rules and the picture read.
+// The hills: grass mounds under the moon, what lies on them, and places to visit.
+// Heights and ground live on one grid that both the rules and the picture read.
 import {dice} from './dice.js';
 
-export const SIZE = 3000, CELL = 10, N = SIZE / CELL + 1;
-export const BUTTER = 0, SYRUP = 1, WATER = 2, STAIN = 3;
+// Mist closes in at EDGE. Ghosts come out of it; you cannot go in, so you are never pushed to the rim of the screen.
+export const SIZE = 3000, CELL = 10, N = SIZE / CELL + 1, EDGE = 240;
+export const LEAVES = 0, MUD = 1, WATER = 2, PATH = 3;
 
 // name: [solid radius, flat radius around it]
 export const SOLID = {
-  bottle: [62, 120], cup: [66, 110], candle: [44, 80], butter: [78, 130], salt: [36, 70], jam: [54, 90], sugar: [44, 70], cookie: [0, 40], berry: [22, 40],
-  plate: [0, 170], fork: [0, 60], snack: [40, 80], vending: [54, 100], pot: [80, 130], blender: [42, 90], milk: [38, 80], cloche: [122, 210],
+  house: [62, 120], spring: [66, 110], lantern: [44, 80], ginkgo: [78, 130], jangseung: [40, 74], scarecrow: [54, 90], cairn: [44, 70], reed: [0, 40], rock: [26, 44],
+  mat: [0, 170], sotdae: [0, 60], jar: [40, 80], peddler: [54, 100], shrine: [80, 130], mortar: [42, 90], well: [38, 80], dolmen: [122, 210],
 };
-const PLACES = [['cloche', 1, 1500], ['vending', 2, 500], ['pot', 3, 420], ['blender', 1, 700], ['milk', 3, 520], ['snack', 11, 260]];
-const DRESSING = [['plate', 3], ['bottle', 2], ['cup', 3], ['butter', 3], ['jam', 2], ['candle', 6], ['fork', 3], ['salt', 2], ['sugar', 5], ['cookie', 9], ['berry', 8]];
+const PLACES = [['dolmen', 1, 1500], ['peddler', 2, 500], ['shrine', 3, 420], ['mortar', 1, 700], ['well', 3, 520], ['jar', 11, 260]];
+const DRESSING = [['mat', 3], ['house', 2], ['spring', 3], ['ginkgo', 3], ['scarecrow', 2], ['lantern', 6], ['sotdae', 3], ['jangseung', 3], ['cairn', 5], ['reed', 9], ['rock', 9]];
 
 const smooth = t => (t = Math.max(0, Math.min(1, t))) * t * (3 - 2 * t);
 
-export function layTable(seed) {
+export function raise(seed) {
   const roll = dice(seed), h = new Float32Array(N * N), spill = new Uint8Array(N * N * 4);
   const start = {x: roll.range(1050, 1950), y: roll.range(1050, 1950)};
   const hills = [{x: start.x, y: start.y, r: 330, h: 135}];
@@ -31,12 +32,12 @@ export function layTable(seed) {
 
   const props = [];
   const free = (x, y, r) => props.every(p => Math.hypot(p.x - x, p.y - y) > p.flat + r) && Math.hypot(x - start.x, y - start.y) > 180 + r;
-  const put = (kind, away) => {
+  const put = (kind, away, m) => {
     const [solid, flat] = SOLID[kind];
     for (let i = 0; i < 90; i++) {
-      const x = roll.range(170, SIZE - 170), y = roll.range(190, SIZE - 130);
+      const x = roll.range(m, SIZE - m), y = roll.range(m, SIZE - m);
       if (Math.hypot(x - start.x, y - start.y) < away - i * 6 || !free(x, y, flat)) continue;
-      // Only the gentle parts of the cloth can hold a cup.
+      // Only gentle ground can hold a spring.
       if (hills.some(o => Math.abs(Math.hypot(o.x - x, o.y - y) / o.r - 0.62) < 0.34) && i < 60) continue;
       const p = {kind, x, y, r: solid, flat, id: props.length};
       props.push(p);
@@ -44,11 +45,11 @@ export function layTable(seed) {
     }
     return null;
   };
-  // One snack box waits at the foot of the first slope.
+  // One jar waits at the foot of the first slope.
   const down = roll.range(0, Math.PI * 2);
-  props.push({kind: 'snack', x: start.x + Math.cos(down) * 560, y: start.y + Math.sin(down) * 560, r: SOLID.snack[0], flat: SOLID.snack[1], id: 0, first: true});
-  for (const [kind, count, away] of PLACES) for (let i = 0; i < count; i++) put(kind, away);
-  for (const [kind, count] of DRESSING) for (let i = 0; i < count; i++) put(kind, 260);
+  props.push({kind: 'jar', x: start.x + Math.cos(down) * 560, y: start.y + Math.sin(down) * 560, r: SOLID.jar[0], flat: SOLID.jar[1], id: 0, first: true});
+  for (const [kind, count, away] of PLACES) for (let i = 0; i < count; i++) put(kind, away, EDGE + 60);
+  for (const [kind, count] of DRESSING) for (let i = 0; i < count; i++) put(kind, 260, 150);
 
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = i * CELL, y = j * CELL;
@@ -77,17 +78,17 @@ export function layTable(seed) {
     p.z = level;
   }
 
-  const stamp = (kind, x, y, r) => {
+  const stamp = (kind, x, y, r, soft = 2.2) => {
     for (let j = Math.max(0, Math.floor((y - r) / CELL)); j <= Math.min(N - 1, Math.ceil((y + r) / CELL)); j++) for (let i = Math.max(0, Math.floor((x - r) / CELL)); i <= Math.min(N - 1, Math.ceil((x + r) / CELL)); i++) {
       const d = Math.hypot(i * CELL - x, j * CELL - y) / r;
       const k = (j * N + i) * 4 + kind;
-      if (d < 1) spill[k] = Math.max(spill[k], 255 * smooth((1 - d) * 2.2));
+      if (d < 1) spill[k] = Math.max(spill[k], 255 * smooth((1 - d) * soft));
     }
   };
-  // Butter runs downhill the way it would melt; where the cloth is level it keeps its last heading.
+  // Ginkgo leaves drift downhill; where the ground is level they keep their last heading.
   const run = (x, y, a, steps, w) => {
     for (let i = 0; i < steps; i++) {
-      stamp(BUTTER, x, y, w * (0.85 + 0.25 * Math.sin(i * 0.21)) * Math.min(1, (steps - i) / 12));
+      stamp(LEAVES, x, y, w * (0.85 + 0.25 * Math.sin(i * 0.21)) * Math.min(1, (steps - i) / 12) * 1.4, 1.1);
       const gx = at(x + 12, y) - at(x - 12, y), gy = at(x, y + 12) - at(x, y - 12), g = Math.hypot(gx, gy);
       if (g > 1.5) {
         const want = Math.atan2(-gy, -gx);
@@ -100,11 +101,20 @@ export function layTable(seed) {
   };
   run(start.x + Math.cos(down) * 70, start.y + Math.sin(down) * 70, down, 40, 62);
   for (const p of props) {
-    if (p.kind === 'butter') for (let i = 0; i < 2; i++) { const a = roll.range(0, 7); run(p.x + Math.cos(a) * 90, p.y + Math.sin(a) * 90, a, Math.floor(roll.range(38, 62)), 60); }
+    if (p.kind === 'ginkgo') stamp(LEAVES, p.x, p.y, 190, 1.1);
+    if (p.kind === 'ginkgo') for (let i = 0; i < 2; i++) { const a = roll.range(0, 7); run(p.x + Math.cos(a) * 90, p.y + Math.sin(a) * 90, a, Math.floor(roll.range(38, 62)), 60); }
     const blob = (kind, r) => { const a = roll.range(0, 7); for (let i = 0; i < 5; i++) stamp(kind, p.x + Math.cos(a) * r * 1.1 + roll.range(-0.5, 0.5) * r, p.y + Math.sin(a) * r * 1.1 + roll.range(-0.4, 0.4) * r, r * roll.range(0.5, 0.95)); };
-    if (p.kind === 'cup' || p.kind === 'bottle') blob(WATER, 120);
-    if (p.kind === 'jam') blob(SYRUP, 100);
-    if (p.kind === 'milk') blob(STAIN, 60);
+    if (p.kind === 'spring' || p.kind === 'house') blob(WATER, 120);
+    if (p.kind === 'scarecrow') blob(MUD, 100);
+  }
+
+  // Feet have worn a path from place to place; follow it and it leads somewhere.
+  const left = props.filter(p => PLACES.some(q => q[0] === p.kind));
+  for (let x = start.x, y = start.y; left.length;) {
+    left.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
+    const to = left.shift(), d = Math.hypot(to.x - x, to.y - y), n = Math.ceil(d / 14), px = -(to.y - y) / d, py = (to.x - x) / d, bow = roll.range(-0.16, 0.16) * d, wob = roll.range(0, 6);
+    if (d < 900) for (let i = 0; i <= n; i++) { const t = i / n, off = Math.sin(t * Math.PI) * bow + Math.sin(t * d * 0.012 + wob) * 14 * Math.sin(t * Math.PI); stamp(PATH, x + (to.x - x) * t + px * off, y + (to.y - y) * t + py * off, 34 + 7 * Math.sin(i * 0.7)); }
+    x = to.x; y = to.y;
   }
 
   const wet = (x, y, kind) => {

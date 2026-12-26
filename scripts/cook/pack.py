@@ -12,12 +12,12 @@ SHRINK = 0.8
 os.makedirs(f'{out}/i', exist_ok=True)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-HEROES = ('chik', 'kkong', 'peong', 'jjuk')
+HEROES = ('dokkaebi', 'haetae', 'rabbit', 'sangmo')
 # name: (foot above the bottom edge, pixels per unit); must match bake.py
-FOES = {'mold': (40, 140), 'bread': (52, 140), 'spore': (40, 140), 'fly': (16, 140), 'tomato': (72, 140), 'cake3': (150, 125), 'cake2': (150, 125), 'cake1': (150, 125)}
-PROPS = {'plate': (272, 138), 'cup': (150, 138), 'bottle': (150, 130), 'fork': (318, 130), 'candle': (120, 140), 'butter': (170, 140), 'salt': (90, 140), 'jam': (115, 140), 'sugar': (110, 140), 'cookie': (80, 150), 'berry': (70, 150), 'snack': (90, 150), 'snack-open': (100, 150), 'vending': (120, 150), 'pot': (172, 140), 'blender': (110, 150), 'milk': (120, 150), 'cloche': (236, 145), 'cloche-open': (236, 145)}
-BITS = ('star0', 'star1', 'star2', 'star3', 'star4', 'coin', 'spoon', 'foam', 'ice', 'puff', 'grain', 'pea', 'blob', 'spit', 'shard', 'slice', 'treat')
-ICONS = ('gochu', 'cheong', 'capsa', 'cube', 'floss', 'jelly', 'sea', 'soy', 'crystal', 'juice', 'kimchi', 'vinegar', 'kelp', 'anchovy', 'msg', 'foil', 'pack', 'coupon', 'salt', 'oil', 'honey', 'lemon', 'peas', 'wasabi', 'fizz', 'icicle', 'kernel', 'string', 'heat', 'knife', 'bowl', 'double', 'ferment', 'touch', 'warm', 'slip', 'hot')
+FOES = {'crowd': (40, 140), 'brute': (60, 140), 'drowned': (45, 140), 'wisp': (16, 140), 'gloom': (72, 140), 'serpent3': (170, 125), 'serpent2': (170, 125), 'serpent1': (170, 125)}
+PROPS = {'mat': (262, 138), 'spring': (110, 140), 'house': (190, 132), 'sotdae': (70, 130), 'lantern': (100, 140), 'ginkgo': (210, 132), 'jangseung': (100, 140), 'scarecrow': (90, 140), 'cairn': (100, 140), 'reed': (70, 140), 'rock': (75, 140), 'jar': (90, 150), 'jar-open': (95, 150), 'peddler': (140, 150), 'shrine': (200, 132), 'mortar': (95, 150), 'well': (110, 150), 'dolmen': (220, 145), 'dolmen-open': (220, 145)}
+BITS = ('orb0', 'orb1', 'orb2', 'orb3', 'orb4', 'coin', 'scoop', 'spark', 'chip', 'cake', 'ink', 'flyer', 'drip', 'spit', 'shard', 'kitelet', 'persimmon')
+ICONS = ('flint', 'ribbon', 'rocket', 'sandals', 'plank', 'tteok', 'dagger', 'sword', 'coins', 'peach', 'ginseng', 'thorn', 'inkstone', 'feather', 'pearl', 'mask', 'yakgwa', 'mapae', 'ember', 'syrup', 'kite', 'jegi', 'brush', 'drum', 'club', 'scale', 'ricecake', 'streamer', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes')
 
 
 # A shadow catcher leaves a faint veil out to the frame's edge; let shadows die before they reach it.
@@ -40,6 +40,16 @@ def trim(im, least=8):
 
 
 # Resize with premultiplied colour, or bright edges pick up black.
+def thin(im, rows=0.22):
+    """Fade the bottom and side edges of a picture whose subject runs past its frame."""
+    a = np.asarray(im).astype(np.float32).copy()
+    h, w = a.shape[:2]
+    down = np.clip((h - 1 - np.arange(h)) / (h * rows), 0, 1)[:, None]
+    side = np.clip(np.minimum(np.arange(w), w - 1 - np.arange(w)) / (w * 0.08), 0, 1)[None, :]
+    a[..., 3] *= down * side
+    return Image.fromarray(a.astype(np.uint8), 'RGBA')
+
+
 def small(im, k):
     a = np.asarray(im).astype(np.float32)
     a[..., :3] *= a[..., 3:] / 255
@@ -89,14 +99,15 @@ def save(im, path, q):
 
 data = {}
 for h in HEROES:
-    data[h] = pack({f'{f}-{d}': load(f'{raw}/{h}/{f}-{d}.png', 66, 160) for f in range(8) for d in range(8)}, h, 1024)
+    data[h] = pack({f'{f}-{d}': load(f'{raw}/{h}/{f}-{d}.png', 92, 160) for f in range(8) for d in range(8)}, h, 1024)
 things = {}
 for n, (foot, scale) in FOES.items():
     for p in sorted(os.listdir(f'{raw}/{n}')):
         things[f'{n}/{p[:-4]}'] = load(f'{raw}/{n}/{p}', foot, scale)
 for n, (foot, scale) in PROPS.items():
-    src = f'{raw}/prop-salt/0-0.png' if n == 'salt' else f'{raw}/{n}/0-0.png'
-    things[n] = load(src, foot, scale, veil=True)
+    things[n] = load(f'{raw}/{n}/0-0.png', foot, scale, veil=True)
+    if n == 'ginkgo':  # leaves run past the frame; let the last rows thin out instead of stopping at a line
+        things[n] = (thin(things[n][0]), *things[n][1:])
 for n in BITS:
     things['b/' + n] = load(f'{raw}/{n}/0-0.png', 0, 90, centre=True)
 data['table'] = pack(things, 'table', 3072)

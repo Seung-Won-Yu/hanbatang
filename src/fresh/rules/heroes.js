@@ -1,7 +1,7 @@
 // One hero, one habit. What each does lives in run.js under the same key.
 export const HEROES = {
-  chik: {name: '칙', food: '탄산캔', habit: '흔들면 터져요', line: '달리고 뛸수록 압력이 차요. 다 차면 다음 착지에서 터지며 다시 솟구쳐요.', hp: 100, speed: 1, colour: '#19b39c'},
-  kkong: {name: '꽁', food: '얼음', habit: '멈추지 않아요', line: '늘 미끄러워요. 빠르게 들이받아 깨뜨릴수록 몸과 신선도가 돌아와요. 녹으면 작고 빨라져요.', hp: 90, speed: 1.05, colour: '#8fd4ff'},
-  peong: {name: '펑', food: '팝콘', habit: '내려오지 않아요', line: '공중에서 잡으면 한 번 더 뛸 수 있어요. 잡힌 적이 튀겨져 옆으로 번져요.', hp: 75, speed: 1, colour: '#ffe9b0'},
-  jjuk: {name: '쭉', food: '치즈', habit: '둘러싸요', line: '지나간 자리에 실이 남아요. 실로 원을 닫으면 든 적을 한꺼번에 조이고 신선도를 되찾아요.', hp: 110, speed: 1.02, colour: '#ffbe2e'},
+  dokkaebi: {name: '뚝딱', kin: '도깨비', habit: '내려앉으며 뚝딱', line: '달리고 뛸수록 신명이 차요. 다 차면 다음에 내려앉을 때 방망이로 땅을 쳐 모두 날려요.', hp: 100, speed: 1, colour: '#5d8fd6'},
+  haetae: {name: '으르렁', kin: '해태', habit: '들이받고 또 들이받기', line: '늘 미끄러지듯 달려요. 빠르게 들이받으면 적이 돌로 굳고, 날아오는 것은 돌비늘로 튕겨 내요.', hp: 130, speed: 1.05, colour: '#2aa79b'},
+  rabbit: {name: '쿵덕', kin: '달토끼', habit: '공중에서 떡방아', line: '공중에서 잡으면 한 번 더 뛰어요. 잡힌 적은 떡이 되어 옆으로 튀어요.', hp: 75, speed: 1, colour: '#f08aa0'},
+  sangmo: {name: '빙글', kin: '상모꾼', habit: '긴 띠로 둘러싸기', line: '지나간 자리에 상모 띠가 남아요. 띠로 원을 닫으면 안에 든 적을 한꺼번에 조여요.', hp: 125, speed: 1.02, colour: '#f3b52a'},
 };
