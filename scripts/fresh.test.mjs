@@ -12,7 +12,7 @@ import {again as rouse, left, summon} from '../src/fresh/rules/lords.js';
 import {inscribe, leap, readOut} from '../src/fresh/rules/hero.js';
 import {accept} from '../src/fresh/rules/cards.js';
 import {chief} from '../src/fresh/rules/chiefs.js';
-import {stepFoes} from '../src/fresh/rules/foes.js';
+import {bite, blow, limit, stepFoes, toughness} from '../src/fresh/rules/foes.js';
 import {TALS, wear} from '../src/fresh/rules/masks.js';
 import {about as told, freeze, thaw} from '../src/fresh/rules/keep.js';
 import {done, emptyBook, inherit, isOpen, keyOf, LEDGER, known, MET, nearest, settle, terms} from '../src/fresh/rules/ledger.js';
@@ -816,4 +816,16 @@ test('whole nights end without a broken number for every hero', async () => {
     assert.ok(n.t > 30 && n.t <= 901, `${heroes[i]} ${n.t}s`);
     assert.ok(n.kills > 20 && Number.isFinite(n.own), heroes[i]);
   });
+});
+
+test('a look into the well costs safety more than strength, and outstaying the last village hurts more than anywhere', () => {
+  const run = newRun({hero: 'haetae', seed: 9}), at = (town, t, curse) => { Object.assign(run, {town, t, curse}); return {tough: toughness(run), bite: bite(run), blow: blow(run)}; };
+  for (const town of [0, 1, 2]) {
+    const plain = at(town, 300, 0), sworn = at(town, 300, 2);
+    assert.ok(Math.abs(sworn.tough / plain.tough - 1.5) < 1e-9);
+    for (const k of ['bite', 'blow']) assert.ok(Math.abs(sworn[k] / plain[k] - 2) < 1e-9);
+    Object.assign(run, {town, curse: 0});
+    const end = limit(run), over = at(town, end + 60, 0), was = at(town, end, 0);
+    assert.ok(Math.abs(over.bite / was.bite - (town < 2 ? 1.25 : 1.6)) < 1e-9, `village ${town}: ${over.bite / was.bite}`);
+  }
 });

@@ -18,11 +18,12 @@ const MOST = 660, SPRINT = 360;
 
 // Every star earned on the way buys this many seconds in the last village: what makes leaving early worth the danger.
 export const BOUGHT = 90;
-// How long the night has outstayed itself, in minutes. Every one of them makes the crowd half as hard again and hit a quarter harder.
+// How long the night has outstayed itself, in minutes. Every one of them makes the crowd half as hard again and hit a quarter harder, and in the last village more than half harder: that is what ends a stay.
 export const limit = run => run.town < LAST ? NIGHT : STAR + 60 + run.stars * BOUGHT;
 export const late = run => Math.max(0, (run.t - limit(run)) / 60);
 export const toughness = (run, town = run.town, t = run.t) => along(TOWNS[town].crowd.hp, t) * 1.5 ** late(run) * (1 + run.curse * 0.25) * (1 + run.pass * 0.12);
-const sore = run => 1.25 ** late(run) * (1 + run.curse * 0.25);
+// A look into the well weighs more here than anywhere: what it costs is safety.
+const sore = run => (run.town < LAST ? 1.25 : 1.6) ** late(run) * (1 + run.curse * 0.5);
 export const bite = (run, town = run.town) => TOWNS[town].crowd.dmg * sore(run), blow = run => TOWNS[run.town].blow * sore(run);
 
 export function hatch(run, kind, x, y, more = {}) {

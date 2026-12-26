@@ -525,6 +525,9 @@ body:has(.chant > b) .enter { visibility: hidden; } /* what the crowd shouts com
   .masks .rows { grid-template-columns: repeat(3, 1fr); max-width: 780px; } #sheet.masks > h2, #sheet.masks .foot { max-width: 780px !important; }
   .row.tal { grid-template-columns: 1fr; grid-template-rows: 96px 1fr; min-height: 206px; } .row.tal .pic img { width: 96px; height: 96px; } .row.tal .txt { align-self: start; } .row.tal .txt strong { font-size: 25px; } .row.tal .txt p { font-size: 13px; }
   .trio { max-width: 440px; } .trio button { min-height: 38px; } .trio:has(.rest) { grid-template-columns: repeat(4, 1fr); max-width: 620px; } .trio .rest { grid-column: auto; }
+  /* The well stands beside its terms, and the cloths hang two by two: the choice is never below the edge. */
+  #sheet.well { display: grid; grid-template-columns: auto minmax(0, 330px); justify-content: center; align-content: safe center; gap: 8px 28px; } #sheet.well > * { grid-column: 2; } #sheet.well > .cut { grid-area: 1 / 1 / 5 / 2; align-self: center; }
+  .rows.four { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 780px; } #sheet:has(> .four) > h2 { max-width: 780px !important; }
   /* Lying down, the prizes stand side by side like cards. */
   .road .rows { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 780px; } .road .row { grid-template-columns: 74px minmax(0, 1fr); } .road .row .pic img { width: 66px; height: 66px; }
   #sheet.road > h2, .road .passed, .road .gilt, #sheet.road h3 { max-width: 780px !important; } .road .gilt img { width: 44px; height: 44px; }
@@ -534,7 +537,7 @@ body:has(.chant > b) .enter { visibility: hidden; } /* what the crowd shouts com
 }
 
 @media (max-height: 559px) and (min-width: 780px) { .race { position: absolute; left: calc(100% + 10px); top: 14px; } }
-@media (max-height: 350px) { .won > .scene { --k: .8; } .won > header small { font-size: 13px; } #sheet.won:not(.bill) .stay p { font-size: 13px; line-height: 1.35; } #sheet.won:not(.bill) .go { min-height: 42px; } }
+@media (max-height: 350px) { .won > .scene { --k: .8; } .won > header small { font-size: 13px; } #sheet.won:not(.bill) .stay p { font-size: 13px; line-height: 1.35; } #sheet.won:not(.bill) .go { min-height: 42px; } body.big #sheet.won:not(.bill) .stay { display: grid; grid-template-columns: 1fr 1fr; } body.big .won .stay p { grid-column: 1 / 3; } }
 /* ---- lying down, the night stands on the left and the paper on the right */
 @media (min-aspect-ratio: 1/1) {
   #sheet.won:not(.bill) { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 380px); justify-content: center; align-content: safe center; } .scene { --h: min(84dvh, 520px); --k: 1; max-width: none; grid-row: 1 / 5; margin: 0; align-self: center; } .won > header, .won > .passed, .won > .stay { justify-self: center; }
