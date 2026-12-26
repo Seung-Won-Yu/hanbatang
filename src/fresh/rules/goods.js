@@ -33,10 +33,10 @@ export const SKILLS = {
 
 // The four cloths tied to a shrine tree.
 export const VOWS = {
-  dmg: {name: '흰 천', line: '공격', by: 0.06, show: '+6%', colour: '#efe7d2'},
-  rate: {name: '노란 천', line: '공격 빠르기', by: 0.06, show: '+6%', colour: '#f0b52e'},
-  size: {name: '파란 천', line: '공격 크기', by: 0.06, show: '+6%', colour: '#3b86d8'},
-  hp: {name: '초록 천', line: '최대 기운', by: 15, show: '+15', colour: '#4f9a72'},
+  dmg: {name: '흰 천', line: '공격', by: 0.03, show: '+3%', colour: '#efe7d2'},
+  rate: {name: '노란 천', line: '공격 빠르기', by: 0.03, show: '+3%', colour: '#f0b52e'},
+  size: {name: '파란 천', line: '공격 크기', by: 0.03, show: '+3%', colour: '#3b86d8'},
+  hp: {name: '초록 천', line: '최대 기운', by: 10, show: '+10', colour: '#4f9a72'},
 };
 
 export const GRADES = [
@@ -61,7 +61,7 @@ export const RELICS = {
   sword: {name: '사인검', way: 'crit', grade: 1, word: '베어 넘기는', say: '급소가 더 아파요', now: n => `급소 피해 +${35 * n}%`},
   ring: {name: '활깍지', way: 'crit', grade: 1, word: '멀리 쏘는', say: '멀리 있는 귀신의 급소를 때려요', now: n => `그때 급소 확률 +${12 * n}%`},
   bolt: {name: '벽조목', way: 'crit', grade: 2, word: '벼락 치는', say: '쓰러진 귀신에서 벼락이 튀어요', now: link},
-  ledger: {name: '저승 명부', way: 'crit', grade: 3, word: '이름 적는', say: '급소로 보낼수록 끝없이 세져요', now: n => `${NAMES}마리마다 공격 +${n}%`},
+  ledger: {name: '저승 명부', way: 'crit', grade: 3, word: '이름 적는', say: '급소로 보낼수록 끝없이 세져요', now: n => `급소로 보낸 3천 마리마다 공격 +${n}%`},
 
   brazier: {name: '화로', way: 'stand', grade: 0, word: '불 쬐는', say: '서 있으면 빨라져요', now: n => `공격 빠르기 +${12 * n}%`},
   straw: {name: '돗자리', way: 'stand', grade: 0, word: '자리 깐', say: '서 있으면 커져요', now: n => `공격 크기 +${12 * n}%`},
@@ -92,7 +92,7 @@ export const RELICS = {
   jamyeong: {name: '자명고', way: 'guard', grade: 3, word: '북 울리는', say: '저절로 울려 떼를 보내요', now: n => `${knell(n)}초마다. 5초 동안 공격 두 배`},
 };
 // What guards, slows or saves is taken from what is left, and stops somewhere.
-export const NAMES = 300;
+export const NAMES = 3000;
 export const chill = n => Math.min(0.5, 1 - 0.92 ** n), ward = n => Math.min(0.6, 1 - 0.92 ** n), awe = n => Math.min(0.5, 1 - 0.92 ** n), bargain = n => Math.max(0.5, 0.85 ** n);
 export const plenty = n => n && Math.min(0.8, 0.4 + 0.1 * n), mending = n => Math.min(0.04, 0.004 * n), veil = n => Math.min(8, 4 + n), knell = n => Math.max(10, 53 - 8 * n);
 function pct(v) { return `${Math.round(v * 100)}%`; }

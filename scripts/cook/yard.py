@@ -12,6 +12,9 @@ import props  # noqa: E402
 from kit import Kitchen  # noqa: E402
 from mathutils import Vector, noise  # noqa: E402
 from muse import CAST  # noqa: E402
+from guests import GUESTS  # noqa: E402
+
+CAST = {**CAST, **GUESTS}
 
 out, layer, W, H, spp = sys.argv[sys.argv.index('--') + 1:]
 W, H, spp = int(W), int(H), int(spp)

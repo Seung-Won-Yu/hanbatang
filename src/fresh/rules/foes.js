@@ -1,0 +1,177 @@
+// The crowd: who comes, from where, how each kind walks. The leaders are in chiefs.js and the lords in lords.js.
+import {hurt, near, wound} from './run.js';
+import {awe, chill} from './goods.js';
+import {SIZE, EDGE, MUD, WATER} from './land.js';
+import {LAST, NIGHT, STAR, TOWNS, along} from './towns.js';
+import {callChiefs, stepChief} from './chiefs.js';
+import {foretell} from './signs.js';
+import {bewitch} from './hero.js';
+
+export const FOES = {
+  crowd: {speed: 64, r: 15, xp: 1, looks: 3}, wisp: {speed: 104, r: 11, xp: 1, hp: 0.7}, drowned: {speed: 54, r: 17, xp: 1, hp: 1.2},
+  brute: {speed: 58, r: 41, xp: 20, big: true}, gloom: {speed: 58, r: 29, xp: 20, big: true}, bulga: {speed: 74, r: 34, xp: 20, big: true}, yagwang: {speed: 215, r: 29, xp: 20, big: true},
+  mite: {speed: 0, r: 26, xp: 0, big: true}, thief: {speed: 0, r: 26, xp: 0, big: true}, drake: {speed: 0, r: 30, xp: 0, big: true},
+};
+export const NAMED = {brute: '두억시니', gloom: '어둑시니', bulga: '불가사리', yagwang: '야광귀', wisp: '귀신불', drowned: '물귀신', mite: '지네', thief: '땅속 나라 도둑', drake: '강철이'};
+export const LOOKS = ['달걀귀신', '몽달귀신', '처녀귀신'];
+const MOST = 660, SPRINT = 360;
+
+// How long the night has outstayed itself, in minutes. Every one of them makes the crowd half as hard again and hit a quarter harder.
+export const limit = run => run.town < LAST ? NIGHT : STAR + 60 + run.stars * 60;
+export const late = run => Math.max(0, (run.t - limit(run)) / 60);
+export const toughness = (run, town = run.town, t = run.t) => along(TOWNS[town].crowd.hp, t) * 1.5 ** late(run) * (1 + run.curse * 0.25) * (1 + run.pass * 0.12);
+export const bite = (run, town = run.town) => TOWNS[town].crowd.dmg * 1.25 ** late(run);
+
+export function hatch(run, kind, x, y, more = {}) {
+  const d = FOES[kind], town = more.old && run.town ? run.town - 1 : run.town, t = more.old ? NIGHT : run.t, {crowd} = TOWNS[town], quick = 1 + 0.35 * Math.max(0, Math.min(1, (t - 300) / 180));
+  const hp = more.hp ?? toughness(run, town, t) * (d.hp || 1);
+  const f = {id: run.ids++, kind, look: 0, x, y, vx: 0, vy: 0, kx: 0, ky: 0, hp, max: hp, r: d.r, dmg: bite(run, town), speed: d.speed * (d.big ? 1 : crowd.speed * quick * (1 + 0.08 * late(run)) * run.roll.range(0.88, 1.12)), big: d.big, flash: 0, slow: 0, burn: 0, sear: 0, frost: 0, sore: 0, stone: 0, held: 0, ram: 0, soft: 1, wait: run.roll.range(1, 3), state: 'walk', age: run.roll() * 9, tick: 0, ...more};
+  run.foes.push(f);
+  return f;
+}
+export function edge(run, lead = false) {
+  const h = run.hero;
+  for (let i = 0; i < 12; i++) {
+    const a = lead && run.roll() < 0.6 ? h.face + run.roll.range(-0.9, 0.9) : run.roll() * 6.283, x = h.x + Math.cos(a) * run.reach, y = h.y + Math.sin(a) * run.reach;
+    if (x > 60 && y > 60 && x < SIZE - 60 && y < SIZE - 60) return [x, y];
+  }
+  const a = Math.atan2(SIZE / 2 - h.y, SIZE / 2 - h.x);
+  return [h.x + Math.cos(a) * run.reach, h.y + Math.sin(a) * run.reach];
+}
+export const clampIn = v => Math.max(60, Math.min(SIZE - 60, v));
+
+// The first minute of a new village still belongs to the last one's ghosts: what you grew into, you get to enjoy once. By the third they are gone.
+const older = run => run.town > 0 && run.roll() < Math.max(0, Math.min(1, (180 - run.t) / 120));
+export function someGhost(run) {
+  const old = older(run), town = old ? run.town - 1 : run.town, t = old ? NIGHT : run.t, {own, also} = TOWNS[town].crowd, m = t / 60;
+  let kind = own;
+  if (town === 0) kind = m > 1.3 && run.roll() < 0.07 ? 'wisp' : m > 2 && run.roll() < 0.05 ? 'drowned' : 'crowd';
+  else if (run.roll() < 1 / 3) kind = run.roll.pick(also);
+  return {kind, old, look: kind === 'crowd' ? (town ? (run.roll() * 3) | 0 : run.roll() < (t - 150) / 420 ? 2 : run.roll() < (t - 40) / 300 ? 1 : 0) : 0};
+}
+export function spawner(run, dt) {
+  const {t, foes} = run, want = Math.min(MOST, along(TOWNS[run.town].crowd.many, t, false) * (1 + run.curse * 0.1) * (1 + run.surge * 0.7) * (1 + late(run) * 0.1)) * (run.boss ? 0.5 : 1);
+  run.spawn -= dt;
+  if (run.spawn <= 0 && foes.length < want) {
+    run.spawn = Math.max(0.12, 0.22 - late(run) * 0.012);
+    // The faster they fall, the more sides they come from at once.
+    const batch = Math.min(run.heat > 0.6 ? 26 : 14, 2 + Math.ceil((want - foes.length) * 0.16));
+    for (let side = 1 + Math.round(run.surge * 2); side > 0; side--) {
+      const [x, y] = edge(run, true), pack = run.ids;
+      for (let i = 0; i < batch; i++) { const {kind, ...g} = someGhost(run); hatch(run, kind, x + run.roll.range(-70, 70), y + run.roll.range(-70, 70), {...g, pack}); }
+    }
+  }
+  callChiefs(run);
+  // Between the leaders a ring closes in, or a flight of lights comes over.
+  const wave = Math.floor((t + 22) / 45);
+  if (wave > run.waves && !run.boss) {
+    run.waves = wave;
+    const [x, y] = edge(run), pack = run.ids;
+    if (wave % 2) for (let i = 0; i < Math.min(60, 12 + wave * 6); i++) hatch(run, 'wisp', x + run.roll.range(-90, 90), y + run.roll.range(-90, 90), {old: older(run)});
+    else for (let i = 0, n = Math.min(80, 22 + wave * 5); i < n; i++) { const a = i / n * 6.283, g = someGhost(run); hatch(run, 'crowd', clampIn(run.hero.x + Math.cos(a) * run.reach * 0.86), clampIn(run.hero.y + Math.sin(a) * run.reach * 0.86), {old: g.old, look: g.look, pack}); }
+    run.events.push({t: 'wave', n: wave});
+  }
+}
+
+// What one ghost means to do this moment: how fast, and which way.
+const go = {v: 0, x: 0, y: 0};
+const WALK = {
+  // Straight on, in a line. Round both sides, like the horns of a moon. All stopping together, then all coming at once.
+  crowd(run, f, d) {
+    if (f.look === 1) { go.v *= 0.9; if (d > 130) { const s = f.id & 1 ? 0.75 : -0.75, x = go.x; go.x = x * 0.75 - go.y * s; go.y = go.y * 0.75 + x * s; } }
+    else if (f.look === 2 && d > 90) go.v *= Math.sin(run.t * 1.7 + (f.pack || 0)) > 0.5 ? 0.05 : 1.45;
+  },
+  // It goes by you, and comes back.
+  wisp(run, f, d, dt) {
+    if (f.past > 0) { f.past -= dt; go.x = f.ax; go.y = f.ay; go.v *= 1.2; return; }
+    if (d < 40) { f.past = 0.8; f.ax = go.x; f.ay = go.y; }
+    const s = Math.sin(f.age * 5) * 0.6, x = go.x; go.x = x - go.y * s; go.y += x * s;
+  },
+  // One in five stands off and throws. The rest wade in.
+  drowned(run, f, d, dt) {
+    if (f.id % 5) return;
+    f.wait -= dt;
+    if (d < 250) go.v *= d < 170 ? -0.5 : 0;
+    const h = run.hero;
+    if (f.wait < 0 && d < 380 && foretell(run, {shape: 'disc', x: h.x + h.vx * 0.45, y: h.y + h.vy * 0.45, r: 50, time: 1, dmg: f.dmg * 1.2, by: '물귀신의 물벼락', mark: 'splash', water: true, thrown: {x: f.x, y: f.y}})) { f.wait = 2.7; f.puff = 1; }
+    f.puff = Math.max(0, (f.puff || 0) - dt * 2.5);
+  },
+};
+export function stepFoes(run, dt) {
+  const {foes, hero: h, land} = run, hz = h.z - land.height(h.x, h.y), cold = chill((run.relics.ice || 0) * run.stat.oft), body = h.kind === 'haetae' ? 9 + 7 * h.body : 15, fear = awe(run.relics.cheoyong || 0);
+  run.close = 0;
+  for (let i = foes.length - 1; i >= 0; i--) {
+    const f = foes[i];
+    if (f.dead) { foes[i] = foes[foes.length - 1]; foes.pop(); continue; }
+    f.age += dt;
+    f.flash = Math.max(0, f.flash - dt * 7);
+    f.slow -= dt; f.burn -= dt; f.stone -= dt; f.frost -= dt; f.sore -= dt;
+    if (f.off) continue;
+    if (f.burn > 0 && (f.tick -= dt) <= 0) { f.tick = 0.4; hurt(run, f, f.sear * 0.4, {dot: true, raw: true, src: 'burn'}); if (f.dead) continue; }
+    const dx = h.x - f.x, dy = h.y - f.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+    if (d < 144) run.close++;
+    if (f.ally > 0) { bewitch(run, f, dt); continue; }
+    if (d > run.reach * 1.75 && !f.boss && f.state !== 'flee') { const [x, y] = edge(run, true); f.x = x; f.y = y; continue; }
+    // Nobody but the leaders can find a hero under the hat. They mill about where he was.
+    const lost = run.veil > 0 && !f.chief && !f.boss;
+    if (!f.boss) {
+      go.v = f.speed; go.x = ux; go.y = uy;
+      if (f.chief) stepChief(run, f, dt, d, go); else WALK[f.kind](run, f, d, dt);
+      if (f.kind !== 'wisp') { const [gx, gy] = land.slope(f.x, f.y); go.v *= 1 - Math.max(-0.35, Math.min(0.62, (gx * go.x + gy * go.y) * 1.5)); if (land.wet(f.x, f.y, MUD) > 0.4) go.v *= 0.4; else if (run.town && f.kind !== 'drowned' && !f.chief && land.wet(f.x, f.y, WATER) > 0.4) go.v *= 0.6; }
+      if (f.skirt > 0) { f.skirt -= dt; if (f.state !== 'rush') { go.x = f.tx * 0.92 + ux * 0.25; go.y = f.ty * 0.92 + uy * 0.25; } }
+      // They come at a run while they are being mown down, and slow to a shuffle close by.
+      if (d > 240 && !f.chief) go.v *= 1 + run.surge * 1.6;
+      go.v = Math.min(go.v, f.chief ? 640 : SPRINT);
+      if (f.slow > 0) go.v *= f.chief ? 0.75 : 0.45;
+      if (f.frost > 0) go.v *= 1 - cold * (f.chief ? 0.5 : 1);
+      if (lost && d < 84 + f.r) go.v *= -0.4;
+      if (f.held > 0) { f.held -= dt; go.v *= f.big ? 0.5 : 0.16; }
+      // A red-topped gate is there to keep them out: they cannot come through it, so there is a breath to leave in.
+      if (run.way2 && !f.chief) { const gx = f.x - run.way2.x, gy = f.y - run.way2.y, q = Math.hypot(gx, gy); if (q < 104) { go.x = gx / (q || 1); go.y = gy / (q || 1); } }
+      if (run.hush > 0 || f.stone > 0) go.v = 0;
+      f.vx = go.x * go.v; f.vy = go.y * go.v;
+      f.x += (f.vx + f.kx) * dt; f.y += (f.vy + f.ky) * dt;
+      const k = Math.exp(-7 * dt); f.kx *= k; f.ky *= k;
+      let px = 0, py = 0, seen = 0;
+      near(run, f.x, f.y, f.r * 0.25, (g, q, gx, gy) => {
+        if (g === f || seen > 6) return;
+        seen++;
+        const gap = (f.r + g.r) * 0.92 - q;
+        if (gap > 0) { const w = g.big && !f.big ? 1 : f.big && !g.big ? 0.08 : 0.5; px -= gx / q * gap * w; py -= gy / q * gap * w; }
+      });
+      f.x += px * 0.45; f.y += py * 0.45;
+      if (f.kind !== 'wisp' && (f.id + run.frame) % 3 === 0) { const p = walls(run, f, f.r * 0.8, false); if (p) { if (f.state === 'rush') f.wait = 0; else if (ux * hitX + uy * hitY < -0.2) skirt(f, p, h); } }
+    }
+    // A lord's own body is as good as a wall.
+    if (f.boss && !f.open && d < f.r + body && hz < 34) { h.x = f.x + dx / d * (f.r + body); h.y = f.y + dy / d * (f.r + body); }
+    if (d < f.r + body + (f.boss ? 3 : 0) && !f.mild && hz < (f.kind === 'wisp' ? 74 : 26 + f.r * 0.35) && f.stone <= 0 && !lost && !(run.hush > 0) && !(f.held > 0) && !(f.ram > run.t)) wound(run, f.dmg * (1 - fear), f.kind === 'crowd' ? LOOKS[f.look] : NAMED[f.kind], f);
+  }
+}
+// Pushes o out of whatever solid it is in, and says what that was. Bamboo is a wall: too tall to jump, and only its ends let you by.
+export function walls(run, o, r, over) {
+  let hit = null;
+  for (const p of run.land.near(o.x, o.y)) {
+    if (p.gone || over && !p.tall && p.r < 46) continue;
+    let cx = p.x, cy = p.y;
+    if (p.ll) { const t = Math.max(0, Math.min(1, ((o.x - cx) * p.dx + (o.y - cy) * p.dy) / p.ll)); cx += p.dx * t; cy += p.dy * t; }
+    const dx = o.x - cx, dy = o.y - cy, q = p.r + r, d2 = dx * dx + dy * dy;
+    if (d2 >= q * q) continue;
+    const d = Math.sqrt(d2) || 1, nx = dx / d, ny = dy / d;
+    o.x = cx + nx * q; o.y = cy + ny * q;
+    const into = o.vx * nx + o.vy * ny;
+    if (into < 0) { o.vx -= into * nx; o.vy -= into * ny; }
+    hit = p; hitX = nx; hitY = ny;
+  }
+  const m = o === run.hero ? EDGE : 70;
+  if (o.x < m) { o.x = m; o.vx = Math.max(0, o.vx); } else if (o.x > SIZE - m) { o.x = SIZE - m; o.vx = Math.min(0, o.vx); }
+  if (o.y < m) { o.y = m; o.vy = Math.max(0, o.vy); } else if (o.y > SIZE - m) { o.y = SIZE - m; o.vy = Math.min(0, o.vy); }
+  return hit;
+}
+let hitX = 0, hitY = 0;
+// A ghost with something solid between it and you goes round by the nearer end, so a lane of bamboo lets them through in a line.
+function skirt(f, p, h) {
+  let tx = -hitY, ty = hitX;
+  if (p.ll) { const by = (x, y) => Math.hypot(f.x - x, f.y - y) + Math.hypot(h.x - x, h.y - y), far = by(p.x + p.dx, p.y + p.dy) < by(p.x, p.y) ? 1 : -1, l = Math.sqrt(p.ll); tx = p.dx / l * far; ty = p.dy / l * far; }
+  else if (tx * (h.x - f.x) + ty * (h.y - f.y) < 0) { tx = -tx; ty = -ty; }
+  f.tx = tx; f.ty = ty; f.skirt = 0.45;
+}

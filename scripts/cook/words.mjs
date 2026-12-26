@@ -1,14 +1,23 @@
 // Lists every word the game writes with a brush, one per line, for words.py.
-import {ARMS, RELICS, SKILLS} from '../../src/fresh/rules/goods.js';
+import {readFileSync, readdirSync} from 'node:fs';
+import {ARMS, RELICS, SKILLS, VOWS} from '../../src/fresh/rules/goods.js';
+import {SIGNATURE} from '../../src/fresh/rules/arms.js';
 import {HEROES} from '../../src/fresh/rules/heroes.js';
-import {newRun} from '../../src/fresh/rules/run.js';
+import {TALS} from '../../src/fresh/rules/masks.js';
+import {NAMED} from '../../src/fresh/rules/foes.js';
+import {TOWNS, ZONES} from '../../src/fresh/rules/towns.js';
 
-const own = Object.keys(HEROES).map(hero => newRun({hero, seed: 1}).arms[0]);
-const names = [...Object.values(ARMS), ...own].flatMap(a => [a.name, a.grown.name]);
-for (const set of [RELICS, SKILLS, HEROES]) names.push(...Object.values(set).map(v => v.name));
-// What a night is called: the treasure's word, then the hero's kind.
-names.push(...Object.values(RELICS).map(r => r.word), ...Object.values(HEROES).map(h => h.kin));
-// Hero names also run downwards on the folding screen, one letter at a time.
-names.push(...Object.values(HEROES).flatMap(h => [...h.name]));
-names.push('한바탕 놀기 판 벌이기 설정 기록 보물 주막 무덤 솟대 장터 은행나무 고개 대숲 한 판 더 하나 골라요 봇짐장수 서낭나무 돌절구 우물 고인돌 강철이 축시 잠깐 쉬어요 흥 방 장원 낙방 장 원 낙 얼씨구 지화자 얼쑤 좋다 챙기기 뛰기 0 1 2 3 4 5 6 7 8 9');
+const root = new URL('../../src/fresh/', import.meta.url), names = [];
+for (const a of [...Object.values(ARMS), ...Object.values(SIGNATURE)]) names.push(a.name, a.grown.name);
+for (const set of [RELICS, SKILLS, VOWS, HEROES, TALS, ZONES, TOWNS]) names.push(...Object.values(set).map(v => v.name));
+names.push(...Object.values(NAMED), ...Object.values(HEROES).map(h => h.kin));
+// What a night is called runs downwards, one letter at a time: the treasure's word, then the hero's kind.
+const titles = [...Object.values(RELICS).map(r => r.word), ...Object.values(HEROES).map(h => h.kin)];
+names.push(...titles, ...titles.flatMap(w => [...w]));
+// Whatever the screens write themselves.
+for (const file of ['main.js', 'ui.js', ...readdirSync(new URL('ui/', root)).map(f => 'ui/' + f)]) {
+  const text = readFileSync(new URL(file, root), 'utf8');
+  for (const [, word] of text.matchAll(/(?:brush|ui\.call|ui\.chant)\((?:v \? )?'([^']+)'/g)) names.push(word);
+}
+names.push('먹고 가기 싸 가기 빼기 뺄 것을 골라요 하나 얼씨구 지화자 좋다 얼쑤 어디쯤 ×', ...'0123456789,:'.split(''));
 console.log(names.join('\n'));

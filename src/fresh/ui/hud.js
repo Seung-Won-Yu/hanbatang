@@ -1,0 +1,160 @@
+// What is on the screen while you run. Everything here reads the run and never changes it.
+import {$, brush, figures, icon, pct, time, won} from './bits.js';
+import {BURST, MOST, WAYS} from '../rules/goods.js';
+import {OPENS, STAY, askPrice, boxPrice, late, mealPrice, need, starsNow} from '../rules/run.js';
+import {LAST, TOWNS} from '../rules/towns.js';
+import {NAMED} from '../rules/foes.js';
+import {chart} from '../view/map.js';
+import {face} from '../art.js';
+
+export const PLACE = {jar: '보물 항아리', peddler: '봇짐장수', tavern: '주막', shrine: '서낭나무', grave: '옛 무덤', sotdae: '솟대', mortar: '돌절구', well: '우물', dolmen: '고인돌', pass: '고갯길', toad: '두꺼비', captive: '갇힌 사람', foxbead: '풀숲의 구슬', rollbook: '펼쳐진 명부'};
+const HIGH = {jar: 74, peddler: 122, tavern: 128, shrine: 190, grave: 92, sotdae: 150, mortar: 92, well: 104, dolmen: 130, crocks: 60, pass: 150, toad: 84, captive: 118};
+const LORD = {mite: '땅에서 지네가 나와요', thief: '땅속 나라 도둑이 나와요', drake: '강철이가 깨어나요'};
+// What a place wants from you, in a line short enough to read at a run.
+const asks = (run, p) => ({
+  jar: () => p.first ? '공짜' : `엽전 ${won(boxPrice(run))}닢`, peddler: () => `하나에 엽전 ${won(askPrice(run))}닢`, tavern: () => `국밥 엽전 ${won(mealPrice(run))}닢`, shrine: () => '곁에서 4초 빌면 천 하나', grave: () => '깨워서 이기면 귀한 보물',
+  sotdae: () => '언덕을 달려 내려와 뛰면 닿아요', mortar: () => '보물 하나를 찧어 바꿔요', well: () => '더 위험하고 더 벌어요', dolmen: () => run.t < OPENS ? `${Math.ceil((OPENS - run.t) / 10) * 10}초 뒤에 열려요` : LORD[TOWNS[run.town].lord],
+  pass: () => `${TOWNS[run.town + 1].name}로 가는 길`, toad: () => run.cakes ? '인절미 하나를 줄까요?' : '인절미를 먹고 싶어 해요', captive: () => '곁에 서면 풀려나요',
+})[p.kind]?.() ?? '';
+const MOON = ['M0-9A9 9 0 1 1 0 9A7 9 0 1 0 0-9Z', 'M0-9A9 9 0 1 1 0 9Z', 'M0-9A9 9 0 1 1 0 9A9 9 0 1 1 0-9Z'], STAR = '<svg viewBox="-10 -10 20 20"><path d="M0-10Q1.6-1.6 10 0Q1.6 1.6 0 10Q-1.6 1.6-10 0Q-1.6-1.6 0-10Z"/></svg>';
+
+export function openHud(art, hud, cut, onDeal) {
+  hud.innerHTML = `
+    <i class="learn"><b></b></i><i class="rim"></i>
+    <div class="moonrise"><svg viewBox="0 0 88 54"><path class="path" d="M8 48A36 36 0 0 1 80 48" pathLength="100"/><path class="went" d="M8 48A36 36 0 0 1 80 48" pathLength="100"/><g><path/></g></svg><time class="fig"></time><small></small><span class="stars"></span></div>
+    <div class="purse"><span class="tals"></span><span class="coin"><i></i><b>0</b></span><span class="bag" hidden><img src="${icon('soup')}" alt="국밥"><b></b></span></div>
+    <div class="chain" hidden><span><i></i><u></u></span><b></b></div>
+    <div class="tally" hidden><b class="fig"></b><small></small></div>
+    <div class="boss" hidden><strong></strong><span class="bar"><i></i></span><span class="heads" hidden></span></div>
+    <svg class="pulse" viewBox="0 0 88 26"><path d="M6 6Q44 32 82 6"/><path class="hp" d="M6 6Q44 32 82 6" pathLength="100"/></svg>
+    <div class="tag" hidden><b></b><span></span><i></i></div>${'<div class="point" hidden></div>'.repeat(3)}
+    <div class="chant" aria-hidden="true"></div><p class="hint" hidden></p><p class="say" aria-live="polite"></p>
+    <button class="pause" aria-label="지도 크게 보며 쉬기"><canvas></canvas><span><i></i><i></i></span></button>
+    <button class="waiting" hidden aria-label="기다리는 카드 고르기"><i></i><i></i><b></b><kbd>E</kbd></button>
+    <button class="jump" tabindex="-1"><b>${brush('뛰기')}</b></button><div class="stick" hidden><i></i></div>`;
+  const E = {learn: $('.learn b', hud), line: $('.learn', hud), rim: $('.rim', hud), moon: $('.moonrise', hud), went: $('.went', hud), lead: $('.moonrise g', hud), phase: $('.moonrise g path', hud), time: $('time', hud), name: $('.moonrise small', hud), stars: $('.stars', hud), tals: $('.tals', hud), purse: $('.coin', hud), coin: $('.coin b', hud), bag: $('.bag', hud), chain: $('.chain', hud), fill: $('.chain i', hud), odds: $('.chain b', hud), tally: $('.tally', hud), kills: $('.tally b', hud), rate: $('.tally small', hud), boss: $('.boss', hud), lord: $('.boss strong', hud), hurt: $('.bar i', hud), heads: $('.heads', hud), foot: $('.pulse', hud), hp: $('.hp', hud), tag: $('.tag', hud), points: [...hud.querySelectorAll('.point')], chant: $('.chant', hud), hint: $('.hint', hud), say: $('.say', hud), map: $('.pause canvas', hud), wait: $('.waiting', hud), left: $('.waiting b', hud), jump: $('.jump', hud), stick: $('.stick', hud)};
+  E.wait.onclick = onDeal;
+  let beat = 0, tagAt = null;
+  const was = {};
+  const set = (k, v, f) => { if (was[k] !== v) { was[k] = v; f(v); } };
+
+  function label(run, stage, stick, bests) {
+    const h = run.hero, last = run.town === LAST, z = stage.cam.zoom;
+    set('level', run.level, () => { E.line.classList.remove('up'); void E.line.offsetWidth; E.line.classList.add('up'); });
+    set('xp', Math.round(run.xp / need(run.level) * 200), v => { E.learn.style.transform = `scaleX(${v / 200})`; });
+    // The moon climbs over eight minutes. After that the crowd only gets worse, and the time says so.
+    set('town', run.town, v => { E.phase.setAttribute('d', MOON[v]); });
+    figures(E.time, time(run.t));
+    set('went', Math.min(100, Math.round(run.t / 4.8)), v => { const a = Math.PI * (1 - v / 100); E.went.style.strokeDashoffset = 100 - v; E.lead.setAttribute('transform', `translate(${(44 + Math.cos(a) * 36).toFixed(1)} ${(48 - Math.sin(a) * 36).toFixed(1)}) scale(.9)`); });
+    set('late', late(run) > 0, v => E.moon.classList.toggle('late', v));
+    set('warn', !run.boss && (run.warned || run.won && run.nextChief - run.t < 10), v => E.moon.classList.toggle('warn', v));
+    const owed = run.beaten && !last ? starsNow(run) : -1;
+    set('name', run.town * 10 + owed, () => { E.name.textContent = owed < 0 ? TOWNS[run.town].name : owed ? `지금 떠나면 별 ${owed}개` : '별은 없어요'; E.name.classList.toggle('owed', owed >= 0); });
+    // Stars gathered on the way buy minutes in the last village, and go out one by one as those minutes are spent.
+    const lit = last ? Math.max(0, Math.ceil(run.stars - Math.max(0, run.t - 600) / 60)) : run.stars;
+    set('stars', run.stars * 100 + lit, () => { E.stars.innerHTML = Array.from({length: run.stars}, (_, i) => `<i class="${i < lit ? '' : 'out'}">${STAR}</i>`).join(''); });
+    set('tals', run.tals.map(t => t.id + t.gold).join(), () => { E.tals.innerHTML = run.tals.map((t, i) => `<i class="${t.gold ? 'gold' : ''}" style="--i:${run.tals.length - 1 - i}"><img src="${icon('tal-' + t.id)}" alt=""></i>`).join(''); });
+    set('coin', run.coin, v => { E.coin.textContent = won(v); });
+    set('rich', run.coin >= boxPrice(run) && run.land.places.some(p => p.kind === 'jar' && !p.used && !p.first), v => E.purse.classList.toggle('rich', v));
+    set('bag', (run.meal ? 'm' : '') + (run.fed > 0 ? Math.ceil(run.fed) : ''), v => { E.bag.hidden = !v; E.bag.classList.toggle('full', run.meal); E.bag.lastElementChild.textContent = run.fed > 0 ? Math.ceil(run.fed) : ''; });
+    const life = Math.max(0, h.hp / run.stat.hp);
+    set('hp', Math.round(life * 100), v => { E.hp.style.strokeDasharray = `${v} 200`; E.foot.classList.toggle('low', v < 30); E.rim.classList.toggle('low', v < 30); });
+    const [fx, fy] = stage.screen(h.x, h.y);
+    E.foot.style.transform = `translate(${(fx - 44).toFixed(1)}px,${(fy + 30 * z).toFixed(1)}px)`;
+    // How often one fallen ghost takes another, stacked in the colours of its ways. Past the notch the whole crowd goes.
+    set('links', run.chain.all.toFixed(3), () => {
+      const {by, all} = run.chain, sum = Object.values(by).reduce((a, b) => a + b, 0);
+      let at = 0;
+      E.chain.hidden = !all;
+      E.fill.style.background = `linear-gradient(90deg, ${Object.entries(by).map(([w, v]) => { const from = at; at += v / sum * 100; return `${WAYS[w].colour} ${from.toFixed(1)}% ${at.toFixed(1)}%`; }).join(',')})`;
+      E.fill.style.width = pct(all / MOST);
+      E.odds.textContent = pct(all);
+      E.chain.classList.toggle('full', all >= BURST);
+      E.chain.classList.remove('up'); void E.chain.offsetWidth; E.chain.classList.add('up');
+    });
+    if (run.tally.kills) { set('any', true, () => { E.tally.hidden = false; }); if (beat % 2 === 0) figures(E.kills, won(run.tally.kills)); } else set('any', false, () => { E.tally.hidden = true; });
+    // The speed only shows while the crowd is losing, and turns gold past your best.
+    const rate = Math.round(run.pace / 3), show = rate >= 12 && run.heat > 0.3;
+    if (beat % 6 === 0 || !show) set('rate', show ? `1초에 ${rate}` : '', v => { E.rate.textContent = v; });
+    set('ratetop', show && rate > (bests.rate || 0), v => { E.rate.classList.toggle('top', v); });
+    lordBar(run);
+    set('beat', h.air || h.chain ? h.chain : 0, v => { E.jump.firstElementChild.innerHTML = v > 1 ? `×${v}` : brush('뛰기'); E.jump.dataset.beat = v; });
+    set('cards', run.queue.filter(m => m.kind === 'level').length, v => { E.wait.hidden = !v; E.left.textContent = v; E.wait.classList.toggle('many', v > 1); });
+    place(run, stage);
+    if (beat++ % 9 === 0) chart(E.map, run, art);
+    points(run, stage);
+    E.stick.hidden = stick.id === null;
+    if (stick.id !== null) { E.stick.style.transform = `translate(${stick.x}px,${stick.y}px)`; E.stick.firstElementChild.style.transform = `translate(${stick.dx * 34}px,${stick.dy * 34}px)`; }
+  }
+  function lordBar(run) {
+    const L = run.boss && !run.boss.dead ? run.boss : null;
+    set('boss', L ? L.id : '', v => { hud.classList.toggle('lordly', !!v); E.boss.hidden = !v; if (v) { E.lord.innerHTML = brush(NAMED[v]); E.heads.hidden = v !== 'thief'; E.heads.innerHTML = v === 'thief' ? '<i></i>'.repeat(9) : ''; } });
+    if (!L) return;
+    set('lord', Math.round(L.hp / L.max * 300), v => { E.hurt.style.transform = `scaleX(${v / 300})`; });
+    // Nine heads, nine beads: what is left of each, what is growing back, and what is gone for good.
+    if (L.id === 'thief') L.parts.forEach((p, i) => { if (!i) return; const v = p.gone ? 'gone' : p.off ? `off${Math.round((1 - p.back / 8) * 20)}` : `on${Math.round(p.hp / p.max * 20)}`; set('head' + i, v, () => { const el = E.heads.children[i - 1]; if (!el) return; el.className = p.gone ? 'gone' : p.off ? 'off' : ''; el.style.setProperty('--v', p.off ? 1 - p.back / 8 : p.hp / p.max); }); });
+  }
+  // The nearest place says what it is and what it wants.
+  function place(run, stage) {
+    const n = run.near && run.near.d < run.near.p.r + 150 ? run.near.p : null;
+    set('tag', !!n, v => { E.tag.hidden = !v; });
+    tagAt = null;
+    if (!n) return;
+    const want = asks(run, n), short = n.kind === 'jar' && !n.first && run.coin < boxPrice(run) || n.kind === 'peddler' && run.coin < askPrice(run) || n.kind === 'tavern' && run.coin < mealPrice(run) || n.kind === 'dolmen' && run.t < OPENS || n.kind === 'toad' && !run.cakes;
+    set('tagText', n.kind + want + short, () => {
+      E.tag.firstElementChild.textContent = PLACE[n.kind];
+      E.tag.children[1].textContent = want;
+      E.tag.classList.toggle('short', short); E.tag.classList.toggle('able', !short && ['jar', 'peddler', 'tavern'].includes(n.kind));
+      was.tagWide = E.tag.offsetWidth / 2 + 10;
+    });
+    const [x, y] = stage.screen(n.x, n.y), top = (HIGH[n.kind] || 90) * stage.cam.zoom, under = run.hero.y < n.y - 4;
+    // Clear of what is at the top, which is deeper on a phone.
+    const tx = Math.max(was.tagWide, Math.min(stage.cam.w - was.tagWide, x)), ty = under ? Math.min(stage.cam.h - 70, y + 20) : Math.max(stage.cam.w > 700 ? 128 : 212, y - top);
+    tagAt = {x: tx, y: ty + (under ? 26 : -26), w: was.tagWide};
+    E.tag.style.transform = `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) translate(-50%,${under ? 0 : -100}%)`;
+    E.tag.lastElementChild.style.transform = `scaleX(${Math.min(1, (n.stay || 0) / (STAY[n.kind] || 1))})`;
+  }
+  // Where to go next: three arrows at the edge, white for somewhere new, gold for something you can buy, red for whoever is coming.
+  function points(run, stage) {
+    const h = run.hero, far = p => Math.hypot(p.x - h.x, p.y - h.y), first = list => list.reduce((a, b) => !a || far(b) < far(a) ? b : a, null);
+    const open = run.land.places.filter(p => !p.used && !p.gone), want = [], add = (p, hue, pic) => { if (p && want.length < 3 && !want.some(w => w.p === p)) want.push({p, hue, pic: pic || p.kind}); };
+    if (run.boss && !run.boss.dead) add(run.boss, 'foe', `${run.boss.id}/0-0`);
+    else {
+      const lead = first(run.foes.filter(f => f.chief && !f.dead));
+      if (lead) add(lead, 'foe', lead.quest || `${lead.kind}/0-0`);
+      if (run.way2) add(run.way2, 'gate');
+      const free = open.find(p => p.first);
+      if (free) add(free, 'buy');
+      else { if (run.coin >= boxPrice(run)) add(first(open.filter(p => p.kind === 'jar')), 'buy'); if (run.coin >= askPrice(run)) add(first(open.filter(p => p.kind === 'peddler')), 'buy'); }
+      if (run.t > OPENS && !run.beaten) add(open.find(p => p.kind === 'dolmen'), 'foe');
+      add(first(run.land.places.filter(p => !p.lit && !p.secret && p.kind !== 'dolmen')), 'new');
+    }
+    let taken = [];
+    E.points.forEach((el, i) => {
+      const it = want[i], w = stage.cam.w, hh = stage.cam.h;
+      let show = !!it;
+      if (it) {
+        const [x, y] = stage.screen(it.p.x, it.p.y), m = 40, wide = w > 700, top = wide ? 112 : 206, low = 40;
+        if (x > 0 && x < w && y > 90 && y < hh) show = false;
+        else {
+          const cx = w / 2, cy = hh / 2, dx = x - cx, dy = y - cy, k = Math.min((cx - m) / Math.abs(dx || 1), (dy < 0 ? cy - top : cy - low) / Math.abs(dy || 1));
+          let at = cx + dx * k, up = wide && at < 300 ? Math.max(196, cy + dy * k) : wide && at > w - 200 ? Math.max(200, cy + dy * k) : cy + dy * k;
+          if (document.body.classList.contains('touch') && at > w - 160 && up > hh - 190) up = hh - 190;
+          for (const t of taken) if (Math.abs(at - t.x) < 48 && Math.abs(up - t.y) < 48) { if (Math.abs(dx) * hh > Math.abs(dy) * w) up = t.y + (up < t.y ? -48 : 48); else at = t.x + (at < t.x ? -48 : 48); }
+          taken.push({x: at, y: up});
+          // The sign in front of you matters more than an arrow to somewhere else.
+          if (tagAt && Math.abs(at - tagAt.x) < tagAt.w + 28 && Math.abs(up - tagAt.y) < 52) show = false;
+          el.style.transform = `translate(${at.toFixed(1)}px,${up.toFixed(1)}px) translate(-50%,-50%)`;
+          el.style.setProperty('--a', `${Math.atan2(dy, dx)}rad`);
+          set('point' + i, it.pic + it.hue, () => { el.className = `point ${it.hue}`; el.innerHTML = `${art.sheets.table.f[it.pic] ? cut(it.pic, 28) : `<img src="${face(it.pic)}" alt="">`}<b></b>`; });
+        }
+      }
+      set('shown' + i, show, v => { el.hidden = !v; });
+    });
+  }
+  const hint = text => set('hint', text, v => { E.hint.hidden = !v; E.hint.textContent = v || ''; });
+  function say(text) { E.say.innerHTML = `<span>${text}</span>`; clearTimeout(say.t); say.t = setTimeout(() => { E.say.innerHTML = ''; }, 3000); }
+  // What the crowd shouts between beats.
+  function chant(word, big) { const side = chant.side = -(chant.side || 1); E.chant.innerHTML = `<b class="${big ? 'big' : ''}" style="--x:${side * (big ? 0 : 26)}%;--r:${side * (big ? 3 : 9)}deg">${brush(word)}</b>`; }
+  return {label, hint, say, chant, jump: E.jump, pauseButton: $('.pause', hud), forget: () => { for (const k in was) delete was[k]; E.chant.innerHTML = ''; }};
+}

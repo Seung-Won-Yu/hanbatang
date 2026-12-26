@@ -1,4 +1,4 @@
-# Writes the game's brush lettering as outlines: public/art/fresh/words.json, {word: [width, path]} on a 500 high line.
+# Writes the game's brush lettering as outlines: public/art/fresh/words.json, {letter: [width, path]} on a 500 high line.
 # Letter shapes: BM Yeonsung (c) 2016 Woowa Brothers, SIL Open Font License 1.1. The font file itself is not shipped.
 #   node scripts/cook/words.mjs | python3 scripts/cook/words.py <BMYeongSung-Regular.otf> public/art/fresh/words.json
 import json, sys
@@ -11,21 +11,17 @@ glyphs, cmap, k = font.getGlyphSet(), font.getBestCmap(), 500 / font['head'].uni
 top = 0.86 * font['head'].unitsPerEm
 
 
-def write(word):
-    x, d = 0, ''
-    for ch in word:
-        name = cmap[ord(ch)]
-        pen = SVGPathPen(glyphs, ntos=lambda v: str(round(v)))
-        glyphs[name].draw(TransformPen(pen, (k, 0, 0, -k, x, top * k)))
-        d += pen.getCommands()
-        x += glyphs[name].width * k
-    return [round(x), d]
+def write(ch):
+    pen = SVGPathPen(glyphs, ntos=lambda v: str(round(v)))
+    glyph = glyphs[cmap[ord(ch)]]
+    glyph.draw(TransformPen(pen, (k, 0, 0, -k, 0, top * k)))
+    return [round(glyph.width * k), pen.getCommands()]
 
 
-words = sorted({w for line in sys.stdin for w in line.split()})
-missing = {c for w in words for c in w if ord(c) not in cmap}
+letters = sorted({c for line in sys.stdin for c in line.strip() if not c.isspace()})
+missing = [c for c in letters if ord(c) not in cmap]
 assert not missing, f'no such letters in the font: {missing}'
-data = {w: write(w) for w in words}
+data = {c: write(c) for c in letters}
 with open(out, 'w') as f:
     json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
-print(len(data), 'words')
+print(len(data), 'letters')

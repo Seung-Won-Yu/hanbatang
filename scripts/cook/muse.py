@@ -319,6 +319,7 @@ def paw(K, par, at, mat, s, size=1.0, rot=(0, 0, 0), claw=None, bend=1):
 def gaze(K, par, at, r, s, lid, iris='ffc21a', deep='a03a06', white='fff6dc', slit=1.0, look=(0.0, 0.0), heavy=0.35, tilt=0.25, out=0.34, glow=1.0, shape=(1.10, 0.62, 0.92), rimmed=1.22):
     g = K.empty(par, at)
     g.rotation_euler = (0, 0, s * out)
+    g['eye'] = r
     name = f'gaze{iris}{white}{slit}{look}{s if look[0] else 0}'
     if name not in K.mats:
         m = bpy.data.materials.new(name)
@@ -795,7 +796,7 @@ def sangmo(K):
     cloth(K, body, [((0, 0, 0.155), 0.198, 0.172, 0.01), ((0, 0, 0.120), 0.216, 0.190, 0.02), ((0, 0, 0.085), 0.218, 0.190, 0.02)], sun, 8, 8, 0.024)
     K.ball((0.03, -0.205, 0.120), 0.030, gold, body, (1.2, 0.5, 1), seg=22)
     head = K.empty(body, (0, -0.030, 0.600))
-    head['head'] = 1
+    head['head'], head['face'] = 1, (0.0, -0.180, 0.0)
     # Behind the mask there is somebody young: black hair, tied high, that never quite lands.
     carve(K, head, [egg((0, 0.035, 0.015), (0.172, 0.165, 0.180)), egg((0, 0.02, -0.12), (0.075, 0.075, 0.09))], hair, melt=0.03, step=0.008)
     R = random.Random(5)
@@ -1312,28 +1313,22 @@ def gloom(K, look=0):
 
 
 # It waited a thousand years to be a dragon and somebody spoke too soon. Iron scales, and the drought still molten under them.
-def serpent(K, coils):
-    hz = 1.3 + 0.42 * coils   # how high the head hangs
-    iron = gouache(K, 'siron', '0a1220', '22384f', '5a7f9c', 0.0, 2.4, '9cc0d8', '03060e', rough=0.42, spec=0.5, stroke=0.30, rim=0.25, line=0.35)
-    steel = gouache(K, 'ssteel', '05080f', '121d2c', '34506a', 0.0, 2.4, '7a9cb8', '020408', rough=0.38, spec=0.5, stroke=0.30, rim=0.25, line=0.35)
-    belly = gouache(K, 'sbelly', '4a2a18', 'c08a48', 'ffe0a0', 0.2, 2.0, 'fff0c8', '1a0a08', rough=0.45)
+def iron_paint(K, hz, drop=0.0, tall=2.4):   # hz is how high the head hangs; the fire on it is brightest there. A body on the ground is not `tall`, and its head has to `drop`
+    iron = gouache(K, 'siron', '0a1220', '22384f', '5a7f9c', 0.0, tall, '9cc0d8', '03060e', rough=0.42, spec=0.5, stroke=0.30, rim=0.25, line=0.35)
+    steel = gouache(K, 'ssteel', '05080f', '121d2c', '34506a', 0.0, tall, '7a9cb8', '020408', rough=0.38, spec=0.5, stroke=0.30, rim=0.25, line=0.35)
+    belly = gouache(K, 'sbelly', '4a2a18', 'c08a48', 'ffe0a0', 0.083 * tall, 0.833 * tall, 'fff0c8', '1a0a08', rough=0.45)
     skull = gouache(K, 'sskull', '070c16', '1c2f44', '4f7590', hz - 0.7, hz + 0.9, 'a8d0e4', '03060c', rough=0.40, spec=0.5, stroke=0.40, rim=0.22, line=0.5)
-    bone, gold = gouache(K, 'sbone', 'c08a58', 'fff0d0', 'ffffff', 1.0, 2.4, 'ffffff', '3a1810', rough=0.35, stroke=0.06), K.mat('gold', 'f0b23c', rough=0.28, metal=1.0)
-    horn = gouache(K, 'shorn', '3a2a2a', '9a7a5c', 'f0d8a8', 1.6, 2.9, 'fff4d8', '140a0a', rough=0.6, stroke=0.5, lay=(20.0, 20.0, 2.2))
+    bone, gold = gouache(K, 'sbone', 'c08a58', 'fff0d0', 'ffffff', 1.0 - drop, 2.4 - drop, 'ffffff', '3a1810', rough=0.35, stroke=0.06), K.mat('gold', 'f0b23c', rough=0.28, metal=1.0)
+    horn = gouache(K, 'shorn', '3a2a2a', '9a7a5c', 'f0d8a8', 1.6 - drop, 2.9 - drop, 'fff4d8', '140a0a', rough=0.6, stroke=0.5, lay=(20.0, 20.0, 2.2))
     fire = flare(K, 'sfire', 'fff0a0', 'ffb22c', 'ff5a08', hz - 0.6, hz + 1.0, 1.25, 'b83404', strand=0.35)
-    soot = gouache(K, 'ssoot', '08060e', '241a30', '5a4668', 1.0, 3.0, 'a88cc0', '030206', rough=0.7, stroke=0.5, lay=(16.0, 16.0, 2.2))
-    melt, maw = flare(K, 'smelt', 'ff7a10', 'ffa020', 'ff6408', -0.2, 2.6, 1.25, 'ff3c04', strand=0.6), K.mat('pit', '2a0606', rough=0.9)
-    big = (0.86, 1.08, 1.30)[coils - 1]
-    path, turns, steps = [], coils + 0.35, 90 * coils
-    for i in range(steps + 1):
-        t = i / steps
-        a = -math.pi / 2 - (1 - t) * turns * math.tau
-        r = big * (1 - 0.62 * t ** 1.3)
-        path.append((Vector((math.cos(a) * r, math.sin(a) * r, 0.30 + t * (0.42 * coils))), 0.05 + 0.30 * min(1, t * turns * 1.8) ** 0.7 - 0.05 * t))
-    end = path[-1][0]
-    for i in range(1, 25):  # the neck rises and leans towards you
-        t = i / 24
-        path.append((end + Vector((math.sin(t * 3.1) * 0.10, 0.25 * math.sin(t * 3.1) - 0.75 * t ** 2, 0.90 * t)), 0.30 - 0.03 * t))
+    soot = gouache(K, 'ssoot', '08060e', '241a30', '5a4668', 1.0 - drop, 3.0 - drop, 'a88cc0', '030206', rough=0.7, stroke=0.5, lay=(16.0, 16.0, 2.2))
+    melt, maw = flare(K, 'smelt', 'ff7a10', 'ffa020', 'ff6408', -0.2 - drop, 2.6 - drop, 1.25, 'ff3c04', strand=0.6), K.mat('pit', '2a0606', rough=0.9)
+    return iron, steel, belly, skull, bone, gold, horn, fire, soot, melt, maw
+
+
+# Scales laid along a path of (point, thickness) from the tail to the neck. `gape` opens them: 0 is shut, 1 shows what is underneath.
+def iron_skin(K, path, paint, R, par=None, gape=0.0, spine=0.5, bare=None):   # `bare` is a stretch (from, to) with no scales on it at all
+    iron, steel, belly, skull, bone, gold, horn, fire, soot, melt, maw = paint
     way = [(path[min(i + 1, len(path) - 1)][0] - path[max(i - 1, 0)][0]).normalized() for i in range(len(path))]
     run = [0.0]
     for i in range(1, len(path)):
@@ -1353,7 +1348,7 @@ def serpent(K, coils):
         if i:
             b = len(v) - 2 * n
             f += [(b + k, b + (k + 1) % n, b + n + (k + 1) % n, b + n + k) for k in range(n)]
-    K.mesh(v, f, melt)
+    K.mesh(v, f, melt, par)
     parts = {iron: ([], []), steel: ([], []), belly: ([], [])}
     s, row, plated = 0.03, 0, set()
     while s < run[-1] - 0.10:
@@ -1362,7 +1357,7 @@ def serpent(K, coils):
         for k in range(12):   # one scale: broad at the root, a point at the tip, its middle standing up
             a0 = (k + 0.5 * (row % 2)) / 12 * T
             under = abs((a0 % T) - math.pi) < 0.72
-            if under and k not in (5, 6):
+            if under and k not in (5, 6) or bare and bare[0] < s < bare[1]:
                 continue
             m = belly if under else (steel if (k * 7 + row * 3) % 5 < 2 else iron)
             wide, long = (0.74, 0.86) if under else (0.222, 1.30)
@@ -1378,27 +1373,31 @@ def serpent(K, coils):
                 w = wide * (1 - (0.0 if under else 1) * max(0, (t - 0.45) / 0.55) ** 1.7)
                 for i in range(7):
                     u = i / 3 - 1
-                    lift = 0.94 + 0.14 * t + (0.045 * (1 - u * u) if not under else 0.03 * math.sin(t * math.pi))
+                    lift = 0.94 + (0.14 + 0.42 * gape * (not under)) * t + (0.045 * (1 - u * u) if not under else 0.03 * math.sin(t * math.pi))
                     V.append(spot(min(run[-1], s + (1 - t) * step * long - step * 0.4), a0 + u * w, lift)[0])
             for j in range(5):
                 for i in range(6):
                     F.append((b + j * 7 + i, b + j * 7 + i + 1, b + j * 7 + i + 8, b + j * 7 + i + 7))
         s, row = s + step, row + 1
     for m, (V, F) in parts.items():
-        o = K.mesh(V, F, m)
+        o = K.mesh(V, F, m, par)
         q = o.modifiers.new('s', 'SOLIDIFY')
         q.thickness, q.offset = 0.020, 0
-    R = random.Random(4)
-    s, i = 0.5, 0
+    s, i = spine, 0
     while s < run[-1] - 0.12:   # fire and soot down the spine
         p, d, up, r = spot(s, 0, 0.98)
         h = (0.10 + r * 0.85) * R.uniform(0.8, 1.2)
         side = d.cross(up) * (0.05 if i % 2 else -0.05)
-        tongue(K, None, [p - up * 0.04, p + up * h * 0.45 + side - d * h * 0.05, p + up * h * 0.80 - side - d * h * 0.45, p + up * h * 0.95 + side - d * h * 1.05], r * (0.26 if i % 3 else 0.32), fire if i % 3 else soot, 0.5, n=16, seg=10, belly=0.3)
+        tongue(K, par, [p - up * 0.04, p + up * h * 0.45 + side - d * h * 0.05, p + up * h * 0.80 - side - d * h * 0.45, p + up * h * 0.95 + side - d * h * 1.05], r * (0.26 if i % 3 else 0.32), fire if i % 3 else soot, 0.5, n=16, seg=10, belly=0.3)
         s, i = s + 0.060 + r * 0.16, i + 1
-    head = K.empty(None, path[-1][0] + Vector((0, -0.12, 0.10)))
-    head.rotation_euler = (-0.62, 0, 0)
-    head.scale = (1.32, 1.32, 1.32)
+    return path
+
+
+def iron_head(K, at, paint, R, par=None, back=0.62, size=1.32):
+    iron, steel, belly, skull, bone, gold, horn, fire, soot, melt, maw = paint
+    head = K.empty(par, at)
+    head.rotation_euler = (-back, 0, 0)
+    head.scale = (size,) * 3
     top = [cut(egg((0, 0.02, 0.08), (0.42, 0.42, 0.31)), 130, 1), cut(egg((0, -0.42, 0.07), (0.275, 0.34, 0.150)), 110, 2), egg((0, -0.66, 0.135), (0.17, 0.10, 0.10)), limb((0, -0.10, 0.36), (0, -0.60, 0.20), 0.050, 0.036)]
     for s in (-1, 1):
         top += [limb((s * 0.070, -0.43, 0.215), (s * 0.44, -0.16, 0.42), 0.070, 0.058), limb((s * 0.42, -0.17, 0.40), (s * 0.56, 0.02, 0.56), 0.055, 0.012), egg((s * 0.345, -0.18, -0.01), (0.15, 0.22, 0.13)), egg((s * 0.105, -0.70, 0.150), (0.085, 0.085, 0.070)), limb((s * 0.225, -0.60, -0.005), (s * 0.350, -0.24, -0.040), 0.050, 0.070)]
@@ -1454,6 +1453,25 @@ def serpent(K, coils):
     for i in range(12):
         a = R.uniform(0.1, 3.0)
         K.ball((math.cos(a) * R.uniform(0.55, 0.95), R.uniform(-0.1, 0.3), 0.10 + math.sin(a) * R.uniform(0.55, 0.95)), R.uniform(0.010, 0.020), melt, head, (0.8, 0.8, 1.6), seg=10)
+    return head
+
+
+def serpent(K, coils):
+    hz = 1.3 + 0.42 * coils
+    paint, R = iron_paint(K, hz), random.Random(4)
+    big = (0.86, 1.08, 1.30)[coils - 1]
+    path, turns, steps = [], coils + 0.35, 90 * coils
+    for i in range(steps + 1):
+        t = i / steps
+        a = -math.pi / 2 - (1 - t) * turns * math.tau
+        r = big * (1 - 0.62 * t ** 1.3)
+        path.append((Vector((math.cos(a) * r, math.sin(a) * r, 0.30 + t * (0.42 * coils))), 0.05 + 0.30 * min(1, t * turns * 1.8) ** 0.7 - 0.05 * t))
+    end = path[-1][0]
+    for i in range(1, 25):  # the neck rises and leans towards you
+        t = i / 24
+        path.append((end + Vector((math.sin(t * 3.1) * 0.10, 0.25 * math.sin(t * 3.1) - 0.75 * t ** 2, 0.90 * t)), 0.30 - 0.03 * t))
+    iron_skin(K, path, paint, R)
+    iron_head(K, path[-1][0] + Vector((0, -0.12, 0.10)), paint, R)
 
 
 # How each of them stands when somebody is looking: on the menu, in the yard, on a poster.
@@ -1487,6 +1505,9 @@ def stand(parts, name):
         turn(legs, (-1.05, -0.10, -0.15), (0.12, 0.10, 0), (0.18, 0, 0), (-0.22, 0, 0))
         legs[0].location.z += 0.10
         legs[1].location.z += 0.03
+    elif name in ('fox', 'reaper'):
+        from guests import idle
+        idle(parts, name)
 
 
 CAST = {'dokkaebi': dokkaebi, 'haetae': haetae, 'rabbit': rabbit, 'sangmo': sangmo}

@@ -137,6 +137,7 @@ def run(flow, marks, dt, each):
 FIRE = [(0, '#000000', 0), (0.10, '#3a0f5e', 0.55), (0.24, '#8a2bd0', 0.95), (0.36, '#e0392c', 1.05), (0.55, '#ff8a1e', 1.15), (0.76, '#ffd35a', 1.2), (0.94, '#fff6d8', 1.2), (1, '#ffffff', 1.2)]
 WARM = [(0, '#000000', 0), (0.12, '#4a0d06', 0.7), (0.28, '#c8260e', 1.0), (0.50, '#ff7a16', 1.12), (0.74, '#ffc94a', 1.2), (0.94, '#fff3cc', 1.2), (1, '#ffffff', 1.2)]
 GHOST = [(0, '#000000', 0), (0.12, '#101a63', 0.8), (0.30, '#2c49e6', 1.0), (0.52, '#4fa8ff', 1.1), (0.76, '#b9f0ff', 1.2), (1, '#ffffff', 1.2)]
+FOXFIRE = [(0, '#000000', 0), (0.08, '#101a5c', 0.80), (0.20, '#1f3fb4', 1.0), (0.34, '#3f9cf0', 1.1), (0.48, '#7fd6ff', 1.15), (0.72, '#d8f6ff', 1.2), (0.92, '#ffffff', 1.2), (1, '#ffffff', 1.2)]
 CURSE = [(0, '#000000', 0), (0.10, '#30031a', 0.8), (0.28, '#a3063a', 1.0), (0.50, '#ff1f4f', 1.15), (0.74, '#ff7f96', 1.2), (0.92, '#ffe9ee', 1.2), (1, '#ffffff', 1.2)]
 
 
@@ -147,7 +148,7 @@ def burn(heat, smoke, stops, soot='#1c1226', gain=1.0):
     return c, a
 
 
-def petal(seed=4, long=0.0, turn=0.0):
+def petal(seed=4, long=0.0, turn=0.0, stops=FIRE, flash_='#fff0c8', halo='#ff8a2a', soot='#1c1226', gain=1.10):
     """One rocket goes off. `long` pulls the ball out along `turn`, so that no two look alike."""
     f = Flow(curl=0.9 + long); r = np.random.default_rng(seed)
     spokes = sum(np.cos((A - r.random() * TAU) * q) * w for q, w in ((3, .30), (5, .45), (8, .40), (13, .30)))
@@ -163,10 +164,10 @@ def petal(seed=4, long=0.0, turn=0.0):
     out = []
     for i, (h, s, t) in enumerate(run(f, times(FRAMES, 0.60, 1.5), 0.007, each)):
         k = i / (FRAMES - 1); h = blur(h, 1) * (0.66 + 0.62 * step(.25, .75, n2)); h = h * (.66 + .34 * step(.75, .1, R / (.30 + .7 * k)))
-        c, a = burn(h, step(0.03, 0.5, blur(s, 2)) * (1 - k) ** 0.6 * 0.8, FIRE, gain=1.10)
+        c, a = burn(h, step(0.03, 0.5, blur(s, 2)) * (1 - k) ** 0.6 * 0.8, stops, soot, gain)
         a = a * (1 - step(0.55, 1, k) * 0.75); c = c * (1 - step(0.72, 1, k) * 0.85)
         flash = np.exp(-(R / 0.50) ** 2) * max(0, 1 - i / 2.0)
-        c = c + rgb('#fff0c8') * (flash * 1.1)[..., None] + rgb('#ff8a2a') * (np.exp(-(R / 0.62) ** 2) * (1 - k) ** 2 * 0.25)[..., None]
+        c = c + rgb(flash_) * (flash * 1.1)[..., None] + rgb(halo) * (np.exp(-(R / 0.62) ** 2) * (1 - k) ** 2 * 0.25)[..., None]
         out.append(pack(c, clamp(a + flash * 0.4)))
     return out
 
@@ -484,9 +485,52 @@ def ring():
     return out
 
 
+def ring2():
+    """The ground the two late ones hold: tails with fire at the end, and names in ink among the clouds of the other side.
+    The game lays a quarter down four times as in a mirror, so tails meet tip to tip and nothing here has to be read."""
+    r0 = np.hypot(X + 1, Y + 1) / 2; an = np.arctan2(Y + 1, X + 1); n1, n2 = noise(101, 8), noise(151, 16, 3); d = .945 - r0
+    line = np.exp(-(d / .0065) ** 2); inn = np.where(d > 0, np.exp(-d / .075), 0) * (.62 + .7 * n1); wide = np.exp(-(d / .040) ** 2)
+    sky, white, deep = rgb('#7fd6ff'), rgb('#ffffff'), rgb('#2a62e0')
+    q = 3; u = (an / (np.pi / 2) * q) % 1; v = (r0 - .888) / .040   # u runs along a tail from root to tip, v across it
+    mid = .34 * np.sin((u - .08) * TAU * .85); w = clamp(u / .80)
+    fat = .92 * np.sqrt(clamp(1 - (1 - clamp(w / .62)) ** 2)) * np.where(w < .62, .30 + .70 * w / .62, clamp(1 - (clamp(w - .62) / .38) ** 1.7)) + 1e-3
+    e = np.where(u < .80, fat - np.abs(v - mid), -9.0); body = step(-.02, .12, e); edge = np.exp(-((e - .05) / .11) ** 2) * (u < .80)
+    hair = step(.55, .95, np.sin((v - mid) / fat * 6 - w * 5 + n2 * 1.5)) * step(.12, .5, e); tip = step(.50, .62, w + .05 * np.sin((v - mid) * 9))
+    lick = np.zeros((N, N), np.float32)
+    for k in range(q):   # the fire at the end of each, and what it drops
+        for a, rr, s, ln in ((.835, .888, .0165, 2.3), (.80, .905, .0100, 2.4), (.81, .868, .0100, 2.4), (.955, .893, .0062, 1.8), (.90, .853, .0050, 1.6), (.38, .846, .0050, 1.6)):
+            x, y = r0 * (an - (k + a) / q * np.pi / 2), r0 - rr; f = 1 - np.hypot(np.where(x > 0, x / ln, x), y * (1 + .7 * step(0, s * ln, x))) / s; lick = np.maximum(lick, step(0, .45, f))
+    L = sky * (inn * .30 + wide * .22 + line * .9)[..., None] + white * (line * .55)[..., None]
+    L = L + (rgb('#e6f6ff') * (.80 * (1 - tip))[..., None] + rgb('#3f8cf4') * (.80 * tip)[..., None]) * body[..., None] - rgb('#6a94d0') * (hair * .40 * (1 - tip) * body)[..., None] + white * (hair * tip * .30 + edge * .35)[..., None]
+    L = L * (1 - lick * .8)[..., None] + (sky * .75 + white * .35) * lick[..., None]
+    cells = [np.dstack([clamp(L, 0, 2), clamp(inn * .15 + line * .5 + body * .62 + lick * .50)]).astype(np.float32)]
+    # The other: a thin silver edge; inside it names, and between them the coiled clouds one walks in on.
+    q = 5; c = an / (np.pi / 2) * q; i = np.floor(c).astype(int); x = (c - i - .5) * (np.pi / 2) / q * .880; y = r0 - .880; r = np.random.default_rng(23)
+    ink, cloud_ = np.zeros((N, N), np.float32), np.zeros((N, N), np.float32)
+    def stroke(x0, y0, x1, y1, w):
+        dx, dy = x1 - x0, y1 - y0; t = clamp(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)); return step(.0020, -.0020, np.hypot(x - x0 - t * dx, y - y0 - t * dy) - w * (1.15 - .65 * t))
+    for k in range(q):
+        g = np.zeros((N, N), np.float32); m = i == k
+        if k % 2 == 0:
+            for yy in r.permutation([-.034, -.011, .013, .034])[:3]: g = np.maximum(g, stroke(-.032, yy + .003, .034, yy - .003, .0062))
+            z = r.uniform(-.010, .010); g = np.maximum(g, stroke(z, -.044, z - .004, .044, .0070)); g = np.maximum(g, stroke(z, .006, z + (.034 if k % 4 else -.034), .042, .0064)); ink = np.where(m, g, ink)
+        else:
+            for sx, x0, y0, s in ((1, -.030, .004, .032), (-1, .032, -.006, .026)):   # two curls leaning on each other, and the breath under them
+                R1, w1 = np.hypot(x - x0, y - y0), (np.arctan2(y - y0, (x - x0) * sx) / TAU + .25) % 1
+                sp = np.minimum(np.abs(R1 - s * (.18 + .62 * w1)), np.abs(R1 - s * (.80 + .20 * w1))) + np.where(R1 > s * 1.05, 1, 0) + np.where((R1 > s * .72) & (w1 > .62), .01, 0); g = np.maximum(g, step(.0062, .0022, sp))
+            g = np.maximum(g, stroke(-.062, .040, .074, .036, .0040)); cloud_ = np.where(m, g, cloud_)
+    second = np.exp(-((r0 - .816) / .0044) ** 2); silver, pale, night = rgb('#cfd6ea'), rgb('#f6f8ff'), rgb('#141a30')
+    wash = step(.812, .824, r0) * step(.946, .938, r0) * (.80 + .5 * (n1 - .5))   # the ink is wet: a dark band, so that pale letters can be read on grass
+    L = silver * (inn * .14 + wide * .18 + line * .85)[..., None] + pale * (line * .50 + ink * .95)[..., None] + rgb('#9db4ec') * (cloud_ * .85)[..., None] + silver * (second * .60)[..., None] + night * (wash * .42 * (1 - ink) * (1 - cloud_))[..., None]
+    cells.append(np.dstack([L, clamp(inn * .10 + line * .5 + wash * .42 + ink * .6 + cloud_ * .40 + second * .3)]).astype(np.float32))
+    while len(cells) < FRAMES: cells.append(np.zeros((N, N, 4), np.float32))
+    return cells
+
+
 ROWS = {
     'star': star, 'petal': petal, 'zap': zap, 'bolt': bolt, 'knot': knot, 'swell': dust, 'coin': coin, 'cloud': cloud, 'swipe': swipe, 'enso': lambda: wave('#d8d2c4', '#ffffff', 91, .34), 'flame': flame,
     'curse': lambda: tail(CURSE, '#ff3a62', '#ff1f4f'), 'ember': lambda: tail(FIRE, '#ffb347', '#ff7a1e', 45, 0.0), 'wisp': wisp, 'ink': ink, 'ring': ring, 'petal2': lambda: petal(17, 0.55, -1.1), 'petal3': lambda: petal(29, 0.75, -2.3), 'spout': spout,
+    'ring2': ring2, 'foxpop': lambda: petal(37, 0.30, -1.57, FOXFIRE, '#f0fbff', '#4ab0ff', '#0c1440', 1.18),
 }
 
 

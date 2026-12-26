@@ -1,5 +1,6 @@
 """Pack raw frames into the sheets the game loads.   python3 scripts/cook/pack.py <raw> <public/art/fresh>"""
 import json
+import math
 import os
 import subprocess
 import sys
@@ -12,15 +13,21 @@ SHRINK = 0.8
 os.makedirs(f'{out}/i', exist_ok=True)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-HEROES = ('dokkaebi', 'haetae', 'rabbit', 'sangmo')
+HEROES = ('dokkaebi', 'haetae', 'rabbit', 'sangmo', 'fox', 'reaper')
 # name: (foot above the bottom edge, pixels per unit); must match bake.py
-FOES = {'crowd': (48, 140), 'brute': (102, 140), 'drowned': (52, 140), 'wisp': (36, 140), 'gloom': (72, 140), 'serpent3': (170, 125), 'serpent2': (170, 125), 'serpent1': (170, 125)}
+FOES = {'crowd': (48, 140), 'brute': (102, 140), 'drowned': (52, 140), 'wisp': (36, 140), 'gloom': (72, 140), 'serpent3': (170, 125), 'serpent2': (170, 125), 'serpent1': (170, 125),
+        'mite': (170, 130), 'drake': (210, 125), 'thief': (130, 135), 'thiefbite': (60, 140), 'thiefrock': (60, 140), 'thiefwind': (60, 140), 'bulga': (120, 140), 'yagwang': (100, 140)}
+SKIP = {f'drake/4-{d}' for d in range(1, 5)}  # it only comes down one way
 PROPS = {'mat': (262, 138), 'spring': (110, 140), 'house': (190, 132), 'sotdae': (70, 130), 'lantern': (100, 140), 'ginkgo': (210, 132), 'jangseung': (100, 140), 'scarecrow': (90, 140), 'cairn': (100, 140), 'reed': (70, 140), 'rock': (75, 140), 'jar': (90, 150), 'jar-open': (95, 150), 'peddler': (140, 150), 'shrine': (200, 132), 'mortar': (95, 150), 'well': (110, 150), 'dolmen': (220, 145), 'dolmen-open': (220, 145),
-         'beacon': (60, 140), 'beacon-lit': (60, 140), 'tavern': (230, 132), 'grave': (190, 138), 'grave-open': (190, 138), 'bamboo': (90, 132), 'crocks': (80, 150), 'stall': (140, 145)}
-BITS = ('orb0', 'orb1', 'orb2', 'orb3', 'orb4', 'coin', 'scoop', 'spark', 'chip', 'cake', 'ink', 'flyer', 'drip', 'spit', 'shard', 'kitelet', 'arrow', 'persimmon')
-BIT_SCALE = {'kitelet': 150, 'arrow': 150}  # the rest are baked at 90; must match ROOM in bits.py
-ICONS = ('flint', 'ribbon', 'rocket', 'sandals', 'plank', 'tteok', 'dagger', 'sword', 'coins', 'peach', 'ginseng', 'thorn', 'inkstone', 'feather', 'pearl', 'mask', 'yakgwa', 'mapae', 'ember', 'syrup', 'kite', 'jegi', 'brush', 'drum', 'club', 'scale', 'ricecake', 'streamer', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes',
+         'beacon': (60, 140), 'beacon-lit': (60, 140), 'tavern': (230, 132), 'grave': (190, 138), 'grave-open': (190, 138), 'bamboo': (90, 132), 'crocks': (80, 150), 'stall': (140, 145),
+         'pass': (90, 140), 'toad': (125, 160), 'captive': (130, 160), 'foxbead': (80, 170), 'rollbook': (85, 165), 'rampart': (100, 150), 'banner': (90, 145), 'deadtree': (160, 135), 'beaconfire': (90, 150), 'silvergrass': (90, 145), 'gatehouse': (200, 140), 'ribs': (110, 150), 'reedbed': (110, 140), 'pagoda': (150, 140), 'plinth': (110, 150), 'stonelamp': (80, 150), 'boat': (150, 145), 'willow': (170, 132), 'totem': (100, 150)}
+BITS = ('orb0', 'orb1', 'orb2', 'orb3', 'orb4', 'coin', 'scoop', 'spark', 'chip', 'cake', 'ink', 'flyer', 'drip', 'spit', 'shard', 'kitelet', 'arrow', 'persimmon', 'injeolmi', 'magnet', 'boulder', 'strainer', 'tag')
+BIT_SCALE = {'kitelet': 150, 'arrow': 150, 'injeolmi': 150, 'magnet': 150, 'boulder': 150, 'strainer': 150, 'tag': 150}  # the rest are baked at 90; must match ROOM in bits.py
+ICONS = ('bead', 'roll', 'flint', 'ribbon', 'rocket', 'sandals', 'plank', 'tteok', 'dagger', 'sword', 'coins', 'peach', 'ginseng', 'thorn', 'inkstone', 'feather', 'pearl', 'mask', 'yakgwa', 'mapae', 'ember', 'syrup', 'kite', 'jegi', 'brush', 'drum', 'club', 'scale', 'ricecake', 'streamer', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes',
          'ice', 'soul', 'claw', 'ring', 'bolt', 'ledger', 'book', 'brazier', 'straw', 'quern', 'post', 'rope', 'gamtu', 'lamp', 'bell', 'scroll', 'gourd', 'horn', 'lid', 'cheoyong', 'jamyeong', 'soup')
+
+
+MASKS = ('choraengi', 'bune', 'yangban', 'seonbi', 'imae', 'gaksi', 'jji', 'malttugi')
 
 
 # A shadow catcher leaves a faint veil out to the frame's edge; let shadows die before they reach it.
@@ -100,12 +107,24 @@ def save(im, path, q):
     os.remove(tmp)
 
 
+def lean(d, tilt=0.30):   # how a face tipped back by `tilt` leans on the screen from side d; the masks are baked tipped back so (TILT in masks.py)
+    a, e = math.radians(90 - d * 45), math.radians(50)
+    x, y, z = -math.sin(a) * math.sin(tilt), math.cos(a) * math.sin(tilt), math.cos(tilt)
+    return math.degrees(math.atan2(x, y * math.sin(e) + z * math.cos(e)))
+
+
 data = {}
 for h in HEROES:
     data[h] = pack({f'{f}-{d}': load(f'{raw}/{h}/{f}-{d}.png', 130, 160) for f in range(9) for d in range(8)}, h, 1536)
+    with open(f'{raw}/{h}/face.json') as q:
+        face = json.load(q)
+    data[h]['m'] = {k: v['at'] for k, v in face.items()}   # the middle of the face, from the feet
+    data[h]['t'] = {k: round((v['lean'] - lean(int(k[-1])) + 180) % 360 - 180) for k, v in face.items()}   # and how many degrees clockwise to turn a mask laid there
 things = {}
 for n, (foot, scale) in FOES.items():
     for p in sorted(os.listdir(f'{raw}/{n}')):
+        if not p.endswith('.png') or f'{n}/{p[:-4]}' in SKIP:
+            continue
         things[f'{n}/{p[:-4]}'] = load(f'{raw}/{n}/{p}', foot, scale)
 for n, (foot, scale) in PROPS.items():
     things[n] = load(f'{raw}/{n}/0-0.png', foot, scale, veil=True)
@@ -120,6 +139,10 @@ for n in ('cracker', 'charm', 'fortune', 'soul', 'quern', 'jamyeong'):
     im = small(im, 78 / max(im.size))
     things['b/' + n] = (im, im.width / 2, im.height / 2, 64 / 90 / SHRINK)
 things['b/briar'] = load(f'{raw}/briar/0-0.png', 74, 150)
+things['b/bead'] = load(f'{raw}/flybead/0-0.png', 75, 150)   # held by the middle of the glass, not of the flame
+for n in MASKS:   # to be laid over a hero's face: 0 looks at the camera, 1 is half turned, 2 is from the side
+    for d in range(3):
+        things[f'm/{n}-{d}'] = load(f'{raw}/{n}/0-{d}.png', 100, 256)
 data['table'] = pack(things, 'table', 3072)
 json.dump(data, open(f'{out}/sheets.json', 'w'), separators=(',', ':'))
 
@@ -131,6 +154,8 @@ for n in ICONS:
     sq = Image.new('RGBA', (192, 192))
     sq.paste(im, ((192 - im.width) // 2, (192 - im.height) // 2))
     save(sq, f'{out}/i/{n}.webp', 88)
+for n in MASKS:   # for the wall of the menu, all at one scale
+    save(small(Image.open(f'{raw}/tal-{n}.png').convert('RGBA'), 0.45), f'{out}/i/tal-{n}.webp', 90)
 for h in HEROES:
     if os.path.exists(f'{raw}/big-{h}.png'):
         im = unveil(Image.open(f'{raw}/big-{h}.png').convert('RGBA'), 230.0)

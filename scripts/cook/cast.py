@@ -533,6 +533,9 @@ def act(parts, name, kind, t=0.0):
         elif kind == 'smash':
             body.rotation_euler, body.location.z = (-0.22, 0, 0), z - 0.06
             limbs(legs, (-0.45, 0.3, 0), (-0.45, -0.3, 0), (0.3, 0.2, 0), (0.3, -0.2, 0))
+    elif name in ('fox', 'reaper'):
+        from guests import move
+        move(parts, name, kind, t)
 
 
 CAST = {'dokkaebi': dokkaebi, 'haetae': haetae, 'rabbit': rabbit, 'sangmo': sangmo}
