@@ -17,7 +17,8 @@ HEROES = ('dokkaebi', 'haetae', 'rabbit', 'sangmo')
 FOES = {'crowd': (40, 140), 'brute': (60, 140), 'drowned': (45, 140), 'wisp': (16, 140), 'gloom': (72, 140), 'serpent3': (170, 125), 'serpent2': (170, 125), 'serpent1': (170, 125)}
 PROPS = {'mat': (262, 138), 'spring': (110, 140), 'house': (190, 132), 'sotdae': (70, 130), 'lantern': (100, 140), 'ginkgo': (210, 132), 'jangseung': (100, 140), 'scarecrow': (90, 140), 'cairn': (100, 140), 'reed': (70, 140), 'rock': (75, 140), 'jar': (90, 150), 'jar-open': (95, 150), 'peddler': (140, 150), 'shrine': (200, 132), 'mortar': (95, 150), 'well': (110, 150), 'dolmen': (220, 145), 'dolmen-open': (220, 145)}
 BITS = ('orb0', 'orb1', 'orb2', 'orb3', 'orb4', 'coin', 'scoop', 'spark', 'chip', 'cake', 'ink', 'flyer', 'drip', 'spit', 'shard', 'kitelet', 'persimmon')
-ICONS = ('flint', 'ribbon', 'rocket', 'sandals', 'plank', 'tteok', 'dagger', 'sword', 'coins', 'peach', 'ginseng', 'thorn', 'inkstone', 'feather', 'pearl', 'mask', 'yakgwa', 'mapae', 'ember', 'syrup', 'kite', 'jegi', 'brush', 'drum', 'club', 'scale', 'ricecake', 'streamer', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes')
+ICONS = ('flint', 'ribbon', 'rocket', 'sandals', 'plank', 'tteok', 'dagger', 'sword', 'coins', 'peach', 'ginseng', 'thorn', 'inkstone', 'feather', 'pearl', 'mask', 'yakgwa', 'mapae', 'ember', 'syrup', 'kite', 'jegi', 'brush', 'drum', 'club', 'scale', 'ricecake', 'streamer', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes',
+         'ice', 'soul', 'claw', 'ring', 'bolt', 'ledger', 'brazier', 'straw', 'quern', 'post', 'rope', 'gamtu', 'lamp', 'bell', 'scroll', 'gourd', 'horn', 'lid', 'cheoyong', 'jamyeong')
 
 
 # A shadow catcher leaves a faint veil out to the frame's edge; let shadows die before they reach it.
@@ -99,7 +100,7 @@ def save(im, path, q):
 
 data = {}
 for h in HEROES:
-    data[h] = pack({f'{f}-{d}': load(f'{raw}/{h}/{f}-{d}.png', 92, 160) for f in range(8) for d in range(8)}, h, 1024)
+    data[h] = pack({f'{f}-{d}': load(f'{raw}/{h}/{f}-{d}.png', 130, 160) for f in range(9) for d in range(8)}, h, 1536)
 things = {}
 for n, (foot, scale) in FOES.items():
     for p in sorted(os.listdir(f'{raw}/{n}')):

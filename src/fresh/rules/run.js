@@ -478,7 +478,7 @@ function fire(run, a, echo) {
       if (a.big) for (let i = 0; i < Math.min(9, n); i++) { const f = someone(run, 330); if (f) blast(run, f.x, f.y, 46 * size, dmg * 1.5 * a.burst, 'puff', 0.05 + i * 0.05, {src: 'ricecake', push: 60, dry: i > 2}); }
       return true;
     }
-    case 'brush': if (!target && !a.big) return false; { const n = count(run, a); for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'ink', a: a.big ? aim + i / n * 6.283 + roll.range(-0.1, 0.1) : aim + roll.range(-0.42, 0.42), v: roll.range(360, 480), life: 0.38 * size, r: 8 * size, pierce: a.big ? 2 : 1, push: 50}); } return true;
+    case 'brush': if (!target && !a.big) return false; { const n = count(run, a); run.events.push({t: 'swing', x: h.x, y: h.y, a: aim, size, c: '#7466c9'}); for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'ink', a: a.big ? aim + i / n * 6.283 + roll.range(-0.1, 0.1) : aim + roll.range(-0.42, 0.42), v: roll.range(360, 480), life: 0.38 * size, r: 8 * size, pierce: a.big ? 2 : 1, push: 50}); } return true;
     case 'kite': { const n = count(run, a); for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'kite', a: aim + i / n * 6.283, v: 430, life: 1.5, r: 18 * size, pierce: 99, back: true, bend: a.big ? 2.1 : 0}); } return true;
     case 'jegi': if (!target) return false; { const n = count(run, a); for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'jegi', a: a.big ? roll() * 6.283 : aim + roll.range(-0.2, 0.2), v: 440, life: 1.3, r: 8 * size, bounce: a.bounce, push: 40}); } return true;
     case 'syrup': {

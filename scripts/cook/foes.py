@@ -4,6 +4,8 @@ import random
 
 from mathutils import Vector
 
+from whittle import block, carve, cut, egg, limb, lock, paint
+
 EYE = 'ff1c0c'
 
 
@@ -37,118 +39,141 @@ def gown(K, par, mat, wide, tall, z=0.0, rag=0.10, n=9, seed=0):
                     dent=lambda p: Vector((p.x * (1 + 0.08 * math.sin(math.atan2(p.x, p.y) * n + seed)), p.y * (1 + 0.08 * math.sin(math.atan2(p.x, p.y) * n + seed)), p.z + rag * max(0, 1 - (p.z - z) / (tall * 0.4)) * math.sin(math.atan2(p.x, p.y) * n * 0.5 + seed) ** 2)))
 
 
-# Three of the crowd with three outlines: a low egg, a topknot in blue, black hair over white.
+# Three of the crowd with three outlines, whittled like the heroes but bleached: a cracked egg, a topknot in blue, black hair over white.
 def crowd(K, look=0):
     red, pit = glow(K), K.mat('pit', '0a0a10', rough=1.0)
     if look == 0:  # the egg ghost: no face, no limbs, only something looking out through a crack
-        shell = K.mat('shell', 'f3ead6', rough=0.42, coat=0.35, sss=0.25, spots=('d9cbb0', 7.0, 0.56, 0.66))
+        shell = paint(K, 'shell', 'efe6d0', under='ffffff', shade='5c6478', wear=0.2)
         body = K.empty(K.root, (0, 0, 0.03))
         tilt = lean(K, body, (0, 0.13, 0.02), 0.52)
-        egg = lambda t: (0.27 * math.sin(t) * (1 + 0.13 * math.cos(t)), 0.33 - 0.33 * math.cos(t))
-        K.turned([egg(i / 30 * math.pi) for i in range(31)], shell, tilt, seg=72)
-        at = lambda x, z, out: Vector((x, -math.sqrt(max(0.0004, (0.27 * math.sqrt(max(0, 1 - ((z - 0.33) / 0.33) ** 2)) * (1 - 0.13 * (z - 0.33) / 0.33)) ** 2 - x * x)) - out, z))
-        n, rows = 25, 7
-        edge = lambda i: (i % 4) / 2 if i % 4 < 3 else 0.5  # a zigzag
-        v = []
-        for j in range(rows):
-            for i in range(n):
-                u, fade = i / (n - 1) - 0.5, 1 - (2 * abs(i / (n - 1) - 0.5)) ** 3
-                hi, lo = 0.362 + fade * (0.022 + 0.045 * edge(i)), 0.352 - fade * (0.022 + 0.045 * edge(i + 2))
-                v.append(at(u * 0.46, lo + (hi - lo) * j / (rows - 1), 0.003))
-        K.mesh(v, [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(rows - 1) for i in range(n - 1)], pit, tilt)
-        for x in (-0.075, 0.08):
-            K.ball(at(x, 0.355, 0.004), 0.040, red, tilt, (1.1, 0.4, 0.8), seg=16)
+        plain, lo, hi = egg((0, 0, 0.345), (0.240, 0.240, 0.350))
+        pointed = (lambda P: plain(P * [1, 1, 1] + (P * [1, 1, 0]) * (0.75 * (P[..., 2:3] - 0.26)).clip(-0.10, 0.4)), lo - [0.03, 0.03, 0], hi + [0.03, 0.03, 0])
+        # Broken open across the front: five teeth of shell above, four below, two coals in the dark.
+        bite = [block((0, -0.24, 0.350), (0.40, 0.20, 0.050), soft=0.01)] + [block((-0.165 + i * 0.066, -0.24, 0.350 + (0.038 if i % 2 else -0.030)), (0.052, 0.22, 0.052), (0, math.pi / 4, 0), soft=0.004) for i in range(6)]
+        carve(K, tilt, [cut(pointed, 70, 3)], shell, step=0.010, minus=bite, bite=0.003)
+        K.ball((0, 0.01, 0.35), 0.215, pit, tilt, (1, 1, 0.7), seg=24)
+        for x in (-0.085, 0.078):
+            K.ball((x, -0.188, 0.352), 0.047, red, tilt, (1.0, 0.7, 0.92), seg=14)
+        for x, z, q in ((-0.195, 0.40, 0.5), (0.190, 0.395, -0.6), (0.04, 0.415, 0.3)):
+            r = lambda x, z: -math.sqrt(max(0.001, (0.240 * math.sqrt(max(0.01, 1 - ((z - 0.345) / 0.350) ** 2)) / (1 + 0.75 * max(-0.13, z - 0.26))) ** 2 - x * x)) - 0.002
+            pts = [(x, z), (x + 0.028 * q, z + 0.045), (x - 0.020 * q, z + 0.085), (x + 0.030 * q, z + 0.125)]
+            K.tube([(u, r(u, w), w) for u, w in pts], 0.0095, pit, tilt, 0.003)
+        # The crack runs right round, so it is a hatching egg from behind as well.
+        seam = []
+        for i in range(17):
+            a, z = 0.62 + i / 16 * (math.tau - 1.24), 0.36 + (0.045 if i % 2 else -0.035)
+            q = 0.240 * math.sqrt(1 - ((z - 0.345) / 0.350) ** 2) / (1 + 0.75 * (z - 0.26)) + 0.001
+            seam.append((math.sin(a) * q, -math.cos(a) * q, z))
+        K.tube(seam, 0.013, pit, tilt, 0.013)
+        for i in (4, 8, 12):
+            x, y, z = seam[i]
+            K.tube([(x, y, z), (x * 0.99, y * 0.99, z + 0.07), (x * 0.86 + 0.02, y * 0.86, z + 0.13), (x * 0.70 - 0.01, y * 0.70, z + 0.20)], 0.010, pit, tilt, 0.003)
         return body, [], []
+    black = paint(K, 'fhair', '1a1722', under='5a5474', shade='040308')
+    skin = paint(K, 'fskin', 'c4d6d2', under='f4fffa', shade='3c4c60', wear=0.2)
+    body = K.empty(K.root, (0, 0, 0.04))
     if look == 1:  # the bachelor ghost: topknot, blue robe
-        robe, sash = K.mat('robe', '5f83b8', rough=0.9, sheen=0.3, spots=('47659a', 4.0, 0.45, 0.65), bump=(40, 0.15)), K.mat('sash', '24345c', rough=0.9)
-        skin, black = K.mat('skin', 'cfe0dc', rough=0.6, sss=0.2), K.mat('hair', '14131a', rough=0.5, coat=0.3)
-        body = K.empty(K.root, (0, 0, 0.06))
-        gown(K, body, robe, 0.27, 0.46, seed=1)
-        K.turned([(0.165, 0.27), (0.19, 0.28), (0.185, 0.32), (0.16, 0.33)], sash, body)
-        head = lean(K, body, (0, 0, 0.55), 0.42)
-        K.ball((0, -0.01, 0), 0.195, skin, head, (1.05, 0.96, 0.98))
-        K.ball((0, 0.045, 0.045), 0.195, black, head, (1.07, 0.96, 0.92))
-        K.turned([(0.055, 0), (0.038, 0.04), (0.062, 0.09), (0.05, 0.155), (0, 0.17)], black, head, (0.01, 0.05, 0.205), seg=24)
-        for x in (-0.078, 0.082):
-            K.ball((x, -0.170, 0.0), 0.054, pit, head, (1, 0.5, 1.1), seg=20)
-            K.ball((x, -0.196, -0.004), 0.030, red, head, (1.1, 0.5, 1), seg=14)
-        K.ball((0.005, -0.183, -0.092), 0.038, pit, head, (1.0, 0.4, 1.25), seg=16)
-        for x in (-0.17, 0.16, 0.10):
-            K.tube([(x * 0.7, -0.10, 0.16), (x, -0.16, 0.03), (x * 1.12, -0.13, -0.12)], 0.011, black, head, 0.003)
+        robe, sash = paint(K, 'frobe', '5a80ba', under='b8d4f4', shade='18244c'), paint(K, 'fsash', '24345c', under='6a84b8', shade='080c20')
+        wide, tall, top = 0.24, 0.44, 0.60
     else:  # the maiden ghost: white mourning dress, hair to the waist
-        robe, black = K.mat('robe', 'f4f1ec', rough=0.9, sheen=0.3, sss=0.2, bump=(40, 0.15)), K.mat('hair', '101018', rough=0.35, coat=0.5)
-        skin = K.mat('skin', 'e4e6ea', rough=0.6, sss=0.2)
-        body = K.empty(K.root, (0, 0, 0.06))
-        gown(K, body, robe, 0.27, 0.56, seed=2)
-        head = lean(K, body, (0, 0, 0.62), 0.34)
-        K.ball((0, 0, 0), 0.18, skin, head)
-        hair(K, head, (0, 0, 0), 0.182, 0.38, 40, black, seed=3, part=0.35)
-        K.ball((0.068, -0.172, 0.0), 0.062, K.mat('pit', '0a0a10', rough=1.0), head, (0.9, 0.5, 1.15), seg=18)
-        K.ball((0.070, -0.196, -0.002), 0.036, red, head, (0.9, 0.5, 1.1), seg=18)
+        robe, sash = paint(K, 'frobe', 'ece8e0', under='ffffff', shade='56607c', wear=0.2), paint(K, 'fsash', '8a2430', under='e08070', shade='2c0810')
+        wide, tall, top = 0.23, 0.50, 0.66
+    # The gown: a cut cone, its hem torn into tongues that drag behind.
+    carve(K, body, [cut(limb((0, 0.01, 0.16), (0, 0, tall - 0.04), wide * 0.80, 0.125), 26, 3)], robe, step=0.011)
+    for i in range(10):
+        a = i / 10 * math.tau
+        c, d = math.sin(a), math.cos(a)
+        lock(K, body, [(c * wide * 0.62, d * wide * 0.62, 0.20), (c * wide * 0.98, d * wide * 0.98, 0.09), (c * wide * (1.06 + 0.14 * (i % 2)), d * wide * (1.06 + 0.14 * (i % 2)) + 0.05, -0.03)], 0.088, robe, 5, 0.55)
+    K.turned([(0.150, tall - 0.20), (0.172, tall - 0.19), (0.166, tall - 0.14), (0.144, tall - 0.13)], sash, body, seg=14)
+    head = lean(K, body, (0, 0, top), 0.42 if look == 1 else 0.36)
+    carve(K, head, [cut(egg((0, 0, 0.01), (0.180, 0.170, 0.175)), 28, 2), cut(egg((0, -0.03, -0.09), (0.125, 0.115, 0.095)), 18, 3)], skin, melt=0.03, step=0.010, minus=[egg((s * 0.074, -0.165, 0.005), (0.048, 0.055, 0.056)) for s in (-1, 1)] + [egg((0.004, -0.150, -0.100), (0.036, 0.05, 0.052))], bite=0.006)
+    K.ball((0, -0.06, -0.02), 0.115, pit, head, (1.05, 0.72, 1.1), seg=20)
+    for s in (-1, 1):
+        K.ball((s * 0.074, -0.150, 0.004), 0.030, red, head, (1.1, 0.6, 1), seg=12)
+    if look == 1:
+        carve(K, head, [cut(egg((0, 0.045, 0.055), (0.188, 0.165, 0.165)), 24, 4), cut(limb((0, 0.03, 0.20), (0.01, 0.02, 0.31), 0.045, 0.060), 14, 5)], black, step=0.010, minus=[block((0, -0.19, -0.02), (0.6, 0.24, 0.30), soft=0.02)])
+        for x in (-0.16, 0.15, 0.09):
+            lock(K, head, [(x * 0.8, -0.115, 0.15), (x * 1.1, -0.185, 0.05), (x * 1.2, -0.150, -0.10)], 0.026, black, 5, 0.6)
+    else:
+        carve(K, head, [cut(egg((0, 0.040, 0.050), (0.192, 0.175, 0.172)), 24, 4)], black, step=0.010, minus=[block((0, -0.20, -0.04), (0.6, 0.22, 0.30), soft=0.02)])
+        for i in range(15):
+            a = (i / 14 - 0.5) * 5.1
+            c, d = math.sin(a), math.cos(a)
+            lock(K, head, [(c * 0.10, 0.02 + d * 0.10, 0.19), (c * 0.235, 0.02 + d * 0.225, 0.03), (c * (0.215 + 0.03 * (i % 2)), 0.03 + d * 0.23, -0.27 - 0.09 * (i % 3) * 0.5)], 0.058, black, 5, 0.45)
+        lock(K, head, [(-0.03, -0.10, 0.20), (-0.10, -0.205, 0.08), (-0.085, -0.185, -0.17)], 0.050, black, 5, 0.45)
     arms = []
     for s in (-1, 1):
-        a = K.empty(body, (0.13 * s, -0.05, 0.40 if look == 1 else 0.48))
-        K.tube([(0, 0, 0), (0.05 * s, -0.12, 0.02), (0.03 * s, -0.25, 0.03)], 0.055, robe, a, 0.085)
-        K.tube([(0.03 * s, -0.24, 0.03), (0.03 * s, -0.31, 0.02), (0.03 * s, -0.34, -0.05)], 0.034, skin, a, 0.024)
+        a = K.empty(body, (0.125 * s, -0.04, tall - 0.08))
+        carve(K, a, [cut(limb((0, 0, 0), (0.05 * s, -0.20, 0.015), 0.058, 0.085), 18, 3)], robe, step=0.011)
+        for i in (-1, 0, 1):
+            lock(K, a, [(0.05 * s + i * 0.028, -0.25, 0.02), (0.05 * s + i * 0.036, -0.315, 0.035), (0.05 * s + i * 0.040, -0.345, -0.030)], 0.022, skin, 5, 0.8)
         arms.append(a)
     return body, arms, []
 
 
 # It charges with its whole head.
 def brute(K, look=0):
-    hide = K.mat('hide', '6a4a7c', rough=0.75, spots=('46305a', 2.6, 0.4, 0.65), bump=(9, 0.5))
-    fur, bone = K.mat('fur', '2b1d3a', rough=0.95, sheen=0.4), K.mat('bone', 'efe2c4', rough=0.4, coat=0.4)
-    red, pit = glow(K), K.mat('pit', '14060c', rough=0.9)
-    body = K.empty(K.root, (0, 0, 0.16))
+    hide, dark = paint(K, 'bhide', '7a4e9a', under='d4a8ec', shade='1e1038', grain=0.8), paint(K, 'bdark', '2c1c44', under='7a5aa8', shade='0a0414')
+    bone, red, maw = paint(K, 'bbone', 'f2e4c0', under='ffffff', shade='6a4028', wear=0.1), glow(K), K.mat('pit', '14060c', rough=0.9)
+    rnd = random.Random(4)
+    body = K.empty(K.root, (0, 0, 0.18))
     face = lean(K, body, (0, 0.05, 0.40), 0.50)
-    K.ball((0, 0, 0), 0.42, hide, face, (1.12, 1.0, 0.94), lump=0.10, seed=2)
-    K.fur((0, 0.05, 0.02), 0.41, fur, 4600, 0.17, face, (1.12, 1.0, 0.95), seed=5, thick=0.011, keep=lambda n: n.y > -0.05 or n.z > 0.62)
-    K.ball((0, -0.33, -0.15), 0.26, pit, face, (1.12, 0.46, 0.50), seg=36)
+    B = [cut(egg((0, 0.05, 0.03), (0.44, 0.38, 0.38)), 48, 1), cut(limb((-0.27, -0.27, 0.10), (0.27, -0.27, 0.10), 0.105), 24, 2), cut(block((0, -0.13, -0.22), (0.72, 0.46, 0.24), soft=0.09), 30, 3), cut(egg((0, -0.375, 0.02), (0.10, 0.09, 0.075)), 16, 4)]
+    carve(K, face, B, hide, melt=0.05, step=0.014, minus=[egg((s * 0.150, -0.375, 0.035), (0.090, 0.08, 0.055), (0, s * 0.35, 0)) for s in (-1, 1)] + [egg((0, -0.37, -0.165), (0.285, 0.16, 0.115))], bite=0.012)
+    K.ball((0, -0.20, -0.14), 0.27, maw, face, (1.0, 0.62, 0.52), seg=30)
     for s in (-1, 1):
-        K.tube([(s * 0.01, -0.445, 0.055), (s * 0.13, -0.43, 0.115), (s * 0.28, -0.35, 0.19), (s * 0.40, -0.22, 0.24)], 0.066, hide, face, 0.018)
-        K.ball((s * 0.150, -0.395, 0.030), 0.070, pit, face, (1.25, 0.5, 0.9), seg=22)
-        K.ball((s * 0.152, -0.428, 0.026), 0.048, red, face, (1.3, 0.5, 0.8), seg=20)
-    K.ball((0, -0.44, 0.045), 0.066, hide, face, seg=18)
+        K.ball((s * 0.150, -0.335, 0.030), 0.050, red, face, (1.35, 0.6, 0.8), seg=18)
+        lock(K, face, [(s * 0.225, -0.335, -0.245), (s * 0.275, -0.425, -0.14), (s * 0.245, -0.420, 0.02)], 0.046, bone, 7, 0.9)
+        for i in range(3):
+            b = Vector((s * (0.08 + i * 0.10), -0.36 + 0.03 * i, 0.155 + 0.02 * i))
+            lock(K, face, [b, b + Vector((s * 0.05, -0.05, 0.07)), b + Vector((s * 0.16, 0.02, 0.13 + 0.03 * i))], 0.045, dark, 5, 0.7)
     for i in range(7):
-        x = (i - 3) * 0.075
+        x = (i - 3) * 0.072
         for q in (-1, 1):
-            K.turned([(0, 0), (0.037, 0.0), (0.028, 0.055), (0, 0.078)], bone, face, (x, -0.435 + abs(x) * 0.26, -0.15 + q * (0.118 - abs(x) * 0.16)), seg=14).rotation_euler = (math.pi if q > 0 else 0, 0, 0)
+            lock(K, face, [(x, -0.355 + abs(x) * 0.34, -0.165 + q * 0.100), (x, -0.385 + abs(x) * 0.34, -0.165 + q * 0.06), (x, -0.375 + abs(x) * 0.34, -0.165 + q * 0.012)], 0.034, bone, 5, 0.8)
+    for j, (n, rad, y, l) in enumerate(((13, 0.37, 0.02, 0.24), (12, 0.34, 0.16, 0.28), (9, 0.22, 0.29, 0.28))):
+        for i in range(n):
+            a = -0.35 + i / (n - 1) * (math.pi + 0.7)
+            c, d, k = math.cos(a), math.sin(a), l * rnd.uniform(0.8, 1.2)
+            b = Vector((c * rad * 1.10, y, 0.03 + d * rad))
+            lock(K, face, [b * 0.85, b + Vector((c * k * 0.6, k * 0.35, d * k * 0.6)), b + Vector((c * k * 0.85, k * 1.0, d * k * 0.8))], 0.070, dark, 5, 0.6)
     arms, legs = [], []
     for s in (-1, 1):
-        a = K.empty(body, (0.42 * s, 0, 0.40))
-        K.tube([(0, 0, 0), (0.12 * s, -0.06, -0.10), (0.10 * s, -0.16, -0.24)], 0.10, hide, a, 0.13)
-        K.ball((0.10 * s, -0.2, -0.28), 0.155, hide, a, (1.05, 1.1, 0.9), lump=0.1, seg=28)
+        a = K.empty(body, (0.42 * s, 0, 0.36))
+        carve(K, a, [cut(limb((0, 0, 0), (0.12 * s, -0.08, -0.16), 0.115, 0.105), 20, 2), cut(block((0.11 * s, -0.17, -0.30), (0.27, 0.28, 0.24), soft=0.07), 24, 3)], hide, melt=0.03, step=0.013)
         for i in (-1, 0, 1):
-            K.ball((0.10 * s + i * 0.075, -0.33, -0.31), 0.055, hide, a, seg=16)
+            lock(K, a, [(0.11 * s + i * 0.08, -0.29, -0.30), (0.11 * s + i * 0.088, -0.38, -0.31), (0.11 * s + i * 0.09, -0.40, -0.40)], 0.038, bone, 5, 0.8)
         arms.append(a)
-        g = K.empty(K.root, (0.2 * s, 0.02, 0.12))
-        K.ball((0, -0.03, 0), 0.135, hide, g, (1, 1.25, 0.85), seg=26)
+        g = K.empty(K.root, (0.2 * s, 0.02, 0.14))
+        carve(K, g, [cut(block((0, -0.05, -0.02), (0.25, 0.33, 0.21), soft=0.07), 22, 4)], hide, step=0.013)
         legs.append(g)
     return body, arms, legs
 
 
 # Pulled out of a well, and still full of it. It spits.
 def drowned(K, look=0):
-    skin = K.mat('skin', '4fa3a0', rough=0.25, coat=0.7, sss=0.2, spots=('2f7480', 4.0, 0.42, 0.66))
-    weed, water = K.mat('weed', '0d2a30', rough=0.22, coat=0.9), K.mat('water', '48b6c8', rough=0.08, coat=1.0, sss=0.2)
-    red, pit = glow(K), K.mat('pit', '041014', rough=0.6)
-    body = K.empty(K.root, (0, 0, 0.05))
-    K.ball((0, 0, 0.0), 0.29, water, body, (1.1, 0.9, 0.12), lump=0.2, seed=2)
-    K.turned([(0.27, 0.0), (0.21, 0.06), (0.17, 0.25), (0.15, 0.42), (0.08, 0.5), (0, 0.52)], skin, body)
-    head = lean(K, body, (0, 0, 0.62), 0.42)
-    K.ball((0, -0.02, 0), 0.215, skin, head, (1.08, 1.0, 0.95))
-    hair(K, head, (0, 0.01, 0.01), 0.212, 0.50, 34, weed, seed=8, front=False, thick=0.030)
-    for x in (-0.09, 0.095):
-        K.ball((x, -0.195, 0.025), 0.064, pit, head, (1, 0.5, 1), seg=22)
-        K.ball((x, -0.224, 0.024), 0.036, red, head, (1, 0.5, 1), seg=16)
-    K.ball((0, -0.205, -0.095), 0.064, pit, head, (1.0, 0.5, 1.1), seg=22)
-    K.ball((0, -0.236, -0.105), 0.042, water, head, seg=20)
-    for i, (a, h) in enumerate(((0.5, 0.46), (-0.7, 0.36), (1.3, 0.28), (-1.4, 0.5), (0.1, 0.22))):
-        K.ball((math.sin(a) * 0.19, -math.cos(a) * 0.19, h), 0.028, water, body, (1, 1, 1.6), seg=14)
+    skin, weed = paint(K, 'wskin', '58a8a0', under='c4f0e0', shade='0c2c40'), paint(K, 'wweed', '12383a', under='4a8a78', shade='020c12', rough=0.5)
+    water, red, pit = paint(K, 'wwater', '4fb4cc', under='e0fbff', shade='0c4468', wear=0.4, rough=0.35), glow(K), K.mat('pit', '041014', rough=0.6)
+    body = K.empty(K.root, (0, 0, 0.03))
+    for i in range(9):  # the puddle it brings along, cut like a wave on a painted beam
+        a = i / 9 * math.tau
+        c, d = math.sin(a), math.cos(a)
+        lock(K, body, [(c * 0.10, d * 0.10, 0.03), (c * 0.30, d * 0.27, 0.02), (c * 0.33 + 0.07 * d, d * 0.30 - 0.07 * c, 0.09)], 0.080, water, 5, 0.5)
+    carve(K, body, [cut(limb((0, 0, 0.08), (0, 0, 0.42), 0.185, 0.120), 24, 3)], skin, step=0.011)
+    head = lean(K, body, (0, 0, 0.60), 0.42)
+    carve(K, head, [cut(egg((0, 0, 0.02), (0.200, 0.185, 0.180)), 30, 2), cut(egg((0, -0.03, -0.085), (0.155, 0.140, 0.095)), 20, 3)], skin, melt=0.03, step=0.010, minus=[egg((s * 0.088, -0.180, 0.030), (0.054, 0.06, 0.054)) for s in (-1, 1)] + [egg((0, -0.175, -0.085), (0.066, 0.07, 0.050))], bite=0.006)
+    K.ball((0, -0.07, -0.01), 0.125, pit, head, (1.05, 0.72, 1.0), seg=20)
     for s in (-1, 1):
-        K.tube([(0.14 * s, -0.02, 0.40), (0.26 * s, -0.10, 0.32), (0.24 * s, -0.24, 0.42)], 0.045, skin, body, 0.036)
+        K.ball((s * 0.088, -0.165, 0.030), 0.033, red, head, (1.1, 0.6, 1), seg=12)
+    lock(K, head, [(0, -0.13, -0.09), (0.0, -0.25, -0.08), (0.015, -0.24, -0.22)], 0.044, water, 6, 0.8)
+    for i in range(17):
+        a = (i / 16 - 0.5) * 4.7
+        c, d = math.sin(a), math.cos(a)
+        lock(K, head, [(c * 0.08, 0.02 + d * 0.08, 0.20), (c * 0.240, 0.02 + d * 0.225, 0.04), (c * (0.235 + 0.04 * (i % 2)), 0.03 + d * 0.24, -0.32 - 0.05 * (i % 3))], 0.055, weed, 5, 0.45)
+    for s in (-1, 1):
+        carve(K, body, [cut(limb((0.13 * s, -0.02, 0.38), (0.25 * s, -0.08, 0.27), 0.052, 0.046), 14, 2), cut(limb((0.25 * s, -0.08, 0.27), (0.23 * s, -0.24, 0.38), 0.046, 0.040), 14, 3)], skin, melt=0.01, step=0.010)
         for i in (-1, 0, 1):
-            K.tube([(0.24 * s, -0.24, 0.42), (0.24 * s + i * 0.045, -0.29, 0.49)], 0.018, skin, body, 0.012)
+            lock(K, body, [(0.23 * s + i * 0.026, -0.25, 0.39), (0.23 * s + i * 0.050, -0.29, 0.46), (0.23 * s + i * 0.058, -0.32, 0.47)], 0.020, skin, 5, 0.8)
     return body, [], []
 
 

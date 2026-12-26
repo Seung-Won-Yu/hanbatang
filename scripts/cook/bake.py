@@ -10,29 +10,33 @@ from kit import Kitchen  # noqa: E402
 out, *jobs = sys.argv[sys.argv.index('--') + 1:]
 quick = 'quick' in jobs  # a small look before the real bake
 jobs = [j for j in jobs if j != 'quick']
-HERO_FRAMES = [('run', i / 6) for i in range(6)] + [('jump', 0), ('slide', 0)]
+HERO_FRAMES = [('run', i / 6) for i in range(6)] + [('jump', 0), ('slide', 0), ('smash', 0)]
 # width, height, foot, pixels per unit, frames of walking, colour variants
 FOE_SIZE = {'crowd': (160, 190, 40, 140, 2, 3), 'brute': (260, 250, 60, 140, 4, 1), 'drowned': (170, 190, 45, 140, 1, 1), 'wisp': (120, 150, 16, 140, 2, 1), 'gloom': (250, 250, 72, 140, 4, 1)}
 
 for job in jobs:
     kind, name = job.split(':')
     if kind in ('hero', 'big', 'foe'):
-        from heroes import HEROES, pose
+        from cast import CAST, act, chin_up
+        from heroes import pose
     if kind in ('foe', 'boss'):
         from foes import FOES, serpent
     if kind in ('icon', 'bit'):
         from bits import BITS, ICONS
+        from hoard import HOARD
+        ICONS = {**ICONS, **HOARD}
     if kind == 'prop':
         from props import PROPS
     os.makedirs(f'{out}/{name}', exist_ok=True)
     if kind == 'hero':
-        K = Kitchen(40)
-        K.studio()
-        parts = HEROES[name](K)
-        K.frame(340, 372, 92, 160)
+        K = Kitchen(40 if not quick else 10)
+        K.studio(360, 420, 60)
+        parts = CAST[name](K)
+        chin_up(parts)
+        K.frame(460, 440, 130, 160)
         for f, (k, t) in enumerate(HERO_FRAMES):
-            pose(parts, k, t)
-            for d in range(8):  # screen angle d*45 degrees, clockwise from facing right
+            act(parts, name, k, t)
+            for d in range(8) if not quick else (1, 5):  # screen angle d*45 degrees, clockwise from facing right
                 K.root.rotation_euler = (0, 0, math.radians(90 - d * 45))
                 K.shot(f'{out}/{name}/{f}-{d}.png')
     elif kind == 'foe':
@@ -73,8 +77,8 @@ for job in jobs:
         kit.ELEVATION = math.radians(17)
         K = Kitchen(160 if not quick else 40)
         K.studio(330, 420, 60)
-        parts = HEROES[name](K)
-        pose(parts, 'run', 0.12)
+        parts = CAST[name](K)
+        act(parts, name, 'run', 0.12)
         K.root.rotation_euler = (0, 0, math.radians(-24))
         K.catch()
         K.frame(*((1240, 1080, 170, 530) if not quick else (694, 605, 95, 297)))
