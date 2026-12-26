@@ -19,7 +19,7 @@ PROPS = {'mat': (262, 138), 'spring': (110, 140), 'house': (190, 132), 'sotdae':
 BITS = ('orb0', 'orb1', 'orb2', 'orb3', 'orb4', 'coin', 'scoop', 'spark', 'chip', 'cake', 'ink', 'flyer', 'drip', 'spit', 'shard', 'kitelet', 'arrow', 'persimmon')
 BIT_SCALE = {'kitelet': 150, 'arrow': 150}  # the rest are baked at 90; must match ROOM in bits.py
 ICONS = ('flint', 'ribbon', 'rocket', 'sandals', 'plank', 'tteok', 'dagger', 'sword', 'coins', 'peach', 'ginseng', 'thorn', 'inkstone', 'feather', 'pearl', 'mask', 'yakgwa', 'mapae', 'ember', 'syrup', 'kite', 'jegi', 'brush', 'drum', 'club', 'scale', 'ricecake', 'streamer', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes',
-         'ice', 'soul', 'claw', 'ring', 'bolt', 'ledger', 'brazier', 'straw', 'quern', 'post', 'rope', 'gamtu', 'lamp', 'bell', 'scroll', 'gourd', 'horn', 'lid', 'cheoyong', 'jamyeong')
+         'ice', 'soul', 'claw', 'ring', 'bolt', 'ledger', 'book', 'brazier', 'straw', 'quern', 'post', 'rope', 'gamtu', 'lamp', 'bell', 'scroll', 'gourd', 'horn', 'lid', 'cheoyong', 'jamyeong')
 
 
 # A shadow catcher leaves a faint veil out to the frame's edge; let shadows die before they reach it.

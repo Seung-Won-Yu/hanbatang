@@ -4,5 +4,5 @@ export const FRAMES = 12;
 const ROWS = ['star', 'petal', 'zap', 'bolt', 'knot', 'swell', 'coin', 'cloud', 'swipe', 'enso', 'flame', 'curse', 'ember', 'wisp', 'ink', 'ring'], CELL = 192, W = CELL * FRAMES, H = CELL * ROWS.length;
 const row = Object.fromEntries(ROWS.map((name, i) => [name, i]));
 // The last row is not a flipbook: a quarter of each hero's ground, then the marks for danger.
-export const MARK = {disc: 4, fill: 5, lane: 6, chevron: 7, end: 8, syrup: 9, rot: 10};
+export const MARK = {disc: 4, fill: 5, lane: 6, chevron: 7, end: 8, syrup: 9, rot: 10, rush: 11};
 export const cell = (name, f) => { const x = Math.max(0, Math.min(FRAMES - 1, f | 0)), y = row[name]; return [(x * CELL + 1) / W, (y * CELL + 1) / H, ((x + 1) * CELL - 1) / W, ((y + 1) * CELL - 1) / H]; };

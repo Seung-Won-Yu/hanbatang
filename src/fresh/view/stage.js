@@ -203,7 +203,7 @@ export function openStage(canvas, art) {
   function lane(x, y, a, l, wide, k) {
     const c = Math.cos(a), v = Math.sin(a), w = wide / 0.88, end = Math.min(l * 0.4, w * 1.1), pulse = still ? 1 : 0.86 + 0.14 * Math.sin(clock * 22), strip = (which, from, to, o, u0 = 0.04, u1 = 0.96) => { const d = cell('ring', which), m = d[2] - d[0]; q.add(3, x, y, from, -w, to, w, c, v, d[0] + m * u0, d[1], d[0] + m * u1, d[3], o); };
     const base = rgba(pulse, pulse, pulse); strip(MARK.lane, 0, l - end, base); strip(MARK.end, l - end, l + w * 0.25, base, 0.02, 1);
-    if (k > 0) strip(MARK.lane, 0, (l - end * 0.4) * k, rgba(1, 0.75, 0.8, 0.45 + 0.4 * k));
+    if (k > 0) { const o = 0.55 + 0.45 * k; strip(MARK.rush, 0, (l - end * 0.3) * k, rgba(o, o, o, o)); }
     for (let i = 0, n = Math.max(2, Math.round(l / 62)); i < n; i++) { const t = ((i + (still ? 0.5 : clock * 1.5 % 1)) / n), p = t * (l - end * 0.6), g = Math.min(1, t * 5, (1 - t) * 5); mark(MARK.chevron, x + c * p, y + v * p, wide * 0.75, wide * 0.75, rgba(g, g, g, g), a); }
   }
   function warnings() {

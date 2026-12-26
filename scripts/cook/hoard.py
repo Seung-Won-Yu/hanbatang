@@ -79,8 +79,8 @@ def bolt(K):  # a seal of jujube wood struck by lightning
     knot(K, (-0.63, 0, 0.40), cord, g, 0.9)
 
 
-def ledger(K):  # the book of names the messengers carry
-    cover, page, line, cord, seal = K.mat('cover', '20242f', rough=0.55, sheen=0.3, bump=(40, 0.2)), PAPER(K, 'efe2c0'), INK(K), K.mat('cordl', 'e9dcb6', rough=0.8), K.mat('name', 'f6ecd0', rough=0.9)
+def ledger(K, skin='20242f', haunted=True):  # the book of names the messengers carry
+    cover, page, line, cord, seal = K.mat('cover', skin, rough=0.55, sheen=0.3, bump=(40, 0.2)), PAPER(K, 'efe2c0'), INK(K), K.mat('cordl', 'e9dcb6', rough=0.8), K.mat('name', 'f6ecd0', rough=0.9)
     g = tilt(K, (0, 0, 0.56), (-0.60, 0.10, 0))
     K.box((0, 0.02, 0), (0.92, 0.16, 1.16), page, g, bevel=0.01)
     for y in (-0.075, 0.115):
@@ -94,6 +94,8 @@ def ledger(K):  # the book of names the messengers carry
         z = 0.48 - i * 0.24
         K.tube([(-0.485, -0.095, z), (-0.40, -0.098, z), (-0.36, -0.095, z)], 0.013, cord, g)
     K.tube([(-0.365, -0.098, 0.60), (-0.365, -0.099, 0), (-0.365, -0.098, -0.60)], 0.013, cord, g)
+    if not haunted:
+        return
     fire = K.mat('soul', '7fe0ff', rough=0.5, glow=1.4)
     for x, z, k in ((0.52, 0.52, 1.0), (-0.40, 0.72, 0.7)):
         K.turned([(0, 0), (0.10 * k, 0.07 * k), (0.07 * k, 0.24 * k), (0, 0.42 * k)], fire, g, (x, -0.12, z), seg=16)
@@ -340,5 +342,5 @@ def jamyeong(K):  # the drum that sounds by itself when danger is near
             K.tube([(math.cos(a0 + t * 0.31) * r, -0.10, math.sin(a0 + t * 0.31) * r) for t in range(5)], 0.030 - 0.006 * q, wave, g)
 
 
-HOARD = {'ice': ice, 'soul': soul, 'claw': claw, 'ring': ring, 'bolt': bolt, 'ledger': ledger, 'brazier': brazier, 'straw': straw, 'quern': quern, 'post': post, 'rope': rope, 'gamtu': gamtu,
+HOARD = {'book': lambda K: ledger(K, 'b5702c', False), 'ice': ice, 'soul': soul, 'claw': claw, 'ring': ring, 'bolt': bolt, 'ledger': ledger, 'brazier': brazier, 'straw': straw, 'quern': quern, 'post': post, 'rope': rope, 'gamtu': gamtu,
          'lamp': lamp, 'bell': bell, 'scroll': scroll, 'gourd': gourd, 'horn': horn, 'lid': lid, 'cheoyong': cheoyong, 'jamyeong': jamyeong}

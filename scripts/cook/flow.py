@@ -433,9 +433,11 @@ def ring():
     # what is left lying on the ground: grain syrup, and the crimson rot that bites
     m1, m2, m3 = noise(111, 4, 3), noise(112, 7, 3), noise(113, 14, 2); lip = np.interp((A / TAU) % 1, np.linspace(0, 1, N), np.append(m1[9][:-1], m1[9][0]))
     d = .60 + .62 * (lip - .30) - R + (m2 - .5) * .10; ins = step(-.015, .02, d); deep = step(0, .30, d); glint = step(.60, .74, m2) * step(.52, .40, np.abs(m3 - .5) * 2 + .15) * deep
-    out.append(np.dstack([ramp(clamp(deep * .55 + (m2 - .5) * .7), [(0, '#e08a1c'), (.4, '#9a4b0c'), (1, '#5c2606')]) * (ins * .74)[..., None] + rgb('#ffd27a') * (np.exp(-((d - .015) / .016) ** 2) * .55 + glint * .55)[..., None] + rgb('#ffb347') * (np.exp(-(d / .06) ** 2) * .14)[..., None], clamp(ins * .76)]).astype(np.float32))
+    out.append(np.dstack([ramp(clamp(deep * .55 + (m2 - .5) * .7), [(0, '#a8661c'), (.4, '#6b370d'), (1, '#3c1c08')]) * (ins * .70)[..., None] + rgb('#e0a552') * (np.exp(-((d - .015) / .014) ** 2) * .20 + glint * .13)[..., None], clamp(ins * .74)]).astype(np.float32))
     d = .74 + .50 * (lip - .5) - R + (m3 - .5) * .24; ins = step(-.02, .03, d); vein = step(.10, .0, np.abs(m2 - .5)) * step(0, .2, d)
     out.append(np.dstack([rgb('#2a0416') * (ins * .72)[..., None] + rgb('#ff1f48') * (np.exp(-(d / .030) ** 2) * .95 + vein * .60 + np.exp(-(d / .12) ** 2) * .25)[..., None] + rgb('#ffd6dd') * (np.exp(-(d / .010) ** 2) * .6)[..., None], clamp(ins * .72)]).astype(np.float32))
+    e = .86 - np.abs(Y); inn = step(-.02, .03, e); lead = np.exp(-((X - .90) / .05) ** 2)   # what fills the lane, with a bright front
+    out.append(np.dstack([rgb('#ff2f55') * (inn * (.58 + .25 * step(-1, 1, X)))[..., None] + rgb('#ffe3e8') * (inn * lead * .9)[..., None], clamp(inn * .55)]).astype(np.float32))
     while len(out) < FRAMES: out.append(np.zeros((N, N, 4), np.float32))
     return out
 
