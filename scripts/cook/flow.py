@@ -147,14 +147,15 @@ def burn(heat, smoke, stops, soot='#1c1226', gain=1.0):
     return c, a
 
 
-def petal():
-    f = Flow(curl=0.9); r = np.random.default_rng(4)
+def petal(seed=4, long=0.0, turn=0.0):
+    """One rocket goes off. `long` pulls the ball out along `turn`, so that no two look alike."""
+    f = Flow(curl=0.9 + long); r = np.random.default_rng(seed)
     spokes = sum(np.cos((A - r.random() * TAU) * q) * w for q, w in ((3, .30), (5, .45), (8, .40), (13, .30)))
-    n1, n2 = noise(3, 5), noise(8, 11, 3)
+    n1, n2 = noise(seed - 1, 5), noise(seed + 4, 11, 3); pull = 1 + long * np.cos(A - turn)
     def each(f, t):
         if t == 0:
             f.heat = step(0.40, 0.14, R + (n1 - 0.5) * 0.30)
-            q = np.maximum(0, 1.1 + spokes) * step(0.55, 0.05, R) * 2.6
+            q = np.maximum(0, 1.1 + spokes) * step(0.55, 0.05, R) * 2.6 * pull
             f.u, f.v = X / (R + .04) * q, Y / (R + .04) * q
         f.go(0.007, swell=clamp(f.heat) * 46 * np.exp(-t * 10) * (0.25 + 1.5 * n2), lift=2.6, drag=2.0)
         cool = f.heat * (0.9 + 2.2 * t) * (0.15 + 1.9 * n2) * 0.007 * 4.2
@@ -212,6 +213,26 @@ def tail(stops, core, halo, seed=40, body=1.0):
         c = c * (1 - ball[..., None]) + shade * ball[..., None]
         c = c + rgb(halo) * (np.exp(-(d / 0.40) ** 2) * 0.50)[..., None]
         out.append(pack(c, clamp(np.maximum(a, ball)), 0.96))
+    return out
+
+
+def spout():
+    """Water thrown hard: a heavy head, ropes of it running back, and beads tearing off the end."""
+    out, n1, n2 = [], noise(141, 6, 3), noise(142, 12, 3); r = np.random.default_rng(6)
+    beads = [(r.uniform(.35, 1.0), r.uniform(-.30, .30), r.uniform(.018, .050), r.integers(0, FRAMES)) for _ in range(20)]
+    for i in range(FRAMES):
+        t = i / FRAMES; q = (.70 - X) / 1.45; run = np.sin(q * 15 + t * TAU + np.sin(Y * 9) * .5)
+        mid = .05 * np.sin(q * 8 + t * TAU) * clamp(q * 1.4); wide = .30 * np.sqrt(clamp(1 - clamp(1 - q / .30) ** 2)) * clamp(1 - q * .96) ** 1.15
+        d = wide - np.abs(Y - mid) + (.034 * run + (n1 - .5) * .26) * clamp(q * 1.8); d = np.where(q < 0, -.1, d)
+        drop = np.zeros((N, N))
+        for a, y, s_, o in beads:
+            k = ((i - o) % FRAMES) / FRAMES; dd = s_ * (1 - k * .7) * 1.15 - np.hypot((X - (.70 - 1.45 * (a * .8 + k * .28))) * .72, Y - y * (.5 + k) - .10 * k * k); d = np.maximum(d, dd); drop = np.maximum(drop, clamp(dd / .03))
+        ins = step(-.010, .014, d); lit_ = clamp(d / .20) * .55 + clamp(.5 - (Y - mid) / .5) * .45 + (n2 - .5) * .22 + drop * .42
+        rope = np.exp(-((np.sin((Y - mid) * 26 + q * 3 + run * .35 + n1 * 3)) - .86) ** 2 / .035) * step(.03, .10, d)
+        L = ramp(clamp(lit_), [(0, '#073a6e'), (.30, '#1673b4'), (.62, '#46b4e4'), (.88, '#a9ecff'), (1, '#ffffff')]) * ins[..., None]
+        L = L + rgb('#d8fbff') * (rope * ins * .42)[..., None] + rgb('#ffffff') * (np.exp(-((X - .52) ** 2 / .012 + (Y + .15) ** 2 / .0016)) * .9 * ins)[..., None]
+        L = L * (1 - .55 * np.exp(-(d / .018) ** 2))[..., None] + rgb('#2f9fe0') * (np.where(d < 0, np.exp(d / .07), 0) * .30)[..., None]
+        out.append(np.dstack([L, clamp(ins * .93)]).astype(np.float32))
     return out
 
 
@@ -276,6 +297,25 @@ def wave(main, light, seed, thick):
     return out
 
 
+def dust(low='#2f62a4', main='#7cbdf2', light='#ecf8ff'):
+    """The mallet lands: earth is driven out along the ground in rolling heads, and hangs there thinning."""
+    f = Flow(curl=1.6); r = np.random.default_rng(23); n1, n2 = noise(91, 4, 3), noise(92, 9, 4)
+    jets = sum(np.cos((A - r.random() * TAU) * q) * w for q, w in ((5, .30), (9, .45), (14, .35), (3, .20)))
+    def each(f, t):
+        if t == 0:
+            f.stuff = step(.40, .16, R + (n1 - .5) * .22) * (.35 + 1.2 * n2); q = np.maximum(.15, 1.0 + jets) * step(.60, .04, R) * 3.4
+            f.u, f.v = X / (R + .04) * q, Y / (R + .04) * q
+        f.heat = f.stuff * 0
+        f.go(.008, swell=f.stuff * 26 * np.exp(-t * 9), drag=2.6); f.stuff = f.stuff * (1 - .55 * step(.42, .05, R) * .06)
+    out = []
+    for i, (_, d, t) in enumerate(run(f, times(FRAMES, .62, 1.5), .008, each)):
+        k = i / (FRAMES - 1); hole = step(.02 + .52 * k, .20 + .62 * k, R + (n1 - .5) * .2) if k > .05 else 1; d = blur(d, 1) * hole
+        a = clamp(1 - np.exp(-3.4 * np.maximum(0, d - .05 - .05 * k))) * (1 - k ** 1.8 * .92); s = lit(blur(d, 2), 2.3)
+        c = ramp(s, [(.18, low), (.46, main), (.70, light), (1, '#ffffff')]) * a[..., None]; flash = np.exp(-(R / .34) ** 2) * max(0, 1 - i / 2.2)
+        out.append(pack(c + rgb('#e8f6ff') * (flash * .9)[..., None], clamp(a * .9 + flash * .35)))
+    return out
+
+
 # ---- light
 
 def beam(px, py, pts, w, p=2.0):
@@ -310,14 +350,14 @@ def bolt():
     out = []; ux, uy = X * 1.0, Y * 0.42   # it will be drawn long and low
     for i in range(FRAMES):
         r = np.random.default_rng([5, 5, 6, 6, 9, 9, 9, 12, 12, 12, 12, 12][i]); s = [1, 1.15, 1, .85, 1, .85, .66, .62, .46, .32, .20, .10][i]
-        main = crooked(r, (-0.985, 0), (0.985, 0), 0.115, 6)
+        main = [(x, y, q * min(1, (0.93 - abs(x)) * 9 + .12)) for x, y, q in crooked(r, (-0.93, 0), (0.93, 0), 0.115, 6)]
         core = beam(ux, uy, main, 0.013 * (0.5 + s), 3.0); wide = beam(ux, uy, main, 0.050 * (0.5 + s), 1.9)
         for _ in range(4):
             j = r.integers(8, len(main) - 12); x, y, _q = main[j]; d = r.choice([-1, 1])
             fork = crooked(r, (x, y), (x + r.uniform(.16, .40), y + d * r.uniform(.10, .20)), 0.16, 4, 0.9, 0.0)
             core = np.maximum(core, beam(ux, uy, fork, 0.012, 3.0)); wide = np.maximum(wide, beam(ux, uy, fork, 0.030, 1.9) * 0.7)
         c, a = electric(step(0.35, 0.95, core), clamp(wide - 0.08) / 0.92, s)
-        m = step(1.0, 0.72, np.abs(Y)); out.append(np.dstack([c * m[..., None], a * m]).astype(np.float32))
+        m = step(1.0, 0.72, np.abs(Y)) * step(1.0, 0.86, np.abs(X)); out.append(np.dstack([c * m[..., None], a * m]).astype(np.float32))
     return out
 
 
@@ -432,8 +472,10 @@ def ring():
     out.append(np.dstack([rgb('#ff1f48') * (inn * .22 + rm * .85)[..., None] + rgb('#ffd6dd') * (np.exp(-(e / .026) ** 2) * .7)[..., None], clamp(inn * .30 + rm * .45)]).astype(np.float32))
     # what is left lying on the ground: grain syrup, and the crimson rot that bites
     m1, m2, m3 = noise(111, 4, 3), noise(112, 7, 3), noise(113, 14, 2); lip = np.interp((A / TAU) % 1, np.linspace(0, 1, N), np.append(m1[9][:-1], m1[9][0]))
-    d = .60 + .62 * (lip - .30) - R + (m2 - .5) * .10; ins = step(-.015, .02, d); deep = step(0, .30, d); glint = step(.60, .74, m2) * step(.52, .40, np.abs(m3 - .5) * 2 + .15) * deep
-    out.append(np.dstack([ramp(clamp(deep * .55 + (m2 - .5) * .7), [(0, '#a8661c'), (.4, '#6b370d'), (1, '#3c1c08')]) * (ins * .70)[..., None] + rgb('#e0a552') * (np.exp(-((d - .015) / .014) ** 2) * .20 + glint * .13)[..., None], clamp(ins * .74)]).astype(np.float32))
+    # The syrup is the same amber from edge to edge, so puddles that meet become one puddle.
+    m4 = noise(114, 9, 4); d = .74 + .52 * (lip - .5) - R + (m2 - .5) * .08; ins = step(-.012, .012, d); flow_ = clamp((m1 - .5) * 1.5 + (m4 - .5) * .7 + .5)
+    glint = np.exp(-(((X + .30) / .20) ** 2 + ((Y + .36) / .045) ** 2) * (1.2 + m2)) + .7 * np.exp(-(((X - .22) / .10) ** 2 + ((Y + .27) / .030) ** 2)) + step(.52, .74, m2) * step(.45, .70, m4) * .30
+    out.append(np.dstack([ramp(flow_, [(0, '#6e3408'), (.45, '#94500e'), (.8, '#b8721c'), (1, '#d89838')]) * ins[..., None] * .90 + rgb('#fff0c0') * (glint * step(.02, .14, d) * .55)[..., None], clamp(ins * .90)]).astype(np.float32))
     d = .74 + .50 * (lip - .5) - R + (m3 - .5) * .24; ins = step(-.02, .03, d); vein = step(.10, .0, np.abs(m2 - .5)) * step(0, .2, d)
     out.append(np.dstack([rgb('#2a0416') * (ins * .72)[..., None] + rgb('#ff1f48') * (np.exp(-(d / .030) ** 2) * .95 + vein * .60 + np.exp(-(d / .12) ** 2) * .25)[..., None] + rgb('#ffd6dd') * (np.exp(-(d / .010) ** 2) * .6)[..., None], clamp(ins * .72)]).astype(np.float32))
     e = .86 - np.abs(Y); inn = step(-.02, .03, e); lead = np.exp(-((X - .90) / .05) ** 2)   # what fills the lane, with a bright front
@@ -443,8 +485,8 @@ def ring():
 
 
 ROWS = {
-    'star': star, 'petal': petal, 'zap': zap, 'bolt': bolt, 'knot': knot, 'swell': lambda: wave('#2fa88c', '#d8ffe8', 81, .85), 'coin': coin, 'cloud': cloud, 'swipe': swipe, 'enso': lambda: wave('#d8d2c4', '#ffffff', 91, .34), 'flame': flame,
-    'curse': lambda: tail(CURSE, '#ff3a62', '#ff1f4f'), 'ember': lambda: tail(FIRE, '#ffb347', '#ff7a1e', 45, 0.0), 'wisp': wisp, 'ink': ink, 'ring': ring,
+    'star': star, 'petal': petal, 'zap': zap, 'bolt': bolt, 'knot': knot, 'swell': dust, 'coin': coin, 'cloud': cloud, 'swipe': swipe, 'enso': lambda: wave('#d8d2c4', '#ffffff', 91, .34), 'flame': flame,
+    'curse': lambda: tail(CURSE, '#ff3a62', '#ff1f4f'), 'ember': lambda: tail(FIRE, '#ffb347', '#ff7a1e', 45, 0.0), 'wisp': wisp, 'ink': ink, 'ring': ring, 'petal2': lambda: petal(17, 0.55, -1.1), 'petal3': lambda: petal(29, 0.75, -2.3), 'spout': spout,
 }
 
 
@@ -453,7 +495,7 @@ def main():
     sheet = Image.new('RGBA', (CELL * FRAMES, CELL * len(names)))
     if want and OUT.exists():
         old = Image.open(OUT).convert('RGBA')
-        if old.size == sheet.size: sheet = old
+        if old.width == sheet.width: sheet.paste(old, (0, 0))   # rows may have been added below
     for j, name in enumerate(names):
         if want and name not in want: continue
         for i, f in enumerate(ROWS[name]()):

@@ -61,6 +61,17 @@ test('a charging haetae turns shots away and wears down, and a slow one is hit',
   assert.ok(fast.lost <= 0 && fast.worn > 0.03 && fast.back && !fast.left, JSON.stringify(fast));
   assert.ok(slow.lost > 5 && !slow.back, JSON.stringify(slow));
 });
+test('water falls where the patch filled, and nowhere else', () => {
+  const land = (dx, kind = 'dokkaebi') => {
+    const run = newRun({hero: kind, seed: 8}), h = run.hero; clear(run); h.safe = 0;
+    run.falls.push({x: h.x + dx, y: h.y, r: 50, left: 0.01, dmg: 8, from: {x: h.x + 200, y: h.y}});
+    const hp = h.hp; step(run, still);
+    return {lost: hp - h.hp, left: run.falls.length, wet: run.events.some(e => e.t === 'splash')};
+  };
+  const on = land(0), off = land(90);
+  assert.ok(on.lost > 5 && !on.left && on.wet, JSON.stringify(on));
+  assert.ok(off.lost <= 0 && !off.left && off.wet, JSON.stringify(off));
+});
 test('the rabbit cannot stay up for ever', () => {
   const run = newRun({hero: 'rabbit', seed: 5});
   let up = 0, most = 0;

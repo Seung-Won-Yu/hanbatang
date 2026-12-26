@@ -36,8 +36,8 @@ time, .coin b, .lv, .life b, .facts b, .facts s, .price, dd { font-variant-numer
 .fold { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; border-radius: 1px; transition: flex-grow .38s var(--out); }
 .fold[aria-checked=true] { flex-grow: 5; }
 .fold > svg { position: absolute; bottom: 0; left: 50%; height: 100%; width: auto; min-width: 100%; aspect-ratio: 2/3; transform: translateX(-50%); }
-.fold img { position: absolute; left: 50%; bottom: -1%; height: 74%; width: auto; max-width: none; aspect-ratio: 1240/1080; transform: translateX(-50%); transition: transform .38s var(--out); transform-origin: 50% 100%; }
-.dokkaebi img { height: 68%; margin-left: 10px; }
+.fold img { position: absolute; left: 50%; bottom: -1%; height: 85%; width: auto; max-width: none; aspect-ratio: 1; transform: translateX(-50%); transition: transform .38s var(--out); transform-origin: 50% 100%; }
+.dokkaebi img { height: 80%; margin-left: 10px; }
 .fold:not([aria-checked=true]) img { transform: translateX(-50%) scale(.72); }
 .fold::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(20, 8, 4, .34), transparent 26px, transparent calc(100% - 20px), rgba(255, 240, 210, .16)); pointer-events: none; transition: background-color .3s; }
 .fold:nth-child(even)::after { background: linear-gradient(270deg, rgba(20, 8, 4, .34), transparent 26px, transparent calc(100% - 20px), rgba(255, 240, 210, .16)); }

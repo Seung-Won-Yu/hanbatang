@@ -73,6 +73,7 @@ function answer(events) {
     case 'lasso': hear('lasso'); if (e.n) { freeze = Math.max(freeze, Math.min(0.09, 0.03 + e.n * 0.006)); buzz(18); } break;
     case 'blast': if (e.kind === 'thump') { hear('thump'); freeze = Math.max(freeze, 0.07); buzz(45); } else hear({puff: 'puff', drum: 'drum', spring: 'splash'}[e.kind] || 'blast'); break;
     case 'slam': hear('slam'); buzz(40); break;
+    case 'splash': hear('splash'); break;
     case 'tier': hear('slam'); hear('open'); freeze = Math.max(freeze, 0.13); slow = 0.7; slowTo = 0.35; break;
     case 'boss': hear('boss'); ui.call('강철이', '똬리가 셋이에요. 하나씩 풀어요'); slow = 0.8; slowTo = 0.4; break;
     case 'midnight': hear('midnight'); ui.call('축시', '귀신이 가장 센 때예요. 버틸수록 더 몰려와요'); break;

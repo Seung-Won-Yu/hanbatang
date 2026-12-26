@@ -26,7 +26,7 @@ export function newRun({hero = 'dokkaebi', seed = 1} = {}) {
   const run = {
     seed, land, roll: dice(seed ^ 0x5bd1e995), t: 0, over: null, menu: null, queue: [], events: [], ids: 1, reach: 620,
     hero: {kind: hero, x: s.x, y: s.y, z: land.height(s.x, s.y), vx: Math.cos(land.down) * 60, vy: Math.sin(land.down) * 60, vz: 0, v: 60, top: RUN * HEROES[hero].speed, air: false, face: land.down, hp: HEROES[hero].hp, safe: 1, chain: 0, keep: 0, sinceLand: 9, sinceTap: 9, airT: 0, jumps: 0, slide: false, vigor: 0, body: 1, trail: [], spent: 0},
-    foes: [], shots: [], spit: [], zones: [], blasts: [], echoes: [], orbs: [], coins: [], treats: [], path: [], heads: new Int32Array(HW * HW), links: [],
+    foes: [], shots: [], spit: [], falls: [], zones: [], blasts: [], echoes: [], orbs: [], coins: [], treats: [], path: [], heads: new Int32Array(HW * HW), links: [],
     arms: [{...sig, sig: true, lv: 1, cd: 0.4, rate: 1, last: 1, burst: 1}], skills: [], relics: {}, vows: {}, pairs: [], soaked: [], joy: 0, pace: 0, mend: 0, ground: 0, embers: [],
     level: 1, xp: 0, coin: 0, opened: 0, curse: 0, guard: 4, spring: 0, spawn: 0, waves: 0, done: {},
     tally: {kills: 0, top: 0, hops: 0, best: 0, air: 0, dist: 0, bursts: 0, dmg: {}, first: null, pairAt: {}},
@@ -665,7 +665,8 @@ function stepFoes(run, dt) {
     } else if (f.kind === 'drowned') {
       f.wait -= dt;
       if (d < 250) v *= d < 170 ? -0.5 : 0;
-      if (f.wait < 0 && d < 380 && run.spit.length < 14) { f.wait = 2.7; for (let k = -1; k <= 1; k++) spit(run, f.x, f.y, Math.atan2(dy, dx) + k * 0.24, 155, f.dmg); f.puff = 1; }
+      // It lobs a gout of water at where you are heading. No more than six are ever up at once: the rest hold theirs back.
+      if (f.wait < 0 && d < 380 && run.falls.length < 6) { f.wait = 2.7; f.puff = 1; run.falls.push({x: h.x + h.vx * 0.45, y: h.y + h.vy * 0.45, r: 50, left: 1, dmg: f.dmg, from: {x: f.x, y: f.y}}); }
       f.puff = Math.max(0, (f.puff || 0) - dt * 2.5);
     } else if (f.kind === 'wisp') { const s = Math.sin(f.age * 5) * 0.7; wx = ux - uy * s; wy = uy + ux * s; }
     if (f.kind !== 'wisp') { const [gx, gy] = land.slope(f.x, f.y); v *= 1 - Math.max(-0.35, Math.min(0.62, (gx * wx + gy * wy) * 1.5)); if (land.wet(f.x, f.y, MUD) > 0.4) v *= 0.4; }
@@ -692,19 +693,34 @@ function stepFoes(run, dt) {
 export function spit(run, x, y, a, v, dmg, more = {}) {
   if (run.spit.length < 160) run.spit.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 9, life: 3.4, age: 0, dmg, ...more});
 }
+// Haetae turns what is thrown at it away with its scales while it charges, or while it stands as stone. Each one wears it down.
+const shielded = run => run.hero.kind === 'haetae' && run.hero.body > 0.5 && (run.hero.v > RUN * run.stat.speed * 1.05 || run.arms[0].big && run.hero.v < 60);
+function turnAway(run, a, dmg) {
+  const h = run.hero, sig = run.arms[0];
+  h.body = Math.max(0.45, h.body - 0.04);
+  shoot(run, {kind: 'chip', x: h.x, y: h.y, a, v: 520, life: 0.8, r: 12, dmg: dmg + sig.dmg * 2, src: 'shard', pierce: 3, push: 80});
+  run.events.push({t: 'block', x: h.x, y: h.y});
+}
+// Water that is on its way down. The patch on the ground has been filling all the while.
+function stepFalls(run, dt) {
+  const h = run.hero;
+  for (let i = run.falls.length - 1; i >= 0; i--) {
+    const w = run.falls[i];
+    if ((w.left -= dt) > 0) continue;
+    run.falls.splice(i, 1);
+    run.events.push({t: 'splash', x: w.x, y: w.y, r: w.r});
+    if (h.z - run.land.height(h.x, h.y) > 44 || Math.hypot(w.x - h.x, w.y - h.y) > w.r) continue;
+    if (shielded(run)) turnAway(run, Math.atan2(w.from.y - h.y, w.from.x - h.x), w.dmg); else wound(run, w.dmg, '물귀신의 물벼락');
+  }
+}
 function stepSpit(run, dt) {
-  const h = run.hero, up = h.z - run.land.height(h.x, h.y), sig = run.arms[0];
-  // Haetae turns shots away with its scales while it charges, or while it stands as stone. Each one wears it down.
-  const shield = h.kind === 'haetae' && (h.v > RUN * run.stat.speed * 1.05 || sig.big && h.v < 60);
+  const h = run.hero, up = h.z - run.land.height(h.x, h.y);
   for (let i = run.spit.length - 1; i >= 0; i--) {
     const s = run.spit[i];
     s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt;
     const hit = up < 44 && Math.hypot(s.x - h.x, s.y - h.y) < s.r + 11;
-    if (hit && shield && h.body > 0.5) {
-      h.body = Math.max(0.45, h.body - 0.04);
-      shoot(run, {kind: 'chip', x: h.x, y: h.y, a: Math.atan2(-s.vy, -s.vx), v: 520, life: 0.8, r: 12, dmg: s.dmg + sig.dmg * 2, src: 'shard', pierce: 3, push: 80});
-      run.events.push({t: 'block', x: h.x, y: h.y});
-    } else if (hit) wound(run, s.dmg, s.from || '물귀신의 물벼락');
+    if (hit && shielded(run)) turnAway(run, Math.atan2(-s.vy, -s.vx), s.dmg);
+    else if (hit) wound(run, s.dmg, s.from || '강철이의 불길');
     if (hit || (s.life -= dt) < 0) run.spit.splice(i, 1);
   }
 }
@@ -814,6 +830,7 @@ export function step(run, input, dt = STEP) {
   stepBlasts(run, dt);
   stepFoes(run, dt);
   stepSpit(run, dt);
+  stepFalls(run, dt);
   stepRings(run, dt);
   gather(run, dt);
   visit(run, dt);

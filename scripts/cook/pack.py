@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 HEROES = ('dokkaebi', 'haetae', 'rabbit', 'sangmo')
 # name: (foot above the bottom edge, pixels per unit); must match bake.py
-FOES = {'crowd': (40, 140), 'brute': (60, 140), 'drowned': (45, 140), 'wisp': (16, 140), 'gloom': (72, 140), 'serpent3': (170, 125), 'serpent2': (170, 125), 'serpent1': (170, 125)}
+FOES = {'crowd': (40, 140), 'brute': (60, 140), 'drowned': (45, 140), 'wisp': (36, 140), 'gloom': (72, 140), 'serpent3': (170, 125), 'serpent2': (170, 125), 'serpent1': (170, 125)}
 PROPS = {'mat': (262, 138), 'spring': (110, 140), 'house': (190, 132), 'sotdae': (70, 130), 'lantern': (100, 140), 'ginkgo': (210, 132), 'jangseung': (100, 140), 'scarecrow': (90, 140), 'cairn': (100, 140), 'reed': (70, 140), 'rock': (75, 140), 'jar': (90, 150), 'jar-open': (95, 150), 'peddler': (140, 150), 'shrine': (200, 132), 'mortar': (95, 150), 'well': (110, 150), 'dolmen': (220, 145), 'dolmen-open': (220, 145)}
 BITS = ('orb0', 'orb1', 'orb2', 'orb3', 'orb4', 'coin', 'scoop', 'spark', 'chip', 'cake', 'ink', 'flyer', 'drip', 'spit', 'shard', 'kitelet', 'arrow', 'persimmon')
 BIT_SCALE = {'kitelet': 150, 'arrow': 150}  # the rest are baked at 90; must match ROOM in bits.py
