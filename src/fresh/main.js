@@ -3,7 +3,8 @@ import {openStage} from './view/stage.js';
 import {paper} from './ui.js';
 import {listen} from './input.js';
 import {hear, mute, rest, scene, wake} from './sound.js';
-import {load, save} from './save.js';
+import {load, save as write} from './save.js';
+import {ease} from './ease.js';
 import {banish, choose, deal, finish, late, newRun, redraw, step, OPENS, STEP} from './rules/run.js';
 import {about, freeze, thaw} from './rules/keep.js';
 import {isOpen, settle, terms} from './rules/ledger.js';
@@ -13,47 +14,70 @@ import {HEROES} from './rules/heroes.js';
 import {RELICS} from './rules/goods.js';
 import {TALS} from './rules/masks.js';
 
-const kept = load(), art = await loadArt(kept.hero), stage = openStage(document.querySelector('#stage'), art), ui = paper(art, () => callCard()), input = listen(document.querySelector('#pad'), ui.jump);
+// When there is no game to show, say why and offer the one thing that may help.
+function sorry(why, what) {
+  document.querySelector('#menu').innerHTML = `<div class="sorry"><h1>${why}</h1><p>${what}</p><button class="go">다시 열기</button></div>`;
+  document.querySelector('.sorry button').onclick = () => location.reload();
+  document.body.classList.add('ready');
+}
+const kept = load(), canvas = document.querySelector('#stage');
+const art = await loadArt(kept.hero).catch(e => { sorry('그림을 다 받지 못했어요', '인터넷이 이어져 있는지 보고 다시 열어 주세요.'); throw e; });
+let stage;
+try { stage = openStage(canvas, art); } catch (e) { sorry('이 기기에서는 그림을 그릴 수 없어요', '브라우저를 최신으로 올리거나, 설정에서 하드웨어 가속을 켜 주세요.'); throw e; }
+const ui = paper(art, () => callCard()), input = listen(document.querySelector('#pad'), ui.jump), smooth = ease(k => { art.quality = k; stage.size(); });
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let run = null, playing = false, held = false, acc = 0, last = 0, freezing = 0, slow = 0, slowTo = 1, wait = 0, filed = 0, before = 0, seen = null;
+let run = null, playing = false, held = false, acc = 0, last = 0, freezing = 0, slow = 0, slowTo = 1, wait = 0, filed = 0, seen = null, lost = false, warned = false;
 document.body.classList.toggle('touch', touch);
-const suit = () => { mute(kept.mute); stage.still(kept.still || calm, kept.dim || calm); document.body.classList.toggle('big', kept.big); };
+// Told once when nothing can be written down: a full disk, or a window that keeps no records.
+const save = v => { if (write(v) || warned) return; warned = true; ui.tell('이 창에서는 기록이 남지 않아요. 닫으면 처음부터예요'); };
+// What the device asks for is where the switches start; after that they are yours.
+kept.still ??= calm; kept.dim ??= calm;
+const suit = () => { mute(kept.mute); stage.still(kept.still, kept.dim); document.body.classList.toggle('big', kept.big); };
 suit();
 
 // ---- the yard
 const front = () => ui.front(kept, yardDo, about(kept.half));
+let from = null; // the button a paper in the yard was opened with
 function menu() {
   playing = false; input.on = false; input.clear();
-  ui.close(); ui.hud.hidden = true;
+  ui.close(); ui.hush(); ui.hud.hidden = true;
   scene('menu');
   front();
 }
-const pickHero = id => { wake(); hear('tick'); kept.hero = id; save(kept); front(); loadHero(id); };
-const shutPaper = () => { ui.close(); document.querySelector(`[data-hero=${kept.hero}]`).focus({preventScroll: true}); };
+const pickHero = id => { wake(); hear('tick'); kept.hero = id; save(kept); front(); loadHero(id).catch(() => {}); };
+const shutPaper = () => { ui.close(); (from?.isConnected ? from : document.querySelector(`[data-hero=${kept.hero}]`)).focus({preventScroll: true}); };
+const unfold = show => { from = document.activeElement?.closest('button'); show(); };
 const FLIPS = ['mute', 'still', 'dim', 'big'];
 const knob = i => {
   if (i === null) return shutPaper();
   kept[FLIPS[i]] = !kept[FLIPS[i]]; wake(); suit(); save(kept); ui.knobs(kept, knob);
   ui.sheet.querySelector(`[data-i="${i}"]`).focus({preventScroll: true});
 };
-const reads = what => () => { hear('tick'); kept.news[what] = 0; save(kept); front(); ui[what](kept, shutPaper); };
+const reads = what => () => { hear('tick'); kept.news[what] = 0; save(kept); front(); unfold(() => ui[what](kept, shutPaper)); };
 const climb = d => () => { hear('tick'); kept.climb += d; save(kept); front(); };
 // Off they run, and the hills are there before the feet have left the screen.
 async function leave(half) {
   if (ui.menu.classList.contains('leave')) return;
   wake(); hear('jump'); ui.leave();
-  await Promise.all([loadHero(kept.hero), new Promise(ok => setTimeout(ok, calm ? 0 : 430))]);
+  try { await Promise.all([loadHero(kept.hero), new Promise(ok => setTimeout(ok, calm ? 0 : 430))]); }
+  catch { ui.menu.classList.remove('leave'); return ui.tell('그림을 받지 못했어요. 잠시 뒤에 다시 눌러 주세요'); }
   start(half);
+}
+// A new night wipes the one put away, so that is asked first.
+function anew() {
+  const half = about(kept.half);
+  if (!half) return leave(null);
+  unfold(() => ui.sure(kept, half, i => { if (i === null) return shutPaper(); ui.close(); if (i) return leave(null); kept.hero = half.hero; save(kept); front(); leave(kept.half); }));
 }
 const yardDo = {
   hero: pickHero, ledger: reads('ledger'), hoard: reads('hoard'), easier: climb(-1), harder: climb(1),
-  about: () => { hear('tick'); ui.about(kept, shutPaper); },
-  knobs: () => { hear('tick'); ui.knobs(kept, knob); },
+  about: () => { hear('tick'); unfold(() => ui.about(kept, shutPaper)); },
+  knobs: () => { hear('tick'); unfold(() => ui.knobs(kept, knob)); },
   ring: () => { wake(); hear('block'); },
   poke: () => { wake(); hear('hop', 1); },
   no: () => { wake(); hear('no'); },
-  go: () => leave(kept.half?.hero.kind === kept.hero ? kept.half : null),
-  other: () => { if (kept.half?.hero.kind === kept.hero) return leave(null); kept.hero = kept.half.hero.kind; save(kept); front(); leave(kept.half); },
+  go: () => { if (kept.half?.hero.kind === kept.hero) leave(kept.half); else anew(); },
+  other: () => { if (kept.half?.hero.kind === kept.hero) return anew(); kept.hero = kept.half.hero.kind; save(kept); front(); leave(kept.half); },
 };
 addEventListener('keydown', e => {
   if (ui.menu.hidden || !ui.sheet.hidden || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -67,17 +91,21 @@ async function start(half) {
   wake();
   hear('pick');
   await loadHero(kept.hero);
-  run = half && thaw(half) || newRun({hero: kept.hero, seed: (Math.random() * 2 ** 31) | 0, pass: Math.min(kept.climb, kept.pass, 5), ...terms(kept.book)});
-  before = kept.most[kept.hero] || 0; filed = run.clock;
-  seen = {moved: 0, hops: 0, slid: 0, heat: 0, chant: 0, chain: 0};
+  const same = half && thaw(half);
+  run = same || newRun({hero: kept.hero, seed: (Math.random() * 2 ** 31) | 0, pass: Math.min(kept.climb, kept.pass, 5), ...terms(kept.book)});
+  // The best before tonight, kept with the run: it has to be known even if the night is put away and finished another day.
+  run.was ??= kept.most[kept.hero] || 0; filed = run.clock;
+  seen = {moved: 0, hops: 0, slid: 0, heat: 0, chant: 0, chain: 0, told: {}};
   stage.lay(run);
   ui.forget(); ui.close(); ui.hush(); ui.menu.hidden = true; ui.hud.hidden = false;
   document.body.classList.remove('arrive'); void document.body.offsetWidth; document.body.classList.add('arrive');
   document.querySelector('meta[name=theme-color]').content = '#0c1a20';
   playing = true; held = false; freezing = slow = acc = wait = 0; shown = null;
-  input.clear(); input.on = true;
+  input.clear(); input.on = true; smooth.fresh();
   document.activeElement?.blur();
-  if (half) pause();
+  if (same) return pause();
+  ui.enter(TOWNS[0].name, '고을 셋을 넘어 강철이를 잡아요', true);
+  if (half) ui.say('접어 둔 판을 열지 못해 새로 벌였어요');
 }
 // Everything worth keeping goes into the book as the night goes, so a phone that dies loses a few seconds and nothing else.
 function file(done) {
@@ -95,42 +123,52 @@ function pause() {
   if (!playing || held || run.menu || run.over) return;
   held = true; input.on = false; input.clear();
   file(false);
-  const again = () => { suit(); save(kept); ui.pause(run, kept, on); };
+  const again = i => { suit(); save(kept); ui.pause(run, kept, on); ui.sheet.querySelector(`[data-i="${i}"]`).focus({preventScroll: true}); };
   const on = [
-    () => { ui.close(); held = false; input.on = true; },
+    () => { if (lost) return location.reload(); ui.close(); held = false; input.clear(); input.on = true; },
     // Going home after winning ends the night; going home before that only puts it away.
     () => { held = false; if (run.won && run.stay) { ui.close(); finish(run); } else menu(); },
-    () => { kept.mute = !kept.mute; again(); }, () => { kept.still = !kept.still; again(); },
+    () => { kept.mute = !kept.mute; again(2); }, () => { kept.still = !kept.still; again(3); },
   ];
   ui.pause(run, kept, on);
 }
-ui.pauseButton.addEventListener('click', pause);
+ui.onPause(pause);
 function callCard() { if (playing && !held && !run.menu && !run.over) deal(run); }
 addEventListener('keydown', e => {
   if (e.code === 'KeyE' && !e.repeat) return callCard();
-  if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+  if (e.code !== 'Escape' && e.code !== 'KeyP' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (held) ui.sheet.querySelector('[data-i="0"]')?.click(); else if (!ui.menu.hidden && !ui.sheet.hidden) shutPaper(); else pause();
 });
 document.addEventListener('visibilitychange', () => { rest(document.hidden); if (document.hidden) { if (playing && run.menu && !run.over) file(false); pause(); } });
 addEventListener('pagehide', () => { if (playing && !run.over) file(false); });
+addEventListener('blur', pause);
+// A phone call or another tab can stop the sound for good; the next touch brings it back.
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, {capture: true, passive: true});
+// The picture can be taken away while the rules go on. Wait, then draw everything again; the night itself is safe.
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; pause(); setTimeout(() => { if (!lost) return; if (playing && !run.over) file(false); location.reload(); }, 4000); });
+canvas.addEventListener('webglcontextrestored', () => { stage = openStage(canvas, art); lost = false; suit(); if (run) stage.lay(run); });
 addEventListener('resize', () => stage.size());
 document.addEventListener('contextmenu', e => { if (playing) e.preventDefault(); });
-document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('gesturestart', e => { if (playing && ui.sheet.hidden) e.preventDefault(); });
 
 // ---- what the night says back
+// Nobody shouts across the field while a lord is up: what he is about to do has to be seen.
+const facing = () => run.boss && !run.boss.dead;
 const buzz = ms => { if (!kept.still) navigator.vibrate?.(ms); };
 const stop = s => { freezing = Math.max(freezing, s); }, drag = (s, to) => { slow = s; slowTo = to; };
 const SIGN = {mite: '붉은 줄이 차기 전에 비켜요', thief: '8초 안에 머리 셋을 베어야 다시 안 붙어요', drake: '똬리가 셋이에요. 하나씩 풀어요'};
 const TURN = {mite: ['붉은 불을 뿜어요. 부채꼴 밖으로 나가요', '붉은 불을 뿜어요. 부채꼴 밖으로 나가요'], drake: ['지나는 자리가 타올라요', '하늘로 날아올라요. 땅에 비친 그늘을 봐요']};
-const HABIT = {brute: '줄이 차는 순간 비켜요. 돌에 박으면 어지러워해요', gloom: '빛이 닿으면 작아져요. 초롱 곁에서 싸워요', bulga: '쇠를 먹고 자라요. 부채꼴 밖으로 나가요', yagwang: '엽전을 훔쳐 달아나요. 쫓아가면 다 돌려받아요'};
+const HABIT = {brute: '줄이 차는 순간 비켜요. 돌에 박으면 어지러워해요', gloom: '올려다볼수록 커져요. 멀어졌다가 작을 때 때려요', bulga: '쇠를 먹고 자라요. 부채꼴 밖으로 나가요', yagwang: '엽전을 훔쳐 달아나요. 쫓아가면 다 돌려받아요'};
 const MEET = {fox: '구미호가 구슬을 되찾으러 와요', reaper: '명부를 펼치자 저승사자가 와요'}, FRIEND = {toad: '두꺼비가 독을 막아 주기로 했어요', captive: '풀려난 이가 두목 앞에서 돕기로 했어요'};
 function answer(events) {
   let fallen = 0;
   for (const e of events) switch (e.t) {
     case 'hit': hear(e.crit ? 'crit' : 'hit'); break;
     case 'fall': if (e.stone) hear('crack'); else fallen++; break;
+    case 'glance': hear('glance'); break;
     case 'hop': hear('hop', e.chain); seen.hops++; break;
-    case 'box': case 'open': hear('open'); break;
+    case 'box': case 'lid': hear('lid'); break;
+    case 'open': hear('open'); break;
     case 'heal': case 'scoop': case 'freeze': hear('heal'); break;
     case 'lamp': hear('lamp'); if (e.fast) { buzz(12); if (!kept.learned.fast) { kept.learned.fast = 1; save(kept); } } break;
     case 'crock': hear('crock'); buzz(8); break;
@@ -148,7 +186,7 @@ function answer(events) {
     case 'omen': hear('omen'); ui.say('대장이 오고 있어요'); break;
     case 'chief': hear('chief'); buzz(30); ui.enter(NAMED[e.id], HABIT[e.id]); break;
     case 'daze': hear('daze'); stop(0.06); break;
-    case 'steal': hear('steal'); ui.say(`엽전 ${e.n}닢을 훔쳤어요. 달아나기 전에 잡아요`); break;
+    case 'steal': hear('steal'); ui.say(`엽전 ${e.n.toLocaleString('ko-KR')}닢을 훔쳤어요. 달아나기 전에 잡아요`); break;
     case 'mask': hear('mask'); ui.call(TALS[e.id].name, '10초 동안 세 배로 세져요'); break;
     case 'gold': hear('gold'); ui.say(`${TALS[e.id].name}이 금탈이 됐어요`); break;
     case 'boss': hear('boss'); ui.call(NAMED[e.id], SIGN[e.id]); drag(0.8, 0.4); break;
@@ -171,13 +209,24 @@ function answer(events) {
     case 'veil': hear('fold'); break;
     case 'knell': case 'readout': hear(e.t); buzz(50); stop(0.06); break;
     case 'grow': hear('grow'); ui.grow(run.arms.find(a => a.id === e.id)); drag(1, 0.3); break;
-    case 'joy': hear('gong'); ui.chant('한바탕', true); buzz(30); break;
-    case 'over': slow = 1.2; slowTo = 0.25; wait = e.won ? 0.5 : 1.3; hear(e.won ? 'met' : 'lose'); break;
+    case 'joy': hear('gong'); if (!facing()) ui.chant('한바탕', true); buzz(30); break;
+    // Written down now, not when the paper comes up: closing the game does not undo a fall.
+    case 'over': file(true); slow = 1.2; slowTo = 0.25; wait = e.won ? 0.5 : 1.3; hear(e.won ? 'met' : 'lose'); break;
     default: hear(e.t);
   }
   // Ten falls make one sound, and the more there are the higher it rings.
   if (fallen) hear('fall', Math.min(1, fallen / 10 + run.pace / 500));
 }
+const LESSONS = [
+  ['move', L => !L.move, touch ? '왼쪽 화면을 끌어서 달려요' : 'WASD나 방향키로 달려요'],
+  ['road', L => !L.road && run.beaten && run.way2, '홍살문을 지나면 다음 고을이에요'],
+  ['stone', L => !L.stone && run.t > OPENS && !run.boss && !run.beaten && !run.foes.some(f => f.chief), '고인돌이 열렸어요. 준비됐으면 곁에 서서 두목을 불러내요'],
+  ['jar', () => run.t < 90 && run.land.places.some(p => p.first && !p.used), '노란 화살표를 따라가면 공짜 항아리가 있어요'],
+  ['hop', L => !L.hop, `${touch ? '뛰기' : '스페이스'}로 뛰고, 내려앉는 순간 또 뛰면 빨라지고 세져요`],
+  ['slide', L => !L.slide && run.clock > 14, `${touch ? '뛰기를' : '스페이스를'} 누르고 있으면 미끄러져요`],
+  ['fast', L => !L.fast && run.tally.lamps > 1 && run.tally.lamps < 8, '빠르게 달려서 초롱을 켜면 엽전이 더 나와요'],
+  ['chain', L => !L.chain && run.chain.all && !run.boss, '꼬리물기가 찰수록 쓰러진 귀신이 옆 귀신을 더 자주 데려가요'],
+];
 // Short lessons, each gone for good once done.
 function teach() {
   const L = kept.learned, h = run.hero;
@@ -191,23 +240,23 @@ function teach() {
   if (!L.road && run.town) { L.road = 1; save(kept); }
   // The crowd calls out as spirits rise, never while it is already roaring.
   const lift = run.heat > 0.72 ? 3 : run.heat > 0.48 ? 2 : run.heat > 0.24 ? 1 : 0;
-  if (lift > seen.heat && run.clock > seen.chant) { ui.chant(['얼씨구', '지화자', '좋다'][lift - 1]); hear('chant', lift); seen.chant = run.clock + 5; }
+  if (lift > seen.heat && run.clock > seen.chant && !facing()) { ui.chant(['얼씨구', '지화자', '좋다'][lift - 1]); hear('chant', lift); seen.chant = run.clock + 5; }
   seen.heat = lift;
-  ui.hint(!L.move ? touch ? '왼쪽 화면을 끌어서 달려요' : 'WASD나 방향키로 달려요'
-    : !L.hop ? `${touch ? '뛰기' : '스페이스'}로 뛰고, 내려앉는 순간 또 뛰면 빨라지고 세져요`
-    : !L.slide ? `${touch ? '뛰기를' : '스페이스를'} 누르고 있으면 미끄러져요`
-    : run.t < 60 && run.land.places.some(p => p.first && !p.used) ? '화살표를 따라가면 공짜 항아리가 있어요'
-    : !L.fast && run.tally.lamps > 1 && run.tally.lamps < 8 ? '빠르게 달려서 초롱을 켜면 엽전이 더 나와요'
-    : !L.chain && run.chain.all && !run.boss ? '왼쪽 위 막대가 차오를수록 쓰러진 귀신이 옆 귀신을 더 자주 데려가요'
-    : !L.stone && run.t > OPENS && run.t < OPENS + 60 && !run.foes.some(f => f.chief) ? '고인돌이 열렸어요. 준비됐으면 두목을 불러내요'
-    : !L.road && run.beaten && run.way2 && run.t < CHIEFS[2] + 300 ? '홍살문을 지나면 다음 고을이에요' : '');
+  // One at a time, the one that matters most first. Each has eight seconds, and one more go later if it was not taken up.
+  const now = LESSONS.find(([id, on]) => on(L) && (seen.told[id] ??= {left: 8, goes: 2, from: 0}, seen.told[id].from <= run.clock));
+  if (now) { const t = seen.told[now[0]]; if (now[0] !== 'move' && (t.left -= STEP) <= 0) { t.left = 8; t.from = --t.goes ? run.clock + 45 : Infinity; } }
+  ui.hint(now ? now[2] : '');
 }
 
-let shown = null, slowFrames = 0, frames = 0;
+let shown = null;
+// A plain treasure does not stop the night: it is yours, it says what it is at the side, and you run on. The first jar, and anything finer you have not met, still opens a paper.
+const plain = m => m.kind === 'box' && run.jars > 1 && (!RELICS[m.id].grade || RELICS[m.id].grade === 1 && (kept.seen[m.id] || run.relics[m.id] > (m.twin ? 2 : 1)));
+function skim() { while (run.menu && plain(run.menu)) { const m = run.menu; choose(run, null); ui.found(run, m); hear('prize', RELICS[m.id].grade); } }
 // A paper that stops the game, and every way of answering it.
 function ask() {
   const now = run.menu;
   shown = now; input.on = false; input.clear(); acc = 0;
+  if (now.kind === 'box') hear('prize', RELICS[now.id].grade);
   const after = () => { if (run.menu === now && !run.over) return ui.show(run, pick, on); if (!run.menu) { ui.close(); input.clear(); input.on = !run.over; shown = null; } };
   const pick = i => { if (run.menu !== now) return; hear('pick'); choose(run, i); after(); };
   const on = {
@@ -219,38 +268,39 @@ function ask() {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  const real = Math.min(0.05, (now - last) / 1000 || 0);
+  const since = (now - last) / 1000 || 0, real = Math.min(0.05, since);
   last = now;
-  if (!run || !playing) return;
-  // Step down the picture, never the rules, when a device cannot keep up.
-  if (!run.menu && !held && !document.hidden) { frames++; if (real > 0.024) slowFrames++; if (frames >= 150) { if (slowFrames > 70 && art.quality > 0.55) { art.quality *= 0.8; stage.size(); } frames = slowFrames = 0; } }
+  if (!run || !playing || lost) return;
+  if (!run.menu && !held && !document.hidden) smooth.frame(Math.min(0.25, since));
   const stopped = held || run.menu;
   if (!stopped && !run.over) {
     let dt = real;
     if (freezing > 0) { freezing -= real; dt = 0; }
     if (slow > 0) { slow -= real; dt *= slowTo; }
     acc += dt;
-    while (acc >= STEP && !run.menu && !run.over) { acc -= STEP; step(run, input.read()); teach(); }
+    while (acc >= STEP && !run.menu && !run.over) { acc -= STEP; step(run, input.read()); teach(); if (run.menu) skim(); }
     if (run.clock > filed + 20) file(false);
   }
-  if (run.events.length) { const heard = run.events.splice(0); stage.react(heard); answer(heard); }
+  if (run.events.length) { const heard = run.events.splice(0); answer(heard); stage.react(heard); }
   if (run.menu && run.menu !== shown) ask();
+  // Answered before it is shown and settled before anything is drawn, so that nothing wrong with the picture could ever keep a night from ending.
+  if (run.over && (wait -= real) <= 0) {
+    playing = false; input.on = false;
+    ui.hud.hidden = true; ui.hint(''); ui.hush();
+    scene('menu');
+    ui.receipt(run, kept, run.was, run.unlocked, [() => start(), menu]);
+    if (run.unlocked.length) hear('gold');
+    hear('print');
+    return;
+  }
   const lord = run.boss && !run.boss.dead ? run.boss : null;
   scene(run.won ? 'rain' : lord ? lord.sky ? 'sky' : lord.id : 'run', Math.min(1, run.heat * 0.75 + run.foes.length / 900 + (late(run) ? 0.2 : 0)), {caught: !!run.burst, chief: run.foes.some(f => f.chief), hold: !!stopped});
   stage.draw(stopped ? 0 : run.over ? real * 0.35 : real * (slow > 0 ? slowTo : 1) * (freezing > 0 ? 0.15 : 1), !!run.menu);
   ui.label(run, stage, input.stick, kept);
-  if (run.over && (wait -= real) <= 0) {
-    playing = false; input.on = false;
-    ui.hud.hidden = true; ui.hint(''); ui.hush();
-    file(true);
-    ui.receipt(run, kept, before, run.unlocked, [() => start(), menu]);
-    if (run.unlocked.length) hear('gold');
-    hear('print');
-  }
 }
 requestAnimationFrame(frame);
 menu();
 document.body.classList.add('ready');
 // The first cards should not pop in one picture at a time.
 setTimeout(() => ['ember', 'drum', 'syrup', 'jegi', 'kite', 'brush', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes', 'club', 'scale', 'ricecake', 'streamer', 'bead', 'roll', 'rocket', 'bolt', 'rope', 'tteok', 'coins', 'thorn'].forEach(id => { new Image().src = icon(id); }), 800);
-export const yard = {get run() { return run; }, stage, start, kept};
+export const yard = {get run() { return run; }, get stage() { return stage; }, start, kept};

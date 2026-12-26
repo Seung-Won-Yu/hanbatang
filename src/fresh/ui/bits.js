@@ -11,6 +11,13 @@ const shut = word => { const c = word.charCodeAt(word.length - 1) - 0xac00; retu
 // 을 after a closed syllable, 를 after an open one; and 이 or 가 the same way.
 export const them = word => word + (shut(word) ? '을' : '를');
 export const they = word => word + (shut(word) ? '이' : '가');
+// A button that also answers a second finger while the first is still on the stick, which a click does not.
+export const press = (el, act) => {
+  let by = null;
+  el.addEventListener('pointerdown', e => { if (!e.button) by = e.pointerId; });
+  el.addEventListener('pointerup', e => { if (e.pointerId !== by) return; by = null; if (el.contains(document.elementFromPoint(e.clientX, e.clientY))) act(); });
+  el.addEventListener('click', e => { if (!e.detail) act(); });
+};
 export const mark = way => `<i class="way" style="--c:${WAYS[way].colour}">${WAYS[way].name}</i>`;
 // A chain treasure says how it spreads; the rest say how much of what.
 export const does = id => { const f = RELICS[id]; return f.grade === 2 ? WAYS[f.way].line : f.say; };

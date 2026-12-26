@@ -1,6 +1,6 @@
 // The four leaders. Each comes with one habit, shows it on the ground first, and has a moment when it can be hit for double.
 import {sap} from './run.js';
-import {hatch, edge, bite, clampIn} from './foes.js';
+import {hatch, edge, bite, blow, clampIn} from './foes.js';
 import {foretell} from './signs.js';
 import {CHIEFS, LAST, TOWNS, along} from './towns.js';
 import {boxPrice, scatter} from './village.js';
@@ -19,7 +19,7 @@ export function plan(run) {
 // What a leader can take is what a fair hand deals to one ghost in so many seconds by now. Past the sixth minute it goes on rising.
 export const chiefHp = run => { const t = Math.max(CHIEFS[0], run.t), past = Math.max(0, (t - CHIEFS[2]) / 60); return along(TOWNS[run.town].might, Math.min(t, CHIEFS[2])) * 14 * (run.won ? 1.5 : 1.2) ** past * (1 + run.curse * 0.25) * (1 + run.pass * 0.12); };
 export function chief(run, kind, x, y, more = {}) {
-  return hatch(run, kind, x, y, {hp: chiefHp(run) * (kind === 'yagwang' ? 0.45 : 1), chief: true, elite: true, dmg: bite(run) * 4, ate: 0, girth: 0, lean: chiefHp(run), mild: kind === 'yagwang', wait: 1.6, ...more});
+  return hatch(run, kind, x, y, {hp: chiefHp(run) * (kind === 'yagwang' ? 0.45 : 1), chief: true, elite: true, dmg: blow(run) * 0.6, ate: 0, girth: 0, lean: chiefHp(run), mild: kind === 'yagwang', wait: 1.6, ...more});
 }
 export function callChiefs(run) {
   const due = CHIEFS[run.called] ?? Infinity;
@@ -56,7 +56,7 @@ const DO = {
   gloom(run, f, dt, d, go) {
     const inside = d < AURA + f.r * 0.4;
     f.girth = Math.max(0, Math.min(1, f.girth + dt * (inside ? 0.1 * (run.pass > 1 ? 2 : 1) : -0.09)));
-    f.r = 29 + 43 * f.girth; f.dmg = bite(run) * (3 + 3 * f.girth); f.soft = f.girth < 0.25 ? 2 : 1;
+    f.r = 29 + 43 * f.girth; f.dmg = blow(run) * (0.45 + 0.45 * f.girth); f.soft = f.girth < 0.25 ? 2 : 1;
     if (inside && run.hero.z - run.land.height(run.hero.x, run.hero.y) < 60) sap(run, bite(run) * 0.55 * (1 + f.girth) * dt, '어둑시니의 그늘');
     go.v *= 1.15 - f.girth * 0.35;
   },

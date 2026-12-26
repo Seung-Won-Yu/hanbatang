@@ -3,7 +3,7 @@
 let ac, master, music, fx, warn, under, noise, air = {}, muted = false, next = 0, beat = 0, heat = 0, now = {mood: 'menu'}, last = {};
 const LOUD = {menu: 0.72, run: 0.46, chief: 0.26, hold: 0.18};
 export function wake() {
-  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  if (ac) { if (ac.state !== 'running' && ac.state !== 'closed') ac.resume(); return; }
   const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
   if (!AC) return;
   ac = new AC();
@@ -133,7 +133,7 @@ function play(t, i, len, J) {
 // ---- noises
 const SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24];
 let run = 0, runAt = 0;
-const GAP = {hit: 0.045, fall: 0.083, orb: 0.028, puff: 0.05, splash: 0.05, fire: 0.07, coin: 0.04, blast: 0.05, rocket: 0.09, bolt: 0.08, rope: 0.14, tteok: 0.12, coins: 0.08, thorn: 0.08, grind: 0.3, warn: 0.3, charm: 0.09, tag: 0.05, foxfire: 0.07, count: 0.1, eat: 0.12, regrow: 0.2, boulder: 0.1, sap: 0.7};
+const GAP = {hit: 0.045, glance: 0.16, fall: 0.083, orb: 0.028, puff: 0.05, splash: 0.05, fire: 0.07, coin: 0.04, blast: 0.05, rocket: 0.09, bolt: 0.08, rope: 0.14, tteok: 0.12, coins: 0.08, thorn: 0.08, dokkaebi: 0.12, haetae: 0.09, rabbit: 0.12, sangmo: 0.16, fox: 0.09, reaper: 0.16, grind: 0.3, warn: 0.3, charm: 0.09, tag: 0.05, foxfire: 0.07, count: 0.1, eat: 0.12, regrow: 0.2, boulder: 0.1, sap: 0.7};
 export function hear(name, v = 0) {
   if (!ac || ac.state !== 'running' || muted) return;
   const t = ac.currentTime, gap = GAP[name] || 0;
@@ -146,6 +146,7 @@ export function hear(name, v = 0) {
     case 'omen': [0, 0.55].forEach(d => tone(warn, t + d, 73, 0.6, 0.5, {to: 69, a: 0.05})); hiss(warn, t, 1.2, 0.10, {f: 260, to: 520, a: 0.4}); break;
     case 'chief': [0, 0.8].forEach((d, i) => [1, 1.006, 1.98, 2.9].forEach((m, k) => tone(warn, t + d, (92 - i * 8) * m, 2.2 / (1 + k * 0.4), 0.34 / (1 + k * 0.7), {a: 0.02}))); break;
     case 'hit': hiss(o, t, 0.045, 0.10, {f: 1500 * r}); break;
+    case 'glance': tone(o, t, 2100 * r, 0.10, 0.07, {type: 'triangle'}); tone(o, t, 3170 * r, 0.06, 0.04); break;
     case 'crit': tone(o, t, 1500 * r, 0.07, 0.10, {type: 'triangle', to: 700}); hiss(o, t, 0.06, 0.14, {f: 2600}); break;
     case 'fall': tone(o, t, 240 * r * (1 + v * 0.9), 0.09, 0.15 + v * 0.05, {to: 90 * (1 + v)}); hiss(o, t, 0.08, 0.12, {f: 700 * r * (1 + v), to: 300}); break;
     case 'jump': tone(o, t, 260, 0.13, 0.16, {to: 560}); break;
@@ -167,6 +168,17 @@ export function hear(name, v = 0) {
     case 'level': [0, 3, 7, 12].forEach((n, i) => pluck(o, t + i * 0.055, 69 + n, 0.5, 0.9)); jing(o, t, 0.4); break;
     case 'pick': deok(o, t, 0.8); kung(o, t + 0.08, 0.7); pluck(o, t + 0.08, 76, 0.3, 0.6); break;
     case 'open': tone(o, t, 330, 0.10, 0.22, {type: 'triangle', to: 180}); hiss(o, t, 0.12, 0.2, {f: 500, to: 1400}); [0, 5, 7, 12].forEach((n, i) => pluck(o, t + 0.12 + i * 0.07, 69 + n, 0.6, 0.8)); break;
+    case 'lid': tone(o, t, 330, 0.10, 0.22, {type: 'triangle', to: 180}); hiss(o, t, 0.12, 0.2, {f: 500, to: 1400}); break;
+    // What was in it, `v` being how fine: paper, wood, a small gong, and for the finest a run of shell before the great one.
+    case 'prize': {
+      if (v === 0) hiss(o, t + 0.06, 0.16, 0.16, {f: 2600, to: 900}); else if (v === 1) deok(o, t + 0.06, 1.1); else if (v === 2) kkwaeng(o, t + 0.06, 1);
+      const at = v === 3 ? 0.42 : 0.1;
+      if (v === 3) for (let i = 0; i < 9; i++) tone(o, t + 0.03 + i * 0.042, 1180 * 2 ** (SCALE[i % 7] / 12) * (i > 6 ? 2 : 1), 0.16, 0.06, {type: 'triangle'});
+      [[0, 7], [0, 5, 12], [0, 5, 7, 12], [0, 4, 7, 12, 16]][v].forEach((n, i) => pluck(o, t + at + i * 0.07, 69 + n, 0.6, 0.8));
+      if (v > 1) jing(o, t + at, v === 3 ? 1.5 : 0.6);
+      if (v === 3) kkwaeng(o, t + at, 1.1);
+      break;
+    }
     // The six ways one ghost takes the next. The faster they go, the higher they ring; `v` is how fast, 0..1.
     case 'rocket': hiss(o, t, 0.10, 0.10, {f: 1800 * r, to: 3600}); hiss(o, t + 0.2, 0.2, 0.17, {f: 560 * r * (1 + v), to: 150}); tone(o, t + 0.2, 120 * (1 + v * 0.6), 0.15, 0.20, {to: 46}); break;
     case 'bolt': hiss(o, t, 0.07, 0.19, {type: 'highpass', f: 3600 * r}); tone(o, t, 1700 * r * (1 + v * 0.7), 0.09, 0.08, {type: 'square', to: 240, cut: 3200}); break;
@@ -174,6 +186,13 @@ export function hear(name, v = 0) {
     case 'tteok': kung(o, t, 0.30 + v * 0.12); hiss(o, t, 0.10, 0.11, {f: 300 * r * (1 + v), to: 110}); break;
     case 'coins': [0, 0.03].forEach((d, i) => tone(o, t + d, (1500 + i * 720) * r * (1 + v * 0.5), 0.10, 0.055, {type: 'triangle'})); break;
     case 'thorn': tone(o, t, 430 * r * (1 + v * 0.8), 0.06, 0.12, {type: 'triangle', to: 900 * (1 + v * 0.8)}); hiss(o, t, 0.05, 0.13, {f: 2300 * r}); break;
+    // And the six heroes' own.
+    case 'dokkaebi': hiss(o, t + 0.05, 0.10, 0.13, {type: 'highpass', f: 2600 * r}); buk(o, t + 0.15, 0.55 + v * 0.2); tone(o, t + 0.15, 150 * r * (1 + v * 0.5), 0.2, 0.22, {to: 48}); break;
+    case 'haetae': hiss(o, t, 0.08, 0.20, {f: 3800 * r, to: 1500}); tone(o, t, 1500 * r * (1 + v * 0.5), 0.11, 0.07, {type: 'triangle', to: 980}); tone(o, t, 170, 0.09, 0.12, {to: 80}); break;
+    case 'rabbit': tone(o, t, 900 * r * (1 + v * 0.4), 0.26, 0.05, {to: 300}); tone(o, t + 0.28, 200 * r * (1 + v * 0.5), 0.10, 0.24, {to: 320}); hiss(o, t + 0.28, 0.06, 0.10, {f: 640 * r}); break;
+    case 'sangmo': tone(o, t, 250 * r * (1 + v * 0.6), 0.22, 0.12, {type: 'sawtooth', to: 760 * (1 + v * 0.4), cut: 1500}); deok(o, t + 0.2, 0.85); break;
+    case 'fox': hiss(o, t, 0.16, 0.13, {f: 1500 * r * (1 + v * 0.5), to: 320}); tone(o, t, 620 * r * (1 + v * 0.6), 0.13, 0.09, {to: 180}); break;
+    case 'reaper': hiss(o, t, 0.05, 0.14, {f: 5200 * r}); tone(o, t, 196 * (1 + v * 0.3), 0.5, 0.13, {to: 185, a: 0.01}); tone(o, t + 0.03, 393 * (1 + v * 0.3), 0.36, 0.06); break;
     case 'bell': [0, 0.06, 0.12].forEach((d, i) => tone(o, t + d, 2100 * (1 + i * 0.13) * r, 0.12, 0.05, {type: 'triangle'})); break;
     case 'grind': hiss(o, t, 0.5, 0.07, {f: 240, to: 330}); break;
     case 'fold': hiss(o, t, 0.20, 0.17, {f: 420, to: 3400}); tone(o, t, 330, 0.18, 0.08, {to: 990}); break;

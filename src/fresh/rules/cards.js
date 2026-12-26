@@ -1,12 +1,13 @@
 // Cards: what is dealt when a level is reached, and what taking one does. A weapon and the skill it goes with ripen together at five.
 import {ARMS, GRADES, RIPE, SKILLS, VOWS} from './goods.js';
+import {HEROES} from './heroes.js';
 import {wears} from './masks.js';
 
 // A place for a weapon opens at these levels, and one for a skill at these.
-export const ARM_AT = [1, 4, 10, 18], SKILL_AT = [2, 6, 12, 20];
+export const ARM_AT = [1, 3, 9, 16], SKILL_AT = [2, 5, 11, 18];
 const places = (at, level) => at.filter(l => level >= l).length;
 export const armRoom = run => Math.min(run.armCap, places(ARM_AT, run.level)), skillRoom = run => places(SKILL_AT, run.level);
-const UP_NAME = {dmg: '피해', n: '평균 개수', size: '크기', rate: '빠르기', last: '지속', bounce: '튕김', burst: '큰 한 방'};
+const UP_NAME = {dmg: '피해', n: '평균 개수', size: '크기', rate: '빠르기', last: '지속', bounce: '튕김'};
 // Quick at first, then steeper: past ten, a crowd that melts is worth less and less to learn from.
 export const need = level => Math.round(5 + level * 5 + level * level * 1.5 + Math.max(0, level - 10) ** 3 * 0.5);
 // When there is nothing left to raise, there is always this.
@@ -26,10 +27,12 @@ export function offers(run) {
     const own = run.skills.find(r => r.id === id), g = grade(run), r = SKILLS[id], add = r.by * g.mul, now = own?.add || 0, show = v => r.unit === '%' ? `+${Math.round(v * 100)}%` : `+${Math.round(v * 10) / 10}`, of = run.arms.find(a => a.mate === id && !a.big);
     return {kind: 'skill', id, name: r.name, line: r.line, grade: g, tag: own ? `${own.lv} → ${own.lv + 1}` : '새 재주', add, mate: own ? null : of?.name, rows: [[r.line, show(now), show(now + add)]]};
   };
-  // One card is always the weapon raised furthest, or the skill it ripens with. A place is kept for that skill.
-  const main = run.arms.filter(a => !a.big).sort((a, b) => b.lv - a.lv)[0], lacks = main && !owns(main.mate);
-  if (main && !list.some(o => o.id === main.id)) { if (lacks && room && may(main.mate) && (main.lv >= RIPE || main.lv > 1 && roll() < 0.4)) list.push(skill(main.mate)()); else if (main.lv < RIPE) list.push(armUp(run, main)); }
-  for (const a of run.arms) if (!list.some(o => o.id === a.id) && a.lv < RIPE) open.push({w: a.sig ? 2.2 : 2, make: () => armUp(run, a)});
+  // One card is always the weapon raised furthest, or the skill it ripens with. The last place of all is kept for that skill.
+  // A weapon whose skill was struck out can never ripen, so it stands behind the ones that can and nothing is kept for it.
+  const free = !!wears(run, 'seonbi'), ends = a => free || owns(a.mate) || may(a.mate);
+  const main = run.arms.filter(a => !a.big && may(a.id)).sort((a, b) => ends(b) - ends(a) || b.lv - a.lv)[0], lacks = main && ends(main) && !free && !owns(main.mate);
+  if (main && !list.some(o => o.id === main.id)) { if (lacks && room && (main.lv >= RIPE || main.lv > 1 && roll() < 0.4)) list.push(skill(main.mate)()); else if (main.lv < RIPE) list.push(armUp(run, main)); }
+  for (const a of run.arms) if (!list.some(o => o.id === a.id) && a.lv < RIPE && may(a.id)) open.push({w: a.sig ? 2.2 : 2, make: () => armUp(run, a)});
   const fresh = id => () => ({kind: 'arm', id, name: ARMS[id].name, c: ARMS[id].c, line: ARMS[id].line, tag: '새 무기', mate: SKILLS[ARMS[id].mate].name, rows: []});
   // An empty place is worth filling: one card always offers to, and a weapon you have only just opened comes first.
   if (run.arms.length < armRoom(run)) {
@@ -37,13 +40,13 @@ export function offers(run) {
     if (one) list.push(fresh(one)());
     for (const id of ids) if (id !== one) open.push({w: 0.9, make: fresh(id)});
   }
-  for (const id of Object.keys(SKILLS)) if (!list.some(o => o.id === id) && (owns(id) ? run.skills.find(r => r.id === id).lv < RIPE : may(id) && room > (lacks && id !== main.mate ? 1 : 0))) open.push({w: owns(id) ? 1.1 : 0.7, make: skill(id)});
+  for (const id of Object.keys(SKILLS)) if (!list.some(o => o.id === id) && may(id) && (owns(id) ? run.skills.find(r => r.id === id).lv < RIPE : room > (lacks && id !== main.mate && run.skills.length === SKILL_AT.length - 1 ? 1 : 0))) open.push({w: owns(id) ? 1.1 : 0.7, make: skill(id)});
   while (list.length < 3 && open.length) {
     const pick = roll.weighted(open, o => o.w);
     open.splice(open.indexOf(pick), 1);
     list.push(pick.make());
   }
-  for (const id of Object.keys(MORE).sort(() => roll() - 0.5)) if (list.length < 3) list.push({kind: 'more', id, name: VOWS[id].name, c: VOWS[id].colour, grade: GRADES[0], tag: '덤', rows: [[VOWS[id].line, '', MORE[id][1]]]});
+  for (const id of Object.keys(MORE).sort(() => roll() - 0.5)) if (list.length < 3 && may(id)) list.push({kind: 'more', id, name: VOWS[id].name, c: VOWS[id].colour, grade: GRADES[0], tag: '덤', rows: [[VOWS[id].line, '', MORE[id][1]]]});
   return list;
 }
 function armUp(run, a) {
@@ -51,7 +54,7 @@ function armUp(run, a) {
   while (rows.length < 2 && keys.length) {
     const k = keys.splice(Math.floor(run.roll() * keys.length), 1)[0], by = a.up[k] * g.mul;
     add[k] = by;
-    rows.push(k === 'dmg' || k === 'n' || k === 'bounce' ? [UP_NAME[k], ROUND(a[k]), ROUND(a[k] + by)] : [UP_NAME[k], `${Math.round(a[k] * 100)}%`, `${Math.round((a[k] + by) * 100)}%`]);
+    rows.push(k === 'dmg' || k === 'n' || k === 'bounce' ? [UP_NAME[k], ROUND(a[k]), ROUND(a[k] + by)] : [UP_NAME[k] || `${HEROES[run.hero.kind].blow} 피해`, `${Math.round(a[k] * 100)}%`, `${Math.round((a[k] + by) * 100)}%`]);
   }
   return {kind: 'up', id: a.id, name: a.name, c: a.c, line: a.line, grade: g, tag: `${a.lv} → ${a.lv + 1}`, add, mate: a.big || run.skills.some(r => r.id === a.mate) ? null : SKILLS[a.mate].name, rows};
 }

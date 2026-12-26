@@ -7,15 +7,15 @@ const TURF = [
   [.105, .205, .220], [.255, .335, .300], // the reeds: wet, blue underneath
   [.150, .225, .175], [.335, .375, .265], // the old temple: moss
   [.200, .275, .175], [.430, .430, .250], // the levee: warm bank grass
-  [.255, .165, .115], [.430, .285, .175], // the broken wall: scorched
-  [.325, .225, .140], [.525, .385, .230], // the split paddies: clay
-  [.265, .235, .180], [.500, .450, .335], // the silver ridge
+  [.165, .140, .165], [.300, .255, .275], // the broken wall: ash gone cold, so that fire is the only thing here the colour of fire
+  [.235, .200, .195], [.405, .350, .315], // the split paddies: clay with the red gone out of it
+  [.215, .220, .235], [.440, .435, .415], // the silver ridge
 ];
 // What the night itself looks like in each village: the mist at the edge, and the light that falls where no lamp does.
 export const AIR = [
   {haze: [.115, .165, .215], sky: [0.44, 0.50, 0.62]},
   {haze: [.105, .185, .215], sky: [0.42, 0.53, 0.63]},
-  {haze: [.215, .135, .120], sky: [0.56, 0.49, 0.53]},
+  {haze: [.150, .115, .150], sky: [0.50, 0.49, 0.58]},
 ];
 export const LAND_VERT = `
   layout(location=0) in vec4 a; uniform vec4 view; uniform float n,cell; out vec2 w; out vec3 s;

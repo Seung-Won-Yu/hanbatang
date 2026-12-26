@@ -11,7 +11,7 @@ export function listen(pad, button) {
     else return;
     if (api.on) e.preventDefault();
   });
-  addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') state.press = false; if (e.key === 'Shift') state.slide = false; });
+  addEventListener('keyup', e => { if (e.key === 'Meta') keys.clear(); keys.delete(e.code); if (e.code === 'Space') state.press = false; if (e.key === 'Shift') state.slide = false; });
   const down = e => {
     if (e.pointerType === 'mouse' && e.button) return;
     e.preventDefault();
@@ -32,8 +32,9 @@ export function listen(pad, button) {
     if (e.pointerId === thumb) { thumb = null; state.press = false; button.classList.remove('down'); }
   };
   pad.addEventListener('pointerdown', down); pad.addEventListener('pointermove', move); pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
-  const clear = () => { keys.clear(); stick.id = thumb = null; stick.dx = stick.dy = 0; state.tap = state.press = state.slide = false; button.classList.remove('down'); };
-  addEventListener('blur', clear);
+  // A paper opening lets go of everything but the keys that are really still down: whoever holds a direction runs on when it closes.
+  const clear = () => { stick.id = thumb = null; stick.dx = stick.dy = 0; state.tap = state.press = state.slide = false; button.classList.remove('down'); };
+  addEventListener('blur', () => { keys.clear(); clear(); });
   const out = {x: 0, y: 0, tap: false, hold: false, slide: false};
   const api = {
     on: false, stick, clear,

@@ -523,6 +523,15 @@ def ring2():
     wash = step(.812, .824, r0) * step(.946, .938, r0) * (.80 + .5 * (n1 - .5))   # the ink is wet: a dark band, so that pale letters can be read on grass
     L = silver * (inn * .14 + wide * .18 + line * .85)[..., None] + pale * (line * .50 + ink * .95)[..., None] + rgb('#9db4ec') * (cloud_ * .85)[..., None] + silver * (second * .60)[..., None] + night * (wash * .42 * (1 - ink) * (1 - cloud_))[..., None]
     cells.append(np.dstack([L, clamp(inn * .10 + line * .5 + wash * .42 + ink * .6 + cloud_ * .40 + second * .3)]).astype(np.float32))
+    # The rope that goes round whoever stands: straw twisted leftwards, folded paper and pine hanging in towards the feet. Pine sits where the quarters meet.
+    mid_, w = .900, .0215; dd = (r0 - mid_) / w; m = step(1.0, .86, np.abs(dd)); up = np.sqrt(clamp(1 - dd * dd)); tw = (an / (np.pi / 2) * 15 + dd * .42) % 1
+    light = clamp(.30 + .62 * up) * (.40 + .70 * np.sqrt(1 - np.abs(tw * 2 - 1) ** 2 * .96)) * (.78 + .44 * n2); L = ramp(light, [(0, '#1d1006'), (.35, '#7a5120'), (.7, '#dcae58'), (1, '#fff0bb', 1.1)]) * m[..., None]; al = m.copy()
+    under = np.exp(-((r0 - mid_ + .012) / .034) ** 2) * (1 - m); al = np.maximum(al, under * .42)   # it lies on the grass, and shades it
+    for a0 in (0, np.pi / 2): x, y = r0 * np.sin(an - a0), mid_ - r0; th = np.arctan2(x, y + .030); fan = np.abs(np.sin(th * 9)); s = step(.098, .088, np.hypot(x, y + .030)) * (y > -.022) * step(.35, .75, fan) * (np.abs(th) < 1.0); L = L * (1 - s[..., None]) + rgb('#3fae6e') * (s * (.45 + .65 * fan))[..., None]; al = np.maximum(al, s)
+    for a0 in (np.pi / 8, np.pi / 4, np.pi * 3 / 8):
+        x, y = r0 * np.sin(an - a0), mid_ - .012 - r0; fold = np.floor(clamp(y / .030, 0, 2.99)); s = step(.0150, .0125, np.abs(x + np.where(fold % 2 > 0, .0058, -.0058))) * step(-.002, .002, y) * step(.092, .088, y)
+        L = L * (1 - s[..., None]) + rgb('#fffaf0') * (s * (.98 - .20 * (fold % 2)))[..., None]; al = np.maximum(al, s)
+    cells.append(np.dstack([L, clamp(al)]).astype(np.float32))
     while len(cells) < FRAMES: cells.append(np.zeros((N, N, 4), np.float32))
     return cells
 

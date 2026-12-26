@@ -22,8 +22,9 @@ export const TOWNS = [
         {hills: [3, 260, 360, 0.16, 0.24], folds: 7, bamboo: true}),
     },
     price: 20, worth: 1,
-    // Two in three of the crowd are the village's own kind. `hp` and `many` run along the night by the minute; `might` is what a fair hand deals to one ghost in a second by then, and leaders and lords are cut to it.
-    crowd: {own: 'crowd', also: ['wisp', 'drowned'], speed: 1, dmg: 6, hp: [9, 13, 24, 52, 100, 190, 330, 560, 850], many: [16, 46, 90, 150, 250, 380, 520, 620, 660]},
+    // Two in three of the crowd are the village's own kind. `hp` and `many` run along the night by the minute; `might` is what a fair hand deals to one ghost in a second by then, and leaders and lords are cut to it. `blow` is what a lord takes off you when it means to.
+    crowd: {own: 'crowd', also: ['wisp', 'drowned'], speed: 1, dmg: 7, hp: [9, 13, 24, 50, 94, 172, 290, 480, 740], many: [26, 60, 100, 155, 250, 380, 520, 620, 660]},
+    blow: 40,
     might: [30, 50, 75, 130, 210, 320, 450, 600, 750],
   },
   {
@@ -43,8 +44,9 @@ export const TOWNS = [
         {hills: [5, 280, 380, 0.32, 0.40], levees: 4}),
     },
     price: 70, worth: 2.1,
-    crowd: {own: 'drowned', also: ['crowd', 'wisp'], speed: 1.2, dmg: 10, hp: [1500, 1500, 1500, 1600, 1700, 1800, 1900, 2000, 2100], many: [200, 260, 330, 400, 460, 520, 580, 640, 660]},
-    might: [750, 950, 1200, 1500, 1800, 2150, 2500, 2900, 3300],
+    crowd: {own: 'drowned', also: ['crowd', 'wisp'], speed: 1.2, dmg: 13, hp: [1200, 1380, 1560, 1740, 1920, 2100, 2250, 2400, 2550], many: [150, 230, 320, 400, 460, 520, 580, 640, 660]},
+    blow: 62,
+    might: [850, 1100, 1400, 1750, 2150, 2600, 3050, 3550, 4100],
   },
   {
     id: 'fort', name: '가문 산성', moon: '보름달', lord: 'drake',
@@ -63,14 +65,15 @@ export const TOWNS = [
         {hills: [8, 280, 400, 0.34, 0.42], folds: 8, levees: 2, dry: true}),
     },
     price: 240, worth: 5.2,
-    crowd: {own: 'wisp', also: ['crowd', 'drowned'], speed: 1.4, dmg: 16, hp: [6200, 6400, 6700, 7100, 7600, 8200, 8900, 9600, 10200], many: [260, 330, 400, 460, 520, 580, 640, 660, 660]},
-    might: [3300, 4000, 4700, 5500, 6300, 7200, 8100, 9000, 10000],
+    crowd: {own: 'wisp', also: ['crowd', 'drowned'], speed: 1.4, dmg: 22, hp: [7400, 7800, 8300, 8900, 9600, 10400, 11300, 12200, 13200], many: [260, 330, 400, 460, 520, 580, 640, 660, 660]},
+    blow: 96,
+    might: [4100, 5000, 6000, 7100, 8200, 9400, 10600, 11900, 13200],
   },
 ];
 // Every quarter by name, whichever village it is in.
 export const ZONES = Object.assign({}, ...TOWNS.map(t => t.quarters));
 // The clock of one night. Leaders come at these minutes, the dolmen opens, the lord rises unasked, and the last minute that still earns a star.
-export const CHIEFS = [120, 240, 360], OPENS = 240, NIGHT = 480, STAR = 540, STARS = 3;
+export const CHIEFS = [80, 200, 340], OPENS = 240, NIGHT = 480, STAR = 540, STARS = 3;
 export const LAST = TOWNS.length - 1;
 // Something listed by the minute, read at any second. What multiplies is read along a curve that multiplies.
 export function along(list, t, steep = true) {

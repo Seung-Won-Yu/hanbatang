@@ -55,10 +55,12 @@ export function chart(canvas, run, art) {
       g.globalAlpha = done ? 0.45 : 1;
       g.drawImage(art.table, f[0], f[1], f[2], f[3], x - f[2] * q / 2, y - f[3] * q / 2, f[2] * q, f[3] * q);
       g.globalAlpha = 1;
-    } else if (p.kind === 'dolmen') { if (!p.gone && !run.beaten) stone(x, y); }
+    } else if (p.kind === 'dolmen') { if (!p.gone && !run.beaten) { if (run.t >= OPENS) dot(x, y, 6.4, '#ffe9a8', '#c8321f', 1.6); stone(x, y); } }
     else if (done) dot(x, y, 1.3, 'rgba(60, 40, 24, .45)');
     else if (!p.lit) dot(x, y, 1.9, '#fff8e4', '#3a2415', 1.1);
-    else dot(x, y, 2.4, ready(run, p) ? '#d8301c' : '#8a5a34', '#fff1c8', 0.8);
+    // Gold is something you can pay for now, and red is kept for what will hurt you.
+    else if (ready(run, p) && ['jar', 'peddler'].includes(p.kind)) dot(x, y, 3.2, '#ffc21f', '#3a2415', 1.2);
+    else dot(x, y, 2.4, ready(run, p) ? '#fff1c8' : '#8a5a34', ready(run, p) ? '#3a2415' : '#fff1c8', 0.9);
   }
   if (run.way2) gate(run.way2.x * k, run.way2.y * k, big ? 2.4 : 1.25);
   if (run.boss && !run.boss.dead) dot(run.boss.x * k, run.boss.y * k, big ? 8 : 4, '#c8321f', '#fff1c8', 1.5);

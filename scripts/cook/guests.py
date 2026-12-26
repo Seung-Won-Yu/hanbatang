@@ -399,6 +399,18 @@ def lantern(K, g, cold, flame, ink, silver, bone):   # six panes and a flame tha
 GUESTS = {'fox': fox, 'reaper': reaper}
 
 
+# Nine tails held up behind her are a wall between her and whoever looks from behind. Seen from the side they stream out after her, seen from the back they lie low, and her ears and pins stay in sight.
+def trail(parts, kind, t, d):
+    back, side = d in (5, 6, 7), d in (0, 4)
+    for g in parts[4]:
+        i = g['i']
+        low, wide, size = (-0.78, 1.02, 0.80) if d == 6 else (-0.70, 0.86, 0.82) if back else (-0.62, 0.50, 0.84) if side else (-0.10, 0.94, 0.95)
+        if kind == 'slide':
+            low *= 0.6
+        g.rotation_euler = (low + 0.05 * math.sin(t * T * 2 - i * 0.7), 0.335 * (i - 4) * (wide - 1) + (0.075 * math.sin(t * T - i * 0.55) if kind == 'run' else 0), 0)
+        g.scale = (size,) * 3
+
+
 # ---- how they move. cast.act() has already put everybody where they belong; angles are about x, y, z.
 def move(parts, name, kind, t=0.0):
     body, arms, legs, ears, *rest = parts

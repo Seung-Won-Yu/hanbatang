@@ -1,0 +1,61 @@
+// The picture, drawn for real in a browser that is only pretending: every shape a fight can take goes through the drawing code, so nothing in it can be missing or not a number.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+
+const art = name => JSON.parse(readFileSync(fileURLToPath(new URL(`../public/art/fresh/${name}`, import.meta.url)), 'utf8'));
+// Answers to any call, and keeps the corners of whatever is sent to be drawn.
+let corners = 0, broken = 0;
+const pretend = known => new Proxy(known, {get: (o, k) => k in o ? o[k] : typeof k === 'string' && k === k.toUpperCase() ? 1 : () => pretend({})});
+const gl = pretend({
+  getShaderParameter: () => true, getProgramParameter: (p, what) => what === 'uniforms' ? 0 : true, ACTIVE_UNIFORMS: 'uniforms', getExtension: () => null,
+  bufferSubData(type, at, bytes) { const f = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 2); for (let i = 0; i < f.length; i += 6) { corners++; if (!Number.isFinite(f[i] + f[i + 1] + f[i + 2] + f[i + 3])) broken++; } },
+});
+const flat = pretend({createImageData: (w, h) => ({data: new Uint8ClampedArray(w * h * 4)}), measureText: () => ({width: 10})});
+const canvas = () => ({width: 0, height: 0, clientWidth: 390, clientHeight: 844, style: {}, getContext: kind => kind === '2d' ? flat : gl});
+Object.assign(globalThis, {document: {createElement: canvas}, ImageData: class {}, Path2D: class {}, innerWidth: 390, innerHeight: 844, devicePixelRatio: 2,
+  Image: class { set src(v) { queueMicrotask(() => this.onload()); } }, fetch: async at => ({ok: true, json: async () => art(at.split('/').pop())})});
+
+const {loadArt, loadHero} = await import('../src/fresh/art.js'), {openStage} = await import('../src/fresh/view/stage.js'), {chart} = await import('../src/fresh/view/map.js');
+const {hurt, newRun, tune} = await import('../src/fresh/rules/run.js'), {summon} = await import('../src/fresh/rules/lords.js'), {chief} = await import('../src/fresh/rules/chiefs.js');
+const {accept} = await import('../src/fresh/rules/cards.js'), {TALS, wear} = await import('../src/fresh/rules/masks.js'), {ARMS, RELICS} = await import('../src/fresh/rules/goods.js'), {HEROES} = await import('../src/fresh/rules/heroes.js'), {play} = await import('./fresh-bots.mjs');
+
+const pictures = await loadArt('dokkaebi'), stage = openStage(canvas(), pictures);
+await Promise.all(Object.keys(HEROES).map(loadHero));
+// Plays on for a while with a frame drawn every few steps, the way the page does it. `each` sees every step first.
+function show(run, seconds, each = () => {}, {style = 'run', every = 4} = {}) {
+  stage.lay(run); corners = broken = 0;
+  play({hero: run.hero.kind, seed: run.seed, style, from: run, limit: run.clock + seconds, watch: r => {
+    r.hero.hp = r.stat.hp; each(r);
+    if (r.events.length) stage.react(r.events.slice());
+    if (r.frame % every === 0) stage.draw(every / 60, r.frame % 240 < 8);
+  }});
+  assert.ok(corners > 1000, 'something was drawn'); assert.equal(broken, 0, 'every corner is a number');
+  return run;
+}
+const heroes = Object.keys(HEROES);
+
+test('every lord can be drawn, whole, wounded and nearly done, right through what he does', () => {
+  [0, 1, 2].forEach(town => [1, 0.6, 0.3].forEach((left, i) => {
+    const run = newRun({hero: heroes[(town * 3 + i) % 6], seed: 7 + i, town}); run.t = 300; run.called = 3; tune(run);
+    const L = summon(run, run.hero.x + 300, run.hero.y), modes = new Set(), floor = L.max * left; L.hp = floor;
+    show(run, 34, () => { L.hp = Math.max(L.hp, floor * 0.95); modes.add(L.mode); });
+    if (town === 2 && left < 1) assert.ok(modes.has(left > 0.5 ? 'sweep' : 'coil'), `the drake burned the ground at ${left}: ${[...modes]}`);
+    // And then he falls.
+    show(run, 14, r => { if (!L.dead) for (const p of L.parts) hurt(r, p, L.max / 40); }); assert.ok(L.dead, `${L.id} fell`);
+  }));
+});
+test('every leader, mask, weapon and treasure can be drawn', () => {
+  const tals = Object.keys(TALS), arms = Object.keys(ARMS), ids = Object.keys(RELICS);
+  heroes.forEach((hero, i) => {
+    const run = newRun({hero, seed: 21 + i, town: i % 3}); run.t = 200;
+    for (const id of [tals[i], tals[(i + 3) % tals.length]]) wear(run, id);
+    if (i % 2) run.tals[0].gold = true;
+    arms.forEach((id, k) => { if (k % 3 !== i % 3) return; accept(run, {kind: 'arm', id}); if (i > 2) accept(run, {kind: 'grow', id}); });
+    ids.forEach((id, k) => { if (k % 3 === i % 3) run.relics[id] = 4; });
+    tune(run);
+    ['brute', 'gloom', 'bulga', 'yagwang'].forEach((kind, k) => chief(run, kind, run.hero.x + 240 * Math.cos(k * 1.6), run.hero.y + 240 * Math.sin(k * 1.6)));
+    chart(canvas(), run, pictures); show(run, 24); accept(run, {kind: 'grow', id: run.arms[0].id}); tune(run); show(run, 8, r => { r.menu = null; r.queue.length = 0; }, {style: 'stand'}); chart(canvas(), run, pictures);
+  });
+});

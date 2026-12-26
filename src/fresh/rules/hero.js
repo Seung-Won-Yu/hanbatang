@@ -22,7 +22,7 @@ export function moveHero(run, input, dt) {
   const push = Math.min(1, Math.hypot(input.x, input.y)), ax = push ? input.x / Math.hypot(input.x, input.y) : 0, ay = push ? input.y / Math.hypot(input.x, input.y) : 0;
   let v = Math.hypot(h.vx, h.vy);
   const ground0 = land.height(h.x, h.y), ginkgo = !h.air && land.wet(h.x, h.y, LEAVES) > 0.35, mud = !h.air && land.wet(h.x, h.y, MUD) > 0.4, water = !h.air && land.wet(h.x, h.y, WATER) > 0.4;
-  h.onLeaves = ginkgo; h.onWater = water;
+  h.onLeaves = ginkgo; h.onWater = water; h.push = push > 0;
   h.sinceTap += dt;
   h.keep -= dt;
   if (input.tap) h.sinceTap = 0;
@@ -88,7 +88,7 @@ function turn(h, ax, ay, by) {
 function hop(run, top) {
   const h = run.hero, v = Math.hypot(h.vx, h.vy) || 1;
   h.chain = Math.min(5, h.chain + 1);
-  const y = wears(run, 'yangban'), gain = y && !y.gold ? 1 : Math.min(top * 2.5, Math.max(v, top * 0.9) + top * 0.13) / v;
+  const y = wears(run, 'yangban'), gain = Math.min(top * 2.5, Math.max(v, top * 0.9) + top * (y && !y.gold ? 0.065 : 0.13)) / v;
   if (gain > 1) { h.vx *= gain; h.vy *= gain; }
   run.tally.hops++;
   run.tally.best = Math.max(run.tally.best, h.chain);
@@ -125,10 +125,11 @@ function land_(run, ground, top) {
     h.vigor = 0;
     run.tally.bursts++;
     run.tally.first ??= run.t;
-    blast(run, h.x, h.y, 150 * a.size * run.stat.size * (1 + run.level * 0.01), (32 + a.dmg * 4) * a.burst * (1 + run.level * 0.01), 'thump', 0, {src: 'burst', push: 420});
-    const k = Math.max(top * 1.7, v) / v;
+    blast(run, h.x, h.y, 150 * a.size * run.stat.size * (1 + run.level * 0.02), (32 + a.dmg * 4) * a.burst * (1 + run.level * 0.01), 'thump', 0, {src: 'burst', push: 420});
+    // Thrown on the way he was going. Grown up he fills by himself, so with the stick let go one short throw is all he gets, or he would never come to rest.
+    const rest = a.big && !h.push, k = rest ? (v > 120 ? 0.4 : 0) : Math.max(top * 1.7, v) / v;
     h.vx *= k; h.vy *= k;
-    leap(run, 1.45, h.own);
+    leap(run, rest ? 1.05 : 1.45, h.own);
     h.safe = Math.max(h.safe, 0.85);
   }
 }
@@ -198,6 +199,9 @@ function lasso(run, h, sig, dt) {
         run.events.push({t: 'lasso', loop, x: cx, y: cy, n: inside.length});
         if (inside.length) { run.tally.bursts++; run.tally.first ??= run.t; beat(run, inside.length > 3 ? 2 : 1, 5); }
         for (const f of inside) hurt(run, f, (52 + sig.dmg * 6.5) * sig.burst * (1 + Math.min(2, inside.length * 0.08)), {push: 300, dx: cx - f.x, dy: cy - f.y, src: 'lasso'});
+        // It snaps shut to a beat of the hand drum, felt a good way outside the ring.
+        const out = loop.reduce((m, p) => Math.max(m, Math.hypot(p.x - cx, p.y - cy)), 0);
+        if (inside.length) blast(run, cx, cy, Math.min(230, out + 64) * run.stat.size, (22 + sig.dmg * 2.6) * sig.burst, 'drum', 0.08, {src: 'lasso', push: 200});
         h.trail = [{x: h.x, y: h.y}];
         // The tug holds everyone close by for a moment, a gap to leave through.
         if (inside.length) near(run, h.x, h.y, 170, f => { if (!f.big) f.held = Math.max(f.held || 0, 1.3); });
@@ -210,7 +214,7 @@ function lasso(run, h, sig, dt) {
   if (sig.tick <= 0) {
     sig.tick = sig.every;
     const seen = new Set();
-    for (let i = 0; i < h.trail.length; i += 2) near(run, h.trail[i].x, h.trail[i].y, 14, f => { if (!seen.has(f)) { seen.add(f); f.held = 0.7; hurt(run, f, sig.dmg * 0.6, {src: 'streamer', dry: true}); } });
+    for (let i = 0; i < h.trail.length; i += 2) near(run, h.trail[i].x, h.trail[i].y, 17, f => { if (!seen.has(f)) { seen.add(f); f.held = 0.7; hurt(run, f, sig.dmg * 0.9, {src: 'streamer', dry: true}); } });
   }
 }
 const side = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
@@ -271,7 +275,13 @@ export function inscribe(run, f, n = 1) {
   run.lines += n;
 }
 export function readOut(run, sig) {
-  const list = run.named.filter(f => !f.dead && !f.off), all = [];
+  const h = run.hero, list = run.named.filter(f => !f.dead && !f.off), all = [];
+  // As many as there are lines on the page: for each who fell before the reading, somebody standing near goes instead.
+  const short = Math.min(40, run.lines - list.reduce((n, f) => n + f.tags, 0)), others = [];
+  if (short > 0) near(run, h.x, h.y, 280 * run.stat.size, (f, d) => { if (!f.tags && !f.big) others.push([d, f]); });
+  others.sort((a, b) => a[0] - b[0]).slice(0, Math.max(0, short)).forEach(([, f]) => { f.tags = 1; list.push(f); });
+  // Whoever is out of sight just now is let off the page, or the next time they are written down it would not count.
+  for (const f of run.named) if (f.off) f.tags = 0;
   run.named.length = 0; run.lines = 0;
   if (!list.length) return;
   run.tally.bursts++; run.tally.first ??= run.t;
@@ -281,9 +291,10 @@ export function readOut(run, sig) {
 }
 function enrol(run, h, sig, dt) {
   run.named ??= []; run.lines ??= 0;
-  if (run.named.some(f => f.dead)) { run.named = run.named.filter(f => !f.dead); run.lines = run.named.reduce((n, f) => n + f.tags, 0); }
+  // Who falls before the page is full stays written on it.
+  if (run.named.some(f => f.dead)) run.named = run.named.filter(f => !f.dead);
   // Passing close by is enough to be written down.
-  if (h.v > 90) near(run, h.x, h.y, 52 * sig.size, f => { if (!f.tags) inscribe(run, f); else if (f.big && !(f.wrote > run.t)) { f.wrote = run.t + 0.4; inscribe(run, f); } });
-  else if (sig.big && (sig.pen = (sig.pen ?? 0.6) - dt * run.stat.rate * run.brisk) <= 0) { sig.pen = 0.6; let n = 0; near(run, h.x, h.y, 230 * run.stat.size * run.wide, f => { if (n < 9 && !f.tags) { inscribe(run, f); n++; } }); }
+  if (h.v > 90) near(run, h.x, h.y, 52 * sig.size, f => { if (f.body) return; if (!f.tags) inscribe(run, f); else if (f.big && !(f.wrote > run.t)) { f.wrote = run.t + 0.4; inscribe(run, f); } });
+  else if (sig.big && (sig.pen = (sig.pen ?? 0.6) - dt * run.stat.rate * run.brisk) <= 0) { sig.pen = 0.6; let n = 0; near(run, h.x, h.y, 230 * run.stat.size * run.wide, f => { if (n < 9 && !f.tags && !f.body) { inscribe(run, f); n++; } }); }
   if (run.lines >= Math.round(PAGE * sig.size)) readOut(run, sig);
 }

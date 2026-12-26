@@ -5,6 +5,7 @@ import {plan} from './chiefs.js';
 import {gild} from './masks.js';
 import {LAST, STAR, STARS} from './towns.js';
 import {scatter, boxPrice} from './village.js';
+import {tune} from './run.js';
 import {RELICS} from './goods.js';
 
 // Everything that belongs to one village and not to the one who walks through it.
@@ -14,7 +15,7 @@ export function arrive(run, town) {
   Object.assign(run, {
     town, t: 0, risen: false, over8: false, spots: [...land.places, ...land.hidden], foes: [], shots: [], signs: [], zones: [], blasts: [], orbs: [], coins: [], treats: [], links: [], fuses: [], due: owing(), named: [], lines: 0,
     fell: {x: s.x, y: s.y}, swell: 0, row: null, boss: null, beaten: null, way2: null, opened: 0, jars: 0, spawn: 0, waves: 0, called: 0, warned: false, masked: false, dropAt: 0, zone: null, inZone: 0, been: {}, hush: 0, aid: null, cakes: 0, near: null,
-    picks: {again: 1, pass: 1, ban: 1}, from: run.tally.kills,
+    picks: {again: 1, pass: 1, ban: 1}, before: run.tally.kills,
   });
   run.chiefs = plan(run);
 }
@@ -39,7 +40,7 @@ export function setOut(run, menu) {
   run.tally.stars += run.gained;
   if (run.curse > (run.cursed || 0)) run.tally.wells++;
   run.cursed = run.curse;
-  Object.assign(menu, {left: run.gained, stars: run.gained, kills: run.tally.kills - run.from, t: run.t, gold: run.tals.find(t => t.town === run.town && t.gold)?.id, to: run.town + 1});
+  Object.assign(menu, {left: run.gained, stars: run.gained, kills: run.tally.kills - run.before, t: run.t, gold: run.tals.find(t => t.town === run.town && t.gold)?.id, to: run.town + 1});
   if (menu.left) menu.options = prizes(run);
 }
 export function prizes(run) {
@@ -49,6 +50,9 @@ export function prizes(run) {
 }
 export function cross(run) {
   run.hero.hp = run.stat.hp;
+  // What you began with grows with every village you leave behind you.
+  run.arms[0].dmg *= 1.35;
   arrive(run, run.town + 1);
+  tune(run);
   run.events.push({t: 'town', id: run.town});
 }

@@ -4,8 +4,8 @@
 //   signs.js what is about to hurt  cards.js what a level gives  village.js the places  masks.js the masks       road.js from village to village
 import {dice} from './dice.js';
 import {EDGE, SIZE} from './land.js';
-import {BURST, MOST, NAMES, RELICS, SKILLS, VOWS, WAYS, knell, links, mending, namesake, veil, ward} from './goods.js';
-import {link, owing, stepLinks} from './chain.js';
+import {BURST, MOST, NAMES, RELICS, SKILLS, VOWS, WAYS, brace, knell, links, mending, namesake, rest, veil, ward} from './goods.js';
+import {OWN, link, owing, stepLinks} from './chain.js';
 import {HEROES} from './heroes.js';
 import {NIGHT, TOWNS} from './towns.js';
 import {SIGNATURE, attacks, spirit, stepBlasts, stepShots, stepZones, volley} from './arms.js';
@@ -15,7 +15,7 @@ import {bounty} from './chiefs.js';
 import {stepLord, struck, summon} from './lords.js';
 import {stepSigns} from './signs.js';
 import {accept, offers} from './cards.js';
-import {mood, offerTals, poise, shape, wear, wears} from './masks.js';
+import {mood, offerTals, firm, poise, shape, wear, wears} from './masks.js';
 import {arrive, cross, prizes, setOut} from './road.js';
 import {boxPrice, gather, more, take, visit, wares} from './village.js';
 
@@ -35,8 +35,8 @@ export function newRun({hero = 'dokkaebi', seed = 1, open = null, fresh = [], pa
     seed, open, fresh, pass, secrets: secrets || ['toad', 'captive'], roll: dice(seed ^ 0x5bd1e995), clock: 0, town: 0, over: null, won: null, stay: false, menu: null, queue: [], events: [], ids: 1, reach: 620, frame: 0,
     hero: {kind: hero, top: RUN * HEROES[hero].speed, hp: HEROES[hero].hp, vigor: 0, body: 1, spent: 0},
     path: [], heads: new Int32Array(HW * HW), arms: [{...SIGNATURE[hero], sig: true, lv: 1, cd: 0.4, rate: 1, last: 1, burst: 1}], skills: [], relics: {}, sown: [], vows: {}, tals: [], extra: {}, banned: [], armCap: 9, way: null, burst: 0, embers: [],
-    chain: {by: {}, all: 0, kinds: []}, due: owing(), eye: {x: 205, y: 420}, stars: 0,
-    heat: 0, surge: 0, pace: 0, still: 0, stood: 0, force: 1, brisk: 1, wide: 1, lurk: 0, veil: 0, grind: 1, knell: 0, boon: 0, spree: 0, sure: 0, encore: 0, names: 0, close: 0, waited: 0, dealing: false,
+    chain: {by: {}, all: 0, extra: 0, kinds: []}, due: owing(), eye: {x: 205, y: 420}, stars: 0,
+    heat: 0, surge: 0, pace: 0, still: 0, stood: 0, root: 0, cord: 0, force: 1, brisk: 1, wide: 1, lurk: 0, veil: 0, grind: 1, knell: 0, boon: 0, spree: 0, sure: 0, encore: 0, names: 0, close: 0, waited: 0, dealing: false,
     level: 1, xp: 0, coin: 0, curse: 0, cursed: 0, meal: false, fed: 0, after: 0, met: [], done: {},
     tally: {kills: 0, lamps: 0, places: 0, top: 0, hops: 0, best: 0, air: 0, dist: 0, bursts: 0, linked: 0, fastest: 0, dmg: {}, first: null, chiefs: 0, lords: 0, relics: 0, jumps: 0, peddlers: 0, grown: 0, shrines: 0, graves: 0, clean: 0, mortar: 0, sotdae: 0, dodged: 0, stars: 0, cakes: 0, fed: 0, stood: 0, longest: 0, jars: 0, wells: 0, brides: 0, wounds: 0, crits: 0, burst: 0},
   };
@@ -68,8 +68,9 @@ export function tune(run) {
   run.power = run.swat = 0;
   for (const a of run.arms) { const blow = a.dmg * (a.n + s.n); run.power += blow * a.rate * s.rate / a.every; run.swat = Math.max(run.swat, blow); }
   s.fist = 5 + run.swat * 0.5; // a heel coming down
-  const {by, all} = links(run.relics);
-  run.chain = {by, all, kinds: Object.keys(by).map(way => ({id: WAYS[way].chain, v: by[way]}))};
+  const {by, all, extra} = links(run.relics), sum = Object.values(by).reduce((a, b) => a + b, 0);
+  run.chain = {by, all, extra, kinds: Object.keys(by).map(way => ({id: WAYS[way].chain, v: by[way]}))};
+  if (all) run.chain.kinds.push({id: run.hero.kind, v: sum * OWN[run.arms[0].big ? 1 : 0]});
   if (all >= BURST && !run.burst) { run.burst = run.clock || 0.01; run.tally.burst = 1; run.events.push({t: 'burst', id: namesake(run.relics, true)}); }
 }
 const has = (run, k) => run.relics[k] || 0;
@@ -125,8 +126,9 @@ function nextMenu(run) {
     i = 0;
   }
   run.menu = run.queue.splice(i, 1)[0];
-  if (run.menu.kind === 'level') run.menu.options = offers(run);
-  else if (run.menu.kind === 'mask') { run.menu.options = offerTals(run); if (!run.menu.options.length) run.menu = null; }
+  // Cards that were already on the table when a run was put away are still the same cards.
+  if (run.menu.kind === 'level') run.menu.options ??= offers(run);
+  else if (run.menu.kind === 'mask') { run.menu.options ??= offerTals(run); if (!run.menu.options.length) run.menu = null; }
   else if (run.menu.kind === 'road' && run.menu.to === undefined) setOut(run, run.menu);
   if (!run.queue.some(m => m.kind === 'level')) { run.dealing = false; run.waited = 0; }
 }
@@ -197,17 +199,18 @@ export function hurt(run, f, base, o = {}) {
     if (run.sure > 0 && !crit) crit = 1;
     dmg *= 1 + (stat.critDmg - 1) * crit;
   }
-  const src = o.src || 'etc';
+  const src = o.src || 'etc', by = src === 'burn' && f.fuel || src; // a flame belongs to whatever lit it
   if (f.lord) dmg = struck(run, f, dmg, src, !!o.gone); else { if (f.chief && !o.gone) dmg = dull(run, f, dmg, 22); f.hp -= dmg; }
   if (o.dot) f.flash = Math.max(f.flash, 0.25);
   else if (run.t > (f.lit || 0)) { f.flash = 1; f.lit = run.t + 0.3; } // a blink each time it can be seen as one
-  run.tally.dmg[src] = (run.tally.dmg[src] || 0) + (f.lord ? dmg : Math.min(dmg, dmg + f.hp));
+  run.tally.dmg[by] = (run.tally.dmg[by] || 0) + (f.lord ? dmg : Math.min(dmg, dmg + f.hp));
   if (f.body && !dmg) return;
+  if (f.lord && !dmg) { if (!(f.rang > run.clock)) { f.rang = run.clock + 0.3; run.events.push({t: 'glance', x: f.x, y: f.y}); } return; }
   if (!o.quiet && (!o.dot || run.roll() < 0.3)) run.events.push({t: 'hit', x: f.x, y: f.y, n: dmg, crit: crit > 0, dot: o.dot, big: f.big});
   if (o.push && !f.boss) { const k = o.push * (f.big ? 0.25 : 1), d = Math.hypot(o.dx, o.dy) || 1; f.kx += o.dx / d * k; f.ky += o.dy / d * k; }
   if (!o.dot && !o.dry) {
-    const lit = often(run, has(run, 'flint') * 0.12 * stat.oft) + (o.fire && run.roll() < 0.35 ? 0.6 : 0);
-    if (lit) { f.sear = (f.burn > 0 ? f.sear : 0) + dmg * 0.5 * lit; f.burn = 2; }
+    const spark = often(run, has(run, 'flint') * 0.12 * stat.oft), lit = spark + (o.fire && run.roll() < 0.35 ? 0.6 : 0);
+    if (lit) { f.fuel = spark > 0.6 || lit === spark ? 'flint' : src; f.sear = (f.burn > 0 ? f.sear : 0) + dmg * 0.5 * lit; f.burn = 2; }
     if (has(run, 'ice')) f.frost = 1.5;
     if (has(run, 'peach')) f.sore = 3;
   }
@@ -240,14 +243,14 @@ function fall(run, f) {
 export function wound(run, dmg, by) {
   const h = run.hero, g = wears(run, 'gaksi');
   if (h.safe > 0 || run.over) return;
-  dmg *= run.stat.tough * (g && !g.gold && !h.air ? 1.15 : 1);
+  dmg *= (1 - brace(has(run, 'post')) * run.root / 10) * firm(run) * run.stat.tough * (g && !g.gold && !h.air ? 1.15 : 1);
   if (run.roll() < ward(has(run, 'lid'))) { h.safe = 0.6; run.events.push({t: 'block', id: 'lid', x: h.x, y: h.y}); near(run, h.x, h.y, 72, (f, d, dx, dy) => hurt(run, f, run.swat, {src: 'lid', push: 260, dx, dy, dry: true})); return; }
   h.hp -= dmg;
   h.safe = 0.6;
   run.tally.wounds++;
   // The bowl you carried goes down by itself when you need it, even out of a blow that would have ended the night.
   if (run.meal && h.hp < run.stat.hp * 0.3) { run.meal = false; h.hp = run.stat.hp; h.safe = 1.2; run.events.push({t: 'meal', id: 'gulp', x: h.x, y: h.y}); return; }
-  run.events.push({t: 'wound', x: h.x, y: h.y, n: dmg});
+  run.events.push({t: 'wound', x: h.x, y: h.y, n: dmg, by});
   if (h.hp <= 0) { h.hp = 0; run.cause = by; finish(run); }
 }
 // Whoever was called up by touching something that was not yours. Once they are all down, their owner comes along.
@@ -262,7 +265,7 @@ export function sap(run, dmg, by) {
   const h = run.hero;
   if (h.safe > 0.7 || run.over) return;
   h.hp -= dmg;
-  run.events.push({t: 'sap'});
+  run.events.push({t: 'sap', n: dmg, by});
   if (h.hp <= 0) { if (run.meal) { run.meal = false; h.hp = run.stat.hp; h.safe = 1.2; run.events.push({t: 'meal', id: 'gulp', x: h.x, y: h.y}); return; } h.hp = 0; run.cause = by; finish(run); }
 }
 export function finish(run) {
@@ -283,21 +286,26 @@ function warm(run, dt) {
   if (run.heat > 0.9) run.tally.joyed = (run.tally.joyed || 0) + dt;
 }
 // What the treasures make of this very moment: standing, running, off the ground, rich, long at it. Different treasures multiply.
-export const STILL = 0.3;
+// Standing puts down roots, one at once and then a second for a second up to ten, and walking off uses them up a third as fast: what you stood for you may spend on your feet.
+export const STILL = 0.3, ROOTS = 10, CORD = 148;
 function temper(run, dt) {
   const h = run.hero, by = (k, v) => 1 + has(run, k) * v, was = run.stood;
   run.still = h.v < 60 ? run.still + dt : 0;
   run.tally.stood = Math.max(run.tally.stood, run.still);
-  const stood = run.still > STILL;
-  run.stood = Math.max(0, Math.min(1, was + (stood ? dt / 0.5 : -dt / 0.25)));
-  if (was < 1 && run.stood >= 1 && (has(run, 'brazier') || has(run, 'straw') || has(run, 'post') || has(run, 'quern'))) run.events.push({t: 'ground', x: h.x, y: h.y});
+  const here = run.still > STILL;
+  run.root = here ? Math.min(ROOTS, Math.max(1, run.root + dt)) : Math.max(0, run.root - dt / 3);
+  const stood = run.root > 0;
+  run.stood = Math.max(0, Math.min(1, was + (here ? dt / 0.5 : -dt / 0.25)));
+  if (was < 1 && run.stood >= 1 && (has(run, 'rope') || has(run, 'brazier') || has(run, 'straw') || has(run, 'post') || has(run, 'quern'))) run.events.push({t: 'ground', x: h.x, y: h.y});
+  // The rope goes round whoever stands, and small ghosts have to wade through it.
+  run.cord = has(run, 'rope') ? CORD * run.stood : 0;
   let old = 0;
   for (const at of run.sown) old += Math.min(10, (run.clock - at) / 60) * 0.05;
-  run.force = by('sandals', 0.05) * (stood ? by('post', 0.012 * Math.min(10, run.still)) : 1) * (h.air && h.own ? by('plank', 0.35) : 1) * by('gourd', 0.12 * Math.min(1, run.coin / boxPrice(run))) * by('ledger', 0.01 * Math.floor(run.names / NAMES)) * (1 + old) * (run.fed > 0 ? 1.3 : 1) * (run.boon > 0 ? 2 : 1) * mood(run);
-  run.brisk = (stood ? by('brazier', 0.12) : 1) * poise(run);
-  run.wide = stood ? by('straw', 0.12) : 1;
+  run.force = by('sandals', 0.05) * by('post', 0.02 * run.root) * (h.air && h.own ? by('plank', 0.35) : 1) * by('gourd', 0.12 * Math.min(1, run.coin / boxPrice(run))) * by('ledger', 0.01 * Math.floor(run.names / NAMES)) * (1 + old) * (run.fed > 0 ? 1.3 : 1) * (run.boon > 0 ? 2 : 1) * mood(run);
+  run.brisk = (stood ? by('brazier', 0.15) : 1) * poise(run);
+  run.wide = stood ? by('straw', 0.15) : 1;
   // The millstone goes round once a second while you hold still.
-  if (stood && has(run, 'quern') && (run.grind -= dt) <= 0) { run.grind = 1; near(run, h.x, h.y, 96 * run.stat.size * run.wide, f => hurt(run, f, run.power * 0.2 * has(run, 'quern'), {src: 'quern', dry: true})); run.events.push({t: 'grind', x: h.x, y: h.y, r: 96 * run.stat.size * run.wide}); }
+  if (here && has(run, 'quern') && (run.grind -= dt) <= 0) { run.grind = 1; near(run, h.x, h.y, 96 * run.stat.size * run.wide, f => hurt(run, f, run.power * 0.4 * has(run, 'quern'), {src: 'quern', dry: true})); run.events.push({t: 'grind', x: h.x, y: h.y, r: 96 * run.stat.size * run.wide}); }
   // The goblin's hat: three seconds of holding still, and the crowd loses sight of you.
   if (run.still <= 0) run.lurk = run.veil = 0;
   else if (has(run, 'gamtu') && run.veil <= 0 && (run.lurk += dt) >= 3) { run.lurk = 0; run.veil = veil(has(run, 'gamtu')); run.events.push({t: 'veil', x: h.x, y: h.y}); }
@@ -324,7 +332,7 @@ export function step(run, input, dt = STEP) {
   h.safe -= dt;
   run.fed -= dt; run.hush -= dt; run.spree -= dt; run.sure -= dt;
   if (run.encore > 0 && (run.encore -= dt) <= 0) volley(run);
-  h.hp = Math.min(run.stat.hp, h.hp + mending(has(run, 'yakgwa')) * run.stat.hp * dt);
+  h.hp = Math.min(run.stat.hp, h.hp + (mending(has(run, 'yakgwa')) + (run.root > 0 ? rest(has(run, 'straw')) : 0)) * run.stat.hp * dt);
   // Nobody came to the dolmen, so whoever is under it comes to you.
   if (run.t > NIGHT && !run.boss && !run.beaten && !run.risen) { run.risen = true; for (const p of run.land.places) if (p.kind === 'dolmen') p.used = p.gone = true; summon(run, clampIn(h.x + Math.cos(h.face) * 430), clampIn(h.y + Math.sin(h.face) * 430)); }
   if (late(run) > 0 && !run.over8) { run.over8 = true; run.events.push({t: 'midnight'}); }

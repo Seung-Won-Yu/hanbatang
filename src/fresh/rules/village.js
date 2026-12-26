@@ -8,6 +8,7 @@ import {wears} from './masks.js';
 import {need} from './cards.js';
 import {HEROES} from './heroes.js';
 import {RELICS, VOWS, bargain, knell, plenty} from './goods.js';
+import {HUSH} from './signs.js';
 import {OPENS, TOWNS, ZONES} from './towns.js';
 
 const has = (run, k) => run.relics[k] || 0, RARE = [60, 28, 10, 2], ALL = Object.keys(RELICS);
@@ -41,7 +42,7 @@ export function gift(run, from, fine) {
   take(run, id);
   if (twin) take(run, id);
   run.queue.push({kind: 'box', id, from, twin});
-  run.events.push({t: 'open'});
+  if (from !== 'jar' && from !== 'sotdae') run.events.push({t: 'lid'});
 }
 
 export function gather(run, dt) {
@@ -72,7 +73,7 @@ export function gather(run, dt) {
     else if (s.kind === 'mask') run.queue.push({kind: 'mask'});
     else if (s.kind === 'magnet') { for (const o of run.orbs) o.v = 300; for (const c of run.coins) if (!(c.wait > 0)) c.v = 300; run.events.push({t: 'scoop'}); }
     else if (s.kind === 'firework') { run.events.push({t: 'firework', x: h.x, y: h.y}); near(run, h.x, h.y, 470, f => hurt(run, f, 0, {gone: f.boss ? run.boss?.max * 0.05 / run.boss?.parts.length : f.elite ? f.max * 0.05 : f.hp, src: 'firework', dry: true})); }
-    else if (s.kind === 'charm') { run.hush = 5; run.events.push({t: 'hush', x: h.x, y: h.y}); }
+    else if (s.kind === 'charm') { run.hush = HUSH; run.events.push({t: 'hush', x: h.x, y: h.y}); }
     else gift(run, s.kind === 'fine' ? 'grave' : 'big', s.kind === 'fine');
   }
   for (const p of run.land.crocks) if (!p.used && Math.abs(p.x - h.x) < 40 && Math.abs(p.y - h.y) < 34) {
@@ -98,7 +99,7 @@ function light(run, p, price) {
 }
 
 // How long you have to stay by each before it opens. A dolmen takes longer, so that nobody calls a lord by mistake.
-export const STAY = {jar: 0.45, peddler: 0.5, tavern: 0.5, mortar: 0.5, grave: 0.8, well: 0.6, dolmen: 2, shrine: 4, pass: 0.8, toad: 0.8, captive: 1.2, foxbead: 1, rollbook: 1};
+export const STAY = {jar: 0.45, peddler: 0.5, tavern: 0.5, mortar: 0.5, grave: 0.8, well: 0.6, dolmen: 2, shrine: 4, pass: 0.6, toad: 0.8, captive: 1.2, foxbead: 1, rollbook: 1};
 // Most are touched from right beside them. A shrine is a round to hold, and the gate is wide enough for somebody still rolling.
 const REACH = {shrine: 130, pass: 104};
 export function visit(run, dt) {
@@ -117,8 +118,11 @@ export function visit(run, dt) {
     if (p.used || p.gone || run.boss && p.kind !== 'jar') continue;
     if (!p.secret && d < p.r + 170 && (!run.near || d < run.near.d)) run.near = {p, d};
     if (p.kind === 'sotdae') { if (d < 54 && h.air && h.z - p.z > p.perch) { p.used = true; run.tally.places++; run.tally.sotdae++; gift(run, 'sotdae'); run.events.push({t: 'box', x: p.x, y: p.y, z: p.perch}); } continue; }
-    if (!inside || p.shut) { p.stay = Math.max(0, (p.stay || 0) - dt * 0.6); if (!p.stay) p.hurt = 0; continue; }
-    if (p.kind === 'jar' && !p.first && run.coin < price || p.kind === 'mortar' && !poundable(run).length || p.kind === 'dolmen' && (run.t < OPENS || run.beaten) || p.kind === 'toad' && !run.cakes || p.quest === 'asked') continue;
+    // The gate forgets slowly: whoever hops about in it still gets through.
+    if (!inside || p.shut) { p.stay = Math.max(0, (p.stay || 0) - dt * (p.kind === 'pass' ? 0.25 : 0.6)); if (!p.stay) p.hurt = 0; continue; }
+    // Whoever keeps a stall does not stop somebody who cannot pay.
+    if (p.kind === 'peddler' && run.coin < askPrice(run)) { if (!p.met) { p.met = true; run.tally.peddlers++; } continue; }
+    if (p.kind === 'jar' && !p.first && run.coin < price || p.kind === 'tavern' && run.coin < mealPrice(run) || p.kind === 'mortar' && !poundable(run).length || p.kind === 'dolmen' && (run.t < OPENS || run.beaten) || p.kind === 'toad' && !run.cakes || p.quest === 'asked') continue;
     if (p.kind === 'shrine' && !p.stay) p.hurt = run.tally.wounds;
     p.stay = (p.stay || 0) + dt;
     if (p.stay < STAY[p.kind]) continue;
@@ -132,7 +136,12 @@ export function visit(run, dt) {
       for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283, r = run.roll.range(170, 250); const {kind, ...g} = someGhost(run); hatch(run, kind, clampIn(p.x + Math.cos(a) * r), clampIn(p.y + Math.sin(a) * r), g); }
       run.events.push({t: 'grave', x: p.x, y: p.y});
     }
-    else if (p.kind === 'pass') run.queue.push({kind: 'road', place: p});
+    else if (p.kind === 'pass') {
+      // A mask still lying about comes along.
+      const i = run.treats.findIndex(s => s.kind === 'mask');
+      if (i >= 0) { run.treats.splice(i, 1); run.queue.push({kind: 'mask'}); }
+      run.queue.push({kind: 'road', place: p});
+    }
     else if (p.kind === 'toad') { p.used = true; run.cakes--; run.aid = {kind: 'toad', wait: 1}; run.tally.places++; run.events.push({t: 'friend', id: 'toad', x: p.x, y: p.y}); }
     else if (p.kind === 'captive') { p.used = p.gone = true; run.aid = {kind: 'captive', wait: 1}; run.tally.places++; run.events.push({t: 'friend', id: 'captive', x: p.x, y: p.y}); }
     else if (p.kind === 'foxbead' || p.kind === 'rollbook') challenge(run, p);
@@ -146,15 +155,15 @@ export function visit(run, dt) {
 // The mortar pounds one treasure into another as rare, of your way when there is one. What is not of your way comes first.
 export const poundable = run => ALL.filter(k => run.relics[k] && RELICS[k].grade < 3).sort((a, b) => (RELICS[a].way === run.way) - (RELICS[b].way === run.way) || run.relics[b] - run.relics[a]).slice(0, 4);
 export function ground(run, id) {
-  const others = ALL.filter(k => k !== id && RELICS[k].grade === RELICS[id].grade), own = others.filter(k => RELICS[k].way === run.way);
+  const others = ALL.filter(k => k !== id && RELICS[k].grade === RELICS[id].grade && (!run.open || run.open.relics.includes(k))), own = others.filter(k => RELICS[k].way === run.way);
   return run.roll.pick(own.length ? own : others);
 }
 // The free jar at the start: something of the hero's own way, or whatever the ledger opened last.
 function handsel(run) {
-  const id = run.fresh?.find(k => RELICS[k]) || run.roll.pick(ALL.filter(k => RELICS[k].way === HEROES[run.hero.kind].way && RELICS[k].grade < 2 && (!run.open || run.open.relics.includes(k))));
+  // The night's first is the hero's own; in the villages after that it follows the way you have taken.
+  const way = run.way || HEROES[run.hero.kind].way, id = run.town ? run.roll.pick(ALL.filter(k => RELICS[k].way === way && RELICS[k].grade < 2 && (!run.open || run.open.relics.includes(k)))) : run.fresh?.find(k => RELICS[k]) || HEROES[run.hero.kind].first;
   take(run, id);
   run.queue.push({kind: 'box', id, from: 'jar'});
-  run.events.push({t: 'open'});
 }
 // Two things lie about that nobody will tell you of. Touch one and its owner comes to see who did.
 function challenge(run, p) {

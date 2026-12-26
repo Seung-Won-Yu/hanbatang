@@ -50,7 +50,7 @@ test('runtime illustrations and font files are served as actual binary assets',a
 
 test('Hanbatang finds its sheets, icons and hero pictures under the project prefix',async()=>{
   const sheets=await (await fetch(new URL('art/fresh/sheets.json',base))).json();
-  const names=[...Object.keys(sheets),...['dokkaebi','haetae','rabbit','sangmo'].map(id=>`big-${id}`),...(await readdir('public/art/fresh/i')).filter(name=>name.endsWith('.webp')).map(name=>`i/${name.slice(0,-5)}`)];
+  const names=[...Object.keys(sheets),...['dokkaebi','haetae','rabbit','sangmo','fox','reaper'].flatMap(id=>[`yard/${id}`,`yard/face-${id}`]),...(await readdir('public/art/fresh/i')).filter(name=>name.endsWith('.webp')).map(name=>`i/${name.slice(0,-5)}`)];
   assert.ok(names.length>=40);
   for(const name of names){const response=await fetch(new URL(`art/fresh/${name}.webp`,base)),bytes=Buffer.from(await response.arrayBuffer());assert.equal(response.status,200,name);assert.equal(bytes.toString('ascii',8,12),'WEBP',name);}
 });

@@ -1,31 +1,40 @@
 // The lord of each village: what lies under the dolmen. A lord is one name and one store of strength over many bodies,
 // and every body is a ghost in the crowd as far as weapons are concerned. All of them speak in the shapes of signs.js.
 import {dull} from './run.js';
-import {hatch, bite} from './foes.js';
-import {foretell} from './signs.js';
+import {hatch, blow} from './foes.js';
+import {HELD, foretell} from './signs.js';
 import {SIZE} from './land.js';
 import {TOWNS, along} from './towns.js';
 import {boxPrice, scatter} from './village.js';
 import {fellLord} from './road.js';
 
+// What brushing against a lord costs, next to a blow it gave warning of. A body that long is always somewhere, so it may not be what ends a night.
+const GRAZE = 0.45;
 const KEEP = 240, clampTo = v => Math.max(KEEP, Math.min(SIZE - KEEP, v));
 const lordHp = run => along(TOWNS[run.town].might, Math.max(240, run.t)) * 60 * (1 + run.pass * 0.15);
 const part = (run, L, x, y, more) => { const f = hatch(run, L.id, x, y, {hp: 1e9, boss: true, lord: L, dmg: L.dmg, ...more}); L.parts.push(f); return f; };
 
-// `x, y` is where it breaks out of the ground.
-export function summon(run, x, y) {
-  const id = TOWNS[run.town].lord, hp = lordHp(run), L = {id, x, y, hp, max: hp, dmg: bite(run) * 6, parts: [], mode: 'rise', wait: 1.6, t: 0, stage: 3, vx: 0, vy: 0, soak: {}, at: -1};
+// `x, y` is where it breaks out of the ground. One that was put away with its run comes back as strong as it `was`, not as strong as the hour is now.
+export function summon(run, x, y, was) {
+  const id = TOWNS[run.town].lord, hp = was?.max ?? lordHp(run), L = {id, x, y, hp, max: hp, dmg: was?.dmg ?? blow(run), parts: [], mode: 'rise', wait: 1.6, t: 0, stage: 3, vx: 0, vy: 0, soak: {}, at: -1};
   run.boss = L;
   run.tally.bossAt = run.t;
   BODY[id].rise(run, L);
   run.events.push({t: 'boss', id, x, y});
   if (run.aid) run.aid.wait = 1.5;
+  return L;
+}
+// Called up a second time, out of a run that was put away: with this much of it left.
+export function again(L, part) {
+  L.hp = L.max * part; L.stage = Math.max(1, Math.ceil(part * 3 - 1e-6)); L.wait = 2.6;
+  if (L.each) L.parts.slice(1, 1 + Math.round((1 - part) * 9)).forEach(p => { p.off = p.gone = true; });
 }
 export function stepLord(run, dt) {
   const L = run.boss;
-  if (!L) return;
+  if (!L || run.hush > HELD) return;
   L.t += dt; L.wait -= dt;
   BODY[L.id].step(run, L, dt);
+  for (const p of L.parts) p.dmg = L.dmg * (L.mode === 'dash' ? 1 : GRAZE);
   L.x = clampTo(L.x); L.y = clampTo(L.y);
   aid(run, L, dt);
 }
@@ -39,6 +48,7 @@ function aid(run, L, dt) {
 // A blow that goes over many bodies at once still falls on one lord: the first counts in full, the others for a quarter.
 export function struck(run, f, dmg, src, whole) {
   const L = f.lord;
+  if (f.body) return 0;
   if (L.at !== run.frame) { L.at = run.frame; L.soak = {}; }
   const k = L.soak[src] ? 0.25 : 1;
   L.soak[src] = true;
@@ -117,16 +127,15 @@ const BODY = {
     },
   },
 
-  // The thief from the country under the ground. Nine heads: three bite, three throw, three blow. One struck off grows back, unless three go within eight seconds.
+  // The thief from the country under the ground. Nine heads: three bite, three throw, three blow. They hang all round you, so brushing one costs nothing: only what it foretells does. One struck off grows back, unless three go within eight seconds.
   thief: {
     rise(run, L) {
       L.each = L.max / 9;
       part(run, L, L.x, L.y, {r: 58, look: 0, body: true, soft: 1});
-      for (let i = 0; i < 9; i++) part(run, L, L.x, L.y, {r: 27, look: i % 3, seg: i, hp: L.each, max: L.each, sway: run.roll() * 6});
+      for (let i = 0; i < 9; i++) part(run, L, L.x, L.y, {r: 27, look: i % 3, seg: i, mild: true, hp: L.each, max: L.each, sway: run.roll() * 6});
     },
     // Struck off within eight seconds of one another, three stay off.
     hit(run, L, f, dmg) {
-      if (f.body) return 0;
       if (f.off) return 0;
       f.hp -= dmg;
       if (f.hp > 0) return dmg;

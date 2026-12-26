@@ -5,7 +5,7 @@
 import {wound} from './run.js';
 import {shielded, turnAway} from './hero.js';
 
-export const ROOM = 6;
+export const ROOM = 6, HUSH = 5, HELD = HUSH - 1;
 const crowded = run => run.signs.filter(s => !s.soft).length >= ROOM;
 // `soft` only pushes, so it neither counts against the six nor shows in red. `of` is whose blow it is: it comes to nothing if they fall first.
 export function foretell(run, s) {
@@ -27,6 +27,8 @@ export function stepSigns(run, dt) {
     const s = run.signs[i];
     if (!s) continue; // a lord may fall in the middle of this, and take the rest with it
     if (s.of?.dead) { run.signs.splice(i, 1); continue; }
+    // What a hushed ghost was about to do waits with it. A lord is only held for a breath.
+    if (run.hush > (s.lord ? HELD : 0)) continue;
     s.left -= dt;
     if (s.follow > 0) { s.follow -= dt; s.x = h.x; s.y = h.y; }
     if (s.left > 0) continue;

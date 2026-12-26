@@ -8,7 +8,8 @@ import {chart} from '../view/map.js';
 const FROM = {mortar: '돌절구에서', sotdae: '솟대에서', grave: '무덤 임자에게서', big: '대장에게서', jar: '보물 항아리에서'};
 
 export function openSheets(art, sheet, cut) {
-  let choices = [], onPick = null, picked = 0, going = false;
+  let choices = [], onPick = null, picked = -1, going = false, opened = 0;
+  sheet.tabIndex = -1;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   function open(kind, html, pick) {
     sheet.className = kind;
@@ -17,8 +18,11 @@ export function openSheets(art, sheet, cut) {
     sheet.scrollTop = 0;
     onPick = pick; going = false;
     choices = [...sheet.querySelectorAll('[data-i]')];
-    picked = Math.max(0, choices.findIndex(c => !c.disabled));
-    const opened = performance.now();
+    // One plain way on is taken by the space bar. Between several, at the well, or when it is won, nothing is until you have pointed at it.
+    const on = [...sheet.querySelectorAll('.go:not(.plain)')];
+    picked = kind === 'won' || kind.includes('well') || sheet.querySelector('.falls') || on.length !== 1 ? -1 : choices.indexOf(on[0]);
+    opened = performance.now();
+    sheet.focus({preventScroll: true});
     // A thumb still on the button must not choose the card that slid under it.
     sheet.onclick = e => {
       const b = e.target.closest('[data-i]');
@@ -32,13 +36,22 @@ export function openSheets(art, sheet, cut) {
     };
   }
   const close = () => { sheet.hidden = true; sheet.innerHTML = ''; choices = []; going = false; };
+  // What is answered here goes no further, or the yard behind would hear the same key.
   addEventListener('keydown', e => {
-    if (sheet.hidden || !choices.length) return;
-    const n = +e.key;
-    if (n >= 1 && choices[n - 1] && !choices[n - 1].disabled) { e.preventDefault(); choices[n - 1].click(); return; }
+    if (sheet.hidden || !choices.length || e.metaKey || e.ctrlKey || e.altKey) return;
+    const n = +e.key, mine = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (n >= 1 && choices[n - 1] && !choices[n - 1].disabled) { mine(); if (!e.repeat) choices[n - 1].click(); return; }
+    if (e.code === 'Escape') { const out = choices.find(c => c.dataset.i === 'x'); if (out && !e.repeat) { mine(); out.click(); } return; }
+    if (e.code === 'Space' || e.code === 'Enter') {
+      if (document.activeElement?.closest('button')) { if (e.repeat || performance.now() - opened < 260) mine(); else e.stopImmediatePropagation(); return; }
+      mine();
+      // The same key makes you jump, so it has to be a new press, and one made after there was something to read.
+      if (!e.repeat && performance.now() - opened > (sheet.classList.contains('bill') ? 1200 : 600)) choices[picked]?.click();
+      return;
+    }
+    if (choices.length < 2) return; // nothing to go between: the arrows roll the paper
     const d = {ArrowRight: 1, ArrowDown: 1, KeyD: 1, KeyS: 1, ArrowLeft: -1, ArrowUp: -1, KeyA: -1, KeyW: -1}[e.code];
-    if (d) { e.preventDefault(); for (let i = 0; i < choices.length; i++) { picked = (picked + d + choices.length) % choices.length; if (!choices[picked].disabled) break; } choices[picked].focus(); }
-    else if (e.code === 'Space' && !sheet.contains(document.activeElement)) { e.preventDefault(); choices[picked]?.click(); }
+    if (d) { e.preventDefault(); if (!sheet.contains(document.activeElement?.closest('[data-i]'))) picked = d > 0 ? -1 : choices.length; for (let i = 0; i < choices.length; i++) { picked = (picked + d + choices.length) % choices.length; if (!choices[picked].disabled) break; } choices[picked].focus(); }
   });
 
   // `on` is what the three small words under the cards do.
@@ -49,13 +62,14 @@ export function openSheets(art, sheet, cut) {
       open('deal', `<h2>${brush('하나 골라요')}<span>${more ? `${more}장 더 남았어요` : `${run.level}단계`}</span></h2><div class="cards falls">${m.options.map((o, i) => `
         <button class="card g${o.grade ? GRADES.indexOf(o.grade) : 0}" data-i="${i}" style="--c:${o.c || '#b9ab8c'};--d:${i * 55}ms">
           ${o.kind === 'more' ? '<span class="cloth"></span>' : `<span class="pic"><img src="${icon(o.id)}" alt=""></span>`}
-          <span class="txt"><small>${o.tag}${o.mate ? `<i class="mate">${o.kind === 'skill' ? `${o.mate} 진화에 필요해요` : `진화하려면 ${o.mate}`}</i>` : ''}</small><strong>${brush(o.name)}</strong>${o.rows.length ? facts(o.rows) : `<p>${o.line}</p>`}</span>
+          <span class="txt"><small>${o.tag}${o.mate ? `<i class="mate">${o.kind === 'skill' ? `${o.mate} 진화에 필요` : `진화하려면 ${o.mate}`}</i>` : ''}</small><strong>${brush(o.name)}</strong>${o.rows.length ? facts(o.rows) : `<p>${o.line}</p>`}</span>
           ${o.grade && o.grade.mul > 1 ? `<em class="stamp">${o.grade.name}</em>` : ''}<kbd>${i + 1}</kbd></button>`).join('')}</div>
         <div class="trio"><button data-do="again" ${again ? '' : 'disabled'}>다시 뽑기 <b>${again}</b></button><button data-do="pass" ${pass ? '' : 'disabled'}>건너뛰기 <b>${pass}</b></button><button data-do="ban" ${ban ? '' : 'disabled'} aria-pressed="false">빼기 <b>${ban}</b></button></div>`,
       i => sheet.classList.contains('ban') ? on.ban(i) : pick(i));
       $('.trio', sheet).onclick = e => {
+        if (going) return;
         const what = e.target.closest('button:not(:disabled)')?.dataset.do;
-        if (what === 'ban') { const v = sheet.classList.toggle('ban'); e.target.closest('button').setAttribute('aria-pressed', v); $('h2', sheet).innerHTML = v ? `${brush('뺄 것을 골라요')}<span>이 고을에서 다시 안 나와요</span>` : `${brush('하나 골라요')}<span>${run.level}단계</span>`; }
+        if (what === 'ban') { const v = sheet.classList.toggle('ban'); e.target.closest('button').setAttribute('aria-pressed', v); $('h2', sheet).innerHTML = v ? `${brush('뺄 것을 골라요')}<span>이 판에서 다시 안 나와요</span>` : `${brush('하나 골라요')}<span>${run.level}단계</span>`; }
         else if (what) on[what]();
       };
     },
@@ -67,8 +81,8 @@ export function openSheets(art, sheet, cut) {
         <p class="foot">${first ? '쓰는 순간 10초 동안 세 배로 세지고, 그 갈래의 보물이 다섯 배 잘 나와요' : '쓰는 순간 10초 동안 세 배로 세져요. 좋은 점과 나쁜 점은 모두 겹쳐요'}</p>`, pick);
     },
     box(run, m, pick) {
-      const f = RELICS[m.id], n = run.relics[m.id], w = WAYS[f.way], all = run.chain.all, was = links({...run.relics, [m.id]: n - (m.twin ? 2 : 1)}).all;
-      open('box', `<span class="lotus" style="--c:${w.colour}"><img src="${icon(m.id)}" alt=""></span><article><small>${FROM[m.from] || FROM.jar}${mark(f.way)}</small><strong>${brush(f.name)}${n > 1 ? `<i>×${n}</i>` : ''}</strong><p>${does(m.id)}</p><p class="now">${f.now(n)}</p>${m.twin ? '<p class="twin">덤으로 하나 더 나왔어요</p>' : ''}${all > was + 0.004 ? `<div class="odds" style="--c:${w.colour}"><span><i style="width:${pct(all / MOST)}"></i><u style="width:${pct(was / MOST)}"></u></span><b>꼬리물기 <s>${pct(was)}</s>${pct(all)}</b></div>` : ''}${f.grade ? `<em class="stamp">${GRADES[f.grade].name}</em>` : ''}</article><button class="go" data-i="x">${brush('챙기기')}</button>`, pick);
+      const f = RELICS[m.id], n = run.relics[m.id], w = WAYS[f.way], all = run.chain.all, {all: was, extra: had} = links({...run.relics, [m.id]: n - (m.twin ? 2 : 1)}), {extra} = run.chain;
+      open('box', `<span class="lotus" style="--c:${w.colour}"><img src="${icon(m.id)}" alt=""></span><article><small>${FROM[m.from] || FROM.jar}${mark(f.way)}</small><strong>${brush(f.name)}${n > 1 ? `<i>×${n}</i>` : ''}</strong><p>${does(m.id)}</p><p class="now">${f.now(n)}</p>${m.twin ? '<p class="twin">덤으로 하나 더 나왔어요</p>' : ''}${all > was + 0.004 ? `<div class="odds" style="--c:${w.colour}"><span><i style="width:${pct(all / MOST)}"></i><u style="width:${pct(was / MOST)}"></u></span><b>꼬리물기 <s>${pct(was)}</s>${pct(all)}</b></div>` : extra > had + 0.004 ? `<div class="odds" style="--c:${w.colour}"><span><i style="width:100%"></i></span><b>꼬리물기는 가득, 한 번에 <s>+${pct(had)}</s>+${pct(extra)} 더</b></div>` : ''}${f.grade ? `<em class="stamp">${GRADES[f.grade].name}</em>` : ''}</article><button class="go" data-i="x">${brush('챙기기')}</button>`, pick);
     },
     peddler(run, m, pick) { open('list', `<h2>${brush('봇짐장수')}<span>엽전 ${won(run.coin)}닢</span></h2><div class="rows">${m.options.map((o, i) => relicRow(run, o.id, i, `${won(o.price)}닢`, run.coin < o.price, m.veiled)).join('')}</div><button class="go" data-i="x">그냥 갈래요</button>`, pick); },
     tavern(run, m, pick) { open('list', `<h2>${brush('주막')}<span>엽전 ${won(run.coin)}닢</span></h2><div class="rows">${[['먹고 가기', '기운이 가득 차고, 1분 동안 피해가 30% 늘어요'], ['싸 가기', '기운이 30% 아래로 떨어지면 저절로 먹고 가득 차요']].map(([a, b], i) => { const o = m.options[i], off = o.off || run.coin < o.price; return `<button class="row" data-i="${i}" ${off ? 'disabled' : ''} style="--c:#d9a03a"><span class="pic"><img src="${icon('soup')}" alt=""></span><span class="txt"><strong>${brush(a)}</strong><p>${b}</p></span><b class="price">${o.off ? '이미 있음' : `${won(o.price)}닢`}</b></button>`; }).join('')}</div><button class="go" data-i="x">그냥 갈래요</button>`, pick); },
@@ -81,7 +95,7 @@ export function openSheets(art, sheet, cut) {
         <dl class="passed"><div><dt>${from.name}에서 잡은 귀신</dt><dd>${number(won(m.kills))}</dd></div><div><dt>일찍 떠나 얻은 별</dt><dd>${m.stars ? `<i class="earned">${'★'.repeat(m.stars)}</i>` : '없음'}</dd></div></dl>
         ${m.gold ? `<div class="gilt"><img src="${icon('tal-' + m.gold)}" alt=""><p><b>${TALS[m.gold].name}이 금탈이 됐어요</b>${TALS[m.gold].gold}</p></div>` : ''}
         ${m.options ? `<h3>별마다 보물 하나${m.stars > 1 ? `<b>${m.stars - m.left + 1}/${m.stars}</b>` : ''}</h3><div class="rows falls">${m.options.map((o, i) => relicRow(run, o.id, i)).join('')}</div>`
-          : `<div class="ahead"><small>다음 고을</small><strong>${brush(to.name)}</strong><p>${['', '물이 많아 발이 느려지고, 돌탑이 떼를 갈라 줘요', '마지막 고을이에요. 강철이가 기다려요'][m.to]}</p></div><button class="go" data-i="x">${brush('다음 고을로')}</button>`}`, pick);
+          : `<p class="foot">${run.arms[0].name}의 피해가 35% 늘어요</p><div class="ahead"><small>다음 고을</small><strong>${brush(to.name)}</strong><p>${['', '물이 많아 발이 느려지고, 돌탑이 떼를 갈라 줘요', '마지막 고을이에요. 강철이가 기다려요'][m.to]}</p></div><button class="go" data-i="x">${brush('다음 고을로')}</button>`}`, pick);
       sheet.scrollTop = 0;
     },
     win(run, m, pick) {
@@ -98,14 +112,14 @@ export function openSheets(art, sheet, cut) {
   function pause(run, save, on) {
     const own = Object.keys(run.relics).filter(k => run.relics[k]), places = run.land.places;
     open('list hold', `<h2>${brush('잠깐 쉬어요')}<span>${TOWNS[run.town].name} ${time(run.t)}</span></h2>
-      <canvas class="chart" role="img" aria-label="고을 지도. 켠 초롱 ${places.filter(p => p.lit).length}개, 남은 곳 ${places.filter(p => !p.used && !p.gone).length}곳"></canvas>
+      <div class="half"><canvas class="chart" role="img" aria-label="고을 지도. 켠 초롱 ${places.filter(p => p.lit).length}개, 남은 곳 ${places.filter(p => !p.used && !p.gone).length}곳"></canvas>
       <p class="legend"><span>켠 초롱 <b>${places.filter(p => p.lit).length}</b>/${places.length}</span><span><i></i>지금 들를 만한 곳</span></p>
       <div class="two small"><button class="go plain" data-i="2">소리 ${save.mute ? '켜기' : '끄기'}</button><button class="go plain" data-i="3">흔들림 ${save.still ? '켜기' : '줄이기'}</button></div>
+      <div class="two last"><button class="go" data-i="0">이어 하기</button><button class="go plain" data-i="1">${run.won && run.stay ? '그만 돌아가기' : '나가기'}</button></div></div><div class="half">
       ${run.tals.length ? `<h3>탈</h3><ul class="worn">${run.tals.map(t => { const f = TALS[t.id]; return `<li class="${t.gold ? 'gold' : ''}"><img src="${icon('tal-' + t.id)}" alt=""><div><b>${t.gold ? '금 ' : ''}${f.name}</b><p>${f.good}${t.gold ? `. ${f.gold}` : f.bad ? `. ${f.bad}` : ''}</p></div></li>`; }).join('')}</ul>` : ''}
       <h3>무기</h3><ul class="kit">${run.arms.map(a => `<li><img src="${icon(a.id)}" alt=""><b>${a.name}</b><span>${a.big ? '다 컸어요' : `${a.lv}단계`}</span></li>`).join('')}</ul>
       ${run.skills.length ? `<h3>재주</h3><ul class="kit">${run.skills.map(r => `<li><img src="${icon(r.id)}" alt=""><b>${SKILLS[r.id].name}</b><span>+${SKILLS[r.id].unit === '%' ? Math.round(r.add * 100) + '%' : Math.round(r.add * 10) / 10}</span></li>`).join('')}</ul>` : ''}
-      <h3>보물${run.chain.all ? `<b>꼬리물기 ${pct(run.chain.all)}</b>` : ''}</h3>${own.length ? `<ul class="ways">${Object.entries(WAYS).filter(([way]) => own.some(k => RELICS[k].way === way)).map(([way, w]) => `<li style="--c:${w.colour}"><b>${w.name}</b><span>${run.chain.by[way] ? pct(Math.min(MOST, run.chain.by[way])) : ''}</span><div>${own.filter(k => RELICS[k].way === way).map(k => `<i class="g${RELICS[k].grade}"><img src="${icon(k)}" alt="${RELICS[k].name}">${run.relics[k] > 1 ? `<u>${run.relics[k]}</u>` : ''}</i>`).join('')}</div><p>${run.chain.by[way] ? w.line : `${them(RELICS[w.chain].name)} 얻으면 이어져요`}</p></li>`).join('')}</ul>` : '<p class="none">보물 항아리를 열면 여기에 담겨요.</p>'}
-      <div class="two last"><button class="go" data-i="0">이어 하기</button><button class="go plain" data-i="1">${run.won && run.stay ? '그만 돌아가기' : '나가기'}</button></div>`, i => on[i ?? 0]());
+      <h3>보물${run.chain.all ? `<b>꼬리물기 ${pct(run.chain.all)}</b>` : ''}</h3>${own.length ? `<ul class="ways">${Object.entries(WAYS).filter(([way]) => own.some(k => RELICS[k].way === way)).map(([way, w]) => `<li style="--c:${w.colour}"><b>${w.name}</b><span>${run.chain.by[way] ? pct(Math.min(MOST, run.chain.by[way])) : ''}</span><div>${own.filter(k => RELICS[k].way === way).map(k => `<i class="g${RELICS[k].grade}"><img src="${icon(k)}" alt="${RELICS[k].name}">${run.relics[k] > 1 ? `<u>${run.relics[k]}</u>` : ''}</i>`).join('')}</div><p>${run.chain.by[way] ? w.line : `${them(RELICS[w.chain].name)} 얻으면 이어져요`}</p></li>`).join('')}</ul>` : '<p class="none">보물 항아리를 열면 여기에 담겨요.</p>'}</div>`, i => on[i ?? 0]());
     sheet.scrollTop = 0;
     chart($('.chart', sheet), run, art);
   }

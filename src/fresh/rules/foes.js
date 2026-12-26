@@ -20,7 +20,7 @@ const MOST = 660, SPRINT = 360;
 export const limit = run => run.town < LAST ? NIGHT : STAR + 60 + run.stars * 60;
 export const late = run => Math.max(0, (run.t - limit(run)) / 60);
 export const toughness = (run, town = run.town, t = run.t) => along(TOWNS[town].crowd.hp, t) * 1.5 ** late(run) * (1 + run.curse * 0.25) * (1 + run.pass * 0.12);
-export const bite = (run, town = run.town) => TOWNS[town].crowd.dmg * 1.25 ** late(run);
+export const bite = (run, town = run.town) => TOWNS[town].crowd.dmg * 1.25 ** late(run), blow = run => TOWNS[run.town].blow * 1.25 ** late(run);
 
 export function hatch(run, kind, x, y, more = {}) {
   const d = FOES[kind], town = more.old && run.town ? run.town - 1 : run.town, t = more.old ? NIGHT : run.t, {crowd} = TOWNS[town], quick = 1 + 0.35 * Math.max(0, Math.min(1, (t - 300) / 180));
@@ -49,8 +49,11 @@ export function someGhost(run) {
   else if (run.roll() < 1 / 3) kind = run.roll.pick(also);
   return {kind, old, look: kind === 'crowd' ? (town ? (run.roll() * 3) | 0 : run.roll() < (t - 150) / 420 ? 2 : run.roll() < (t - 40) / 300 ? 1 : 0) : 0};
 }
+// How many the hour calls for. Past the first few score, the rest hang back from whoever is not mowing them down yet.
+const FEW = 80;
+const calls = run => { const all = along(TOWNS[run.town].crowd.many, run.t, false); return Math.min(all, FEW) + Math.max(0, all - FEW) * (0.45 + 0.55 * run.heat); };
 export function spawner(run, dt) {
-  const {t, foes} = run, want = Math.min(MOST, along(TOWNS[run.town].crowd.many, t, false) * (1 + run.curse * 0.1) * (1 + run.surge * 0.7) * (1 + late(run) * 0.1)) * (run.boss ? 0.5 : 1);
+  const {t, foes} = run, want = Math.min(MOST, calls(run) * (1 + run.curse * 0.1) * (1 + run.surge * 0.7) * (1 + late(run) * 0.1)) * (run.boss ? 0.5 : 1);
   run.spawn -= dt;
   if (run.spawn <= 0 && foes.length < want) {
     run.spawn = Math.max(0.12, 0.22 - late(run) * 0.012);
@@ -75,6 +78,7 @@ export function spawner(run, dt) {
 
 // What one ghost means to do this moment: how fast, and which way.
 const go = {v: 0, x: 0, y: 0};
+const TURN = 2.8; // seconds between two throws of water, whoever throws
 const WALK = {
   // Straight on, in a line. Round both sides, like the horns of a moon. All stopping together, then all coming at once.
   crowd(run, f, d) {
@@ -90,11 +94,13 @@ const WALK = {
   // One in five stands off and throws. The rest wade in.
   drowned(run, f, d, dt) {
     if (f.id % 5) return;
+    // With a lord up there is enough on the ground to read already.
+    if (run.boss && !run.boss.dead) return;
     f.wait -= dt;
     if (d < 250) go.v *= d < 170 ? -0.5 : 0;
     const h = run.hero;
-    if (f.wait < 0 && d < 380 && foretell(run, {shape: 'disc', x: h.x + h.vx * 0.45, y: h.y + h.vy * 0.45, r: 50, time: 1, dmg: f.dmg * 1.2, by: '물귀신의 물벼락', mark: 'splash', water: true, thrown: {x: f.x, y: f.y}})) { f.wait = 2.7; f.puff = 1; }
-    f.puff = Math.max(0, (f.puff || 0) - dt * 2.5);
+    // They take turns: however many stand about, there is time between two throws to plant your feet.
+    if (f.wait < 0 && d < 380 && run.clock > (run.thrown || 0) && foretell(run, {shape: 'disc', x: h.x + h.vx * 0.45, y: h.y + h.vy * 0.45, r: 50, time: 1.05, dmg: f.dmg, by: '물귀신의 물벼락', mark: 'splash', water: true, thrown: {x: f.x, y: f.y}})) { f.wait = 2.7; f.puff = 1; run.thrown = run.clock + TURN; }
   },
 };
 export function stepFoes(run, dt) {
@@ -106,29 +112,32 @@ export function stepFoes(run, dt) {
     f.age += dt;
     f.flash = Math.max(0, f.flash - dt * 7);
     f.slow -= dt; f.burn -= dt; f.stone -= dt; f.frost -= dt; f.sore -= dt;
+    f.puff = Math.max(0, (f.puff || 0) - dt * 2.5);
     if (f.off) continue;
     if (f.burn > 0 && (f.tick -= dt) <= 0) { f.tick = 0.4; hurt(run, f, f.sear * 0.4, {dot: true, raw: true, src: 'burn'}); if (f.dead) continue; }
     const dx = h.x - f.x, dy = h.y - f.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
-    if (d < 144) run.close++;
     if (f.ally > 0) { bewitch(run, f, dt); continue; }
+    if (d < 144) run.close++;
     if (d > run.reach * 1.75 && !f.boss && f.state !== 'flee') { const [x, y] = edge(run, true); f.x = x; f.y = y; continue; }
     // Nobody but the leaders can find a hero under the hat. They mill about where he was.
     const lost = run.veil > 0 && !f.chief && !f.boss;
     if (!f.boss) {
       go.v = f.speed; go.x = ux; go.y = uy;
-      if (f.chief) stepChief(run, f, dt, d, go); else WALK[f.kind](run, f, d, dt);
+      // A charm stops everything about them, what they were about to do as well as their feet.
+      if (run.hush > 0) go.v = 0; else if (f.chief) stepChief(run, f, dt, d, go); else WALK[f.kind](run, f, d, dt);
       if (f.kind !== 'wisp') { const [gx, gy] = land.slope(f.x, f.y); go.v *= 1 - Math.max(-0.35, Math.min(0.62, (gx * go.x + gy * go.y) * 1.5)); if (land.wet(f.x, f.y, MUD) > 0.4) go.v *= 0.4; else if (run.town && f.kind !== 'drowned' && !f.chief && land.wet(f.x, f.y, WATER) > 0.4) go.v *= 0.6; }
       if (f.skirt > 0) { f.skirt -= dt; if (f.state !== 'rush') { go.x = f.tx * 0.92 + ux * 0.25; go.y = f.ty * 0.92 + uy * 0.25; } }
       // They come at a run while they are being mown down, and slow to a shuffle close by.
       if (d > 240 && !f.chief) go.v *= 1 + run.surge * 1.6;
       go.v = Math.min(go.v, f.chief ? 640 : SPRINT);
+      if (d < run.cord && !f.chief && !f.big) go.v *= 0.4;
       if (f.slow > 0) go.v *= f.chief ? 0.75 : 0.45;
       if (f.frost > 0) go.v *= 1 - cold * (f.chief ? 0.5 : 1);
       if (lost && d < 84 + f.r) go.v *= -0.4;
       if (f.held > 0) { f.held -= dt; go.v *= f.big ? 0.5 : 0.16; }
       // A red-topped gate is there to keep them out: they cannot come through it, so there is a breath to leave in.
       if (run.way2 && !f.chief) { const gx = f.x - run.way2.x, gy = f.y - run.way2.y, q = Math.hypot(gx, gy); if (q < 104) { go.x = gx / (q || 1); go.y = gy / (q || 1); } }
-      if (run.hush > 0 || f.stone > 0) go.v = 0;
+      if (f.stone > 0) go.v = 0;
       f.vx = go.x * go.v; f.vy = go.y * go.v;
       f.x += (f.vx + f.kx) * dt; f.y += (f.vy + f.ky) * dt;
       const k = Math.exp(-7 * dt); f.kx *= k; f.ky *= k;

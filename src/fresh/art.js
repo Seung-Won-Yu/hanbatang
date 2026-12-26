@@ -1,6 +1,6 @@
 const at = 'art/fresh/';
 const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-const json = name => fetch(at + name).then(r => r.json());
+const json = name => fetch(at + name).then(r => { if (!r.ok) throw new Error(`${name} ${r.status}`); return r.json(); });
 const heroes = {};
 let letters = {};
 export const icon = id => `${at}i/${id}.webp`;

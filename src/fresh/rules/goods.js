@@ -63,15 +63,15 @@ export const RELICS = {
   bolt: {name: '벽조목', way: 'crit', grade: 2, word: '벼락 치는', say: '쓰러진 귀신에서 벼락이 튀어요', now: link},
   ledger: {name: '저승 명부', way: 'crit', grade: 3, word: '이름 적는', say: '급소로 보낼수록 끝없이 세져요', now: n => `급소로 보낸 3천 마리마다 공격 +${n}%`},
 
-  brazier: {name: '화로', way: 'stand', grade: 0, word: '불 쬐는', say: '서 있으면 빨라져요', now: n => `공격 빠르기 +${12 * n}%`},
-  straw: {name: '돗자리', way: 'stand', grade: 0, word: '자리 깐', say: '서 있으면 커져요', now: n => `공격 크기 +${12 * n}%`},
-  quern: {name: '맷돌', way: 'stand', grade: 1, word: '갈아 버리는', say: '서 있으면 둘레를 갈아요', now: n => `1초마다 모든 무기 힘의 ${20 * n}%`},
-  post: {name: '장승 조각', way: 'stand', grade: 1, word: '버티고 선', say: '오래 설수록 세져요', now: n => `10초를 서면 공격 +${12 * n}%`},
-  rope: {name: '금줄', way: 'stand', grade: 2, word: '줄 치는', say: '줄에 묶인 무리가 함께 터져요', now: link},
+  brazier: {name: '화로', way: 'stand', grade: 0, word: '불 쬐는', say: '서면 빨라지고, 선 시간의 세 배만큼 남아요', now: n => `공격 빠르기 +${15 * n}%`},
+  straw: {name: '돗자리', way: 'stand', grade: 0, word: '자리 깐', say: '서면 커지고 기운이 돌아와요. 떠나도 남아요', now: n => `공격 크기 +${15 * n}%, 1초에 기운 ${(100 * rest(n)).toFixed(1)}%`},
+  quern: {name: '맷돌', way: 'stand', grade: 1, word: '갈아 버리는', say: '서 있으면 둘레를 갈아요', now: n => `1초마다 모든 무기 힘의 ${40 * n}%`},
+  post: {name: '장승 조각', way: 'stand', grade: 1, word: '버티고 선', say: '오래 설수록 세지고 덜 아파요', now: n => `10초를 서면 공격 +${20 * n}%, 아픔 -${pct(brace(n))}`},
+  rope: {name: '금줄', way: 'stand', grade: 2, word: '줄 치는', say: '묶인 무리가 함께 터지고, 서면 줄이 떼를 늦춰요', now: link},
   gamtu: {name: '도깨비감투', way: 'stand', grade: 3, word: '안 보이는', say: '가만히 서면 안 보여요', now: n => `3초를 서면 ${veil(n)}초 동안`},
 
   sandals: {name: '짚신', way: 'run', grade: 0, word: '발 빠른', say: '빨라지고, 빨라진 만큼 세져요', now: n => `빠르기 +${Math.min(50, 5 * n)}%, 공격 +${5 * n}%`},
-  lamp: {name: '등잔', way: 'run', grade: 0, word: '불 밝힌', say: '끌려오는 구슬이 귀신을 때려요', now: n => `구슬 하나가 무기 한 대의 ${6 * n}%`},
+  lamp: {name: '등잔', way: 'run', grade: 0, word: '불 밝힌', say: '끌려오는 구슬이 귀신을 때려요', now: n => `구슬마다 무기 힘의 ${6 * n}%`},
   plank: {name: '널판', way: 'run', grade: 1, word: '높이 뛰는', say: '떠 있으면 세져요', now: n => `그동안 공격 +${35 * n}%`},
   bell: {name: '말방울', way: 'run', grade: 1, word: '방울 울리는', say: '달리면 울려서 둘레를 쳐요', now: n => `한 번에 모든 무기 힘의 ${12 * n}%`},
   tteok: {name: '떡메', way: 'run', grade: 2, word: '땅 울리는', say: '내려앉은 자리에서 땅이 물결쳐요', now: link},
@@ -93,8 +93,9 @@ export const RELICS = {
 };
 // What guards, slows or saves is taken from what is left, and stops somewhere.
 export const NAMES = 3000;
-export const chill = n => Math.min(0.5, 1 - 0.92 ** n), ward = n => Math.min(0.6, 1 - 0.92 ** n), awe = n => Math.min(0.5, 1 - 0.92 ** n), bargain = n => Math.max(0.5, 0.85 ** n);
-export const plenty = n => n && Math.min(0.8, 0.4 + 0.1 * n), mending = n => Math.min(0.04, 0.004 * n), veil = n => Math.min(8, 4 + n), knell = n => Math.max(10, 53 - 8 * n);
+export const chill = n => Math.min(0.5, 1 - 0.92 ** n), ward = n => Math.min(0.36, 1 - 0.92 ** n), awe = n => Math.min(0.32, 1 - 0.92 ** n), bargain = n => Math.max(0.5, 0.85 ** n);
+export const brace = n => Math.min(0.5, 1 - 0.92 ** n);
+export const plenty = n => n && Math.min(0.8, 0.4 + 0.1 * n), mending = n => Math.min(0.02, 0.004 * n), rest = n => Math.min(0.03, 0.003 * n), veil = n => Math.min(8, 4 + n), knell = n => Math.max(10, 53 - 8 * n);
 function pct(v) { return `${Math.round(v * 100)}%`; }
 
 // ---- how one fallen ghost takes the next with it
@@ -111,7 +112,8 @@ export function links(relics) {
   const by = {};
   let sum = 0;
   for (const way in WAYS) { const v = share(relics, way); if (v) { by[way] = v; sum += v; } }
-  return {by, all: Math.min(MOST, sum)};
+  // What will not fit under the limit is not lost: each go takes that many more along.
+  return {by, all: Math.min(MOST, sum), extra: Math.min(1, Math.max(0, sum - MOST) * 0.5)};
 }
 function link(n) { return `이어질 확률 ${pct(FIRST + NEXT * (n - 1))}`; }
 // The treasure a night is called after: the chain that carried it once it burst, otherwise whatever there is most of.
@@ -119,4 +121,15 @@ export function namesake(relics, burst) {
   const {by} = links(relics), top = (keys, v) => keys.sort((a, b) => v(b) - v(a))[0];
   if (burst && Object.keys(by).length) return WAYS[top(Object.keys(by), k => by[k])].chain;
   return top(Object.keys(relics).filter(k => relics[k] && RELICS[k]), k => relics[k] + RELICS[k].grade * 0.1);
+}
+
+// ---- what did the work tonight
+// A weapon found or a treasure is itself, a firework to nobody, and everything else a hero does counts as the weapon they came with.
+const NOBODY = new Set(['firework', 'etc']);
+export function credit(run, most = 3) {
+  const [sig] = run.arms, sum = {};
+  let all = 0;
+  for (const [src, v] of Object.entries(run.tally.dmg)) if (!NOBODY.has(src)) { const id = ARMS[src] || RELICS[src] ? src : sig.id; sum[id] = (sum[id] || 0) + v; all += v; }
+  const name = id => (run.arms.find(a => a.id === id) || RELICS[id] || ARMS[id]).name;
+  return Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, most).filter(([, v]) => v / all >= 0.01).map(([id, v]) => ({id, name: name(id), part: v / all}));
 }

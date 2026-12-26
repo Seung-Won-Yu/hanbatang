@@ -1,11 +1,12 @@
 // The yard where the troupe waits, and the papers that can be pulled out there.
 import {$, brush, does, icon, mark, pct, time, won} from './bits.js';
-import {face, standing} from '../art.js';
+import {face, loadHero, standing} from '../art.js';
 import {ARMS, GRADES, RELICS, WAYS} from '../rules/goods.js';
 import {HEROES} from '../rules/heroes.js';
 import {TALS} from '../rules/masks.js';
 import {TOWNS} from '../rules/towns.js';
 import {LEDGER, MET, done, isOpen, keyOf, nearest} from '../rules/ledger.js';
+import {SIGNATURE} from '../rules/arms.js';
 
 const FIRST = {dokkaebi: ['club', '방망이'], haetae: ['scale', '돌비늘'], rabbit: ['ricecake', '찹쌀떡'], sangmo: ['streamer', '상모 띠'], fox: ['bead', '여우 구슬'], reaper: ['roll', '이름표']};
 const TROUPE = Object.keys(HEROES), KIND = {hero: '주인공', arm: '무기', tal: '탈', relic: '보물'};
@@ -22,7 +23,7 @@ export function openYard(art, menu, sheet, cut, {open}) {
     <i class="moon"></i>
     <div class="set"><i class="hills"></i><i class="ground"></i><div class="rope"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 0Q50 100 100 0"/></svg>${[0.1, 0.3, 0.5, 0.7, 0.9].map((t, i) => `<i class="lamp" style="left:${t * 100}%;top:${200 * t * (1 - t)}%;--w:${-i * 1.3}s"><b></b></i>`).join('')}</div>${TROUPE.map(k => `<div class="star ${k}" data-star="${k}" hidden><img alt=""><i></i></div>`).join('')}</div>
     <div class="fall">${[8, 27, 44, 63, 82, 94].map((x, i) => `<i style="left:${x}%;--w:${(-i * 2.9).toFixed(1)}s;--s:${10 + i % 3 * 2.5}s"></i>`).join('')}</div>
-    <h1 class="title">${brush('한바탕')}</h1>
+    <h1 class="title"><small>고을 셋을 넘어 강철이를 잡아요</small>${brush('한바탕')}</h1>
     <button class="knobs" data-do="knobs" aria-label="설정"><svg viewBox="0 0 24 24"><path d="M3 8h9m6 0h3M3 16h3m6 0h9"/><circle cx="15" cy="8" r="2.6"/><circle cx="9" cy="16" r="2.6"/></svg></button>
     <section class="desk">
       <div class="label" aria-live="polite"></div>
@@ -74,7 +75,31 @@ export function openYard(art, menu, sheet, cut, {open}) {
   const leave = () => menu.classList.add('leave');
 
   const shut = '<button class="go" data-i="x">닫기</button>';
-  function about(save, close) { const id = save.hero, h = HEROES[id]; open('list about', `<h2>${brush(h.name)}<span>${h.kin}</span></h2><article><strong>${h.habit}</strong><p>${h.line}</p>${stats(id, save.most[id])}</article>${shut}`, close); }
+  function about(save, close) { const id = save.hero, h = HEROES[id]; open('list about', `<h2>${brush(h.name)}<span>${h.kin}</span></h2><div class="moves"><figure><canvas></canvas><figcaption>달릴 때</figcaption></figure><figure><canvas></canvas><figcaption>다 커서 서 있을 때</figcaption></figure></div>
+      <article><strong>${h.habit}</strong><p>${h.line}</p><strong>${SIGNATURE[id].grown.name}</strong><p>${SIGNATURE[id].grown.line}</p><strong>꼬리물기</strong><p>${h.chain}</p>${stats(id, save.most[id])}</article>${shut}`, close);
+    const [run, stand] = sheet.querySelectorAll('canvas'); moves(id, run, 0, [0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 6, 6, 6, 6, 8, 8]); moves(id, stand, 2, [...Array(9).fill(0), 6, 6, 8, 8, 8]); }
+  // The same frames the run is drawn with, ten a second, facing the way they would.
+  function moves(id, box, dir, list) {
+    const {f} = art.sheets[id], frames = [...new Set(list)].map(n => f[`${n}-${dir}`]), W = 340, H = 280, c = box.getContext('2d');
+    box.width = W; box.height = H;
+    const l = Math.max(...frames.map(a => a[4])), r = Math.max(...frames.map(a => a[2] - a[4])), up = Math.max(...frames.map(a => a[5])), down = Math.max(...frames.map(a => a[3] - a[5])), k = Math.min(W / (l + r), (H - 12) / (up + down), 1.4);
+    let i = 0;
+    const draw = () => {
+      const sheetOf = art.heroes[id];
+      if (!box.isConnected) return clearInterval(timer);
+      if (!sheetOf) return;
+      const n = list[i++ % list.length], a = f[`${n}-${dir}`], x = (W - (l + r) * k) / 2 + l * k, y = H - 6 - down * k;
+      c.clearRect(0, 0, W, H);
+      c.fillStyle = 'rgba(0,0,0,.34)'; c.beginPath(); c.ellipse(x, y, 52 * k, 17 * k, 0, 0, 7); c.fill();
+      c.drawImage(sheetOf, a[0], a[1], a[2], a[3], x - a[4] * k, y - (n === 6 ? 26 : 0) * k - a[5] * k, a[2] * k, a[3] * k);
+    };
+    const timer = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : setInterval(draw, 95);
+    if (art.heroes[id]) draw(); else loadHero(id).then(draw).catch(() => {});
+  }
+  // Only one night can be put away at a time, so starting another has to be meant.
+  function sure(save, half, pick) {
+    open('list ask', `<h2>${brush('판 벌이기')}</h2><article><img src="${face(half.hero)}" alt=""><strong>접어 둔 판이 있어요</strong><p>${HEROES[half.hero].name}, ${TOWNS[half.town].name} ${time(half.t)}까지 갔어요.<br>새로 벌이면 그 판은 사라져요.</p></article><button class="go" data-i="0">${brush('이어 하기')}</button><div class="two"><button class="go plain" data-i="1">새로 벌이기</button><button class="go plain" data-i="x">돌아가기</button></div>`, pick);
+  }
   function knobs(save, pick) {
     const line = (i, name, on, say) => `<button class="row knob" data-i="${i}" role="switch" aria-checked="${on}"><span class="txt"><strong>${name}</strong><p>${say}</p></span><i></i></button>`;
     open('list', `<h2>${brush('설정')}</h2><div class="rows">${line(0, '소리', !save.mute, '장단과 효과음')}${line(1, '흔들림', !save.still, '화면 흔들림과 진동')}${line(2, '번쩍임', !save.dim, '벼락과 폭발의 밝은 빛')}${line(3, '큰 글자', !!save.big, '읽는 글자를 조금 키워요')}</div>${shut}`, pick);
@@ -107,5 +132,5 @@ export function openYard(art, menu, sheet, cut, {open}) {
     for (const b of sheet.querySelectorAll('[data-k]')) b.onclick = () => tell(b.dataset.k);
     tell(have[0] || all[0]);
   }
-  return {front, leave, about, knobs, ledger, hoard};
+  return {front, leave, sure, about, knobs, ledger, hoard};
 }

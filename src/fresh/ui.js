@@ -21,6 +21,8 @@ export function paper(art, onDeal) {
     call: (text, sub = '') => cry(`<div class="call"><strong>${brush(text)}</strong>${sub ? `<p>${sub}</p>` : ''}</div>`, 2400, 'loud'),
     // Coming into a village or one of its quarters.
     enter: (name, line, big) => cry(`<div class="enter${big ? ' big' : ''}"><strong>${brush(name)}</strong><p>${line}</p></div>`, 2700, 'coming'),
+    // A plain word when something outside the game went wrong.
+    tell: text => cry(`<div class="enter"><p>${text}</p></div>`, 4200, 'coming'),
     hush: () => { shout.innerHTML = ''; },
   };
 }

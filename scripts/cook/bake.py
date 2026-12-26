@@ -87,6 +87,9 @@ for job in jobs:
             act(parts, name, k, t)
             for d in range(8):  # screen angle d*45 degrees, clockwise from facing right
                 K.root.rotation_euler = (0, 0, math.radians(90 - d * 45))
+                if name == 'fox':
+                    from guests import trail
+                    trail(parts, k, t, d)
                 where[f'{f}-{d}'] = face_at(K)
                 if kind == 'hero' and (not quick or round_ or d in (1, 5)):
                     K.shot(f'{out}/{name}/{f}-{d}.png')

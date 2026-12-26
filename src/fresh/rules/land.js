@@ -68,8 +68,8 @@ export function raise(seed, town = 0, secrets = ['toad', 'captive']) {
   const settle = (kind, x, y, where, more) => { const p = add(kind, x, y, {where, ...more}); places.push(p); return p; };
 
   // One free jar waits at the foot of the first slope.
-  const down = roll.range(0, TAU);
-  settle('jar', start.x + Math.cos(down) * 560, start.y + Math.sin(down) * 560, zone(start.x + Math.cos(down) * 560, start.y + Math.sin(down) * 560), {first: true});
+  const down = roll.range(0, TAU), OFF = 770;
+  settle('jar', start.x + Math.cos(down) * OFF, start.y + Math.sin(down) * OFF, zone(start.x + Math.cos(down) * OFF, start.y + Math.sin(down) * OFF), {first: true});
 
   // The market street: two rows of stalls facing each other, lamps at both ends.
   const main = QUARTERS.find(k => Q[k].lay.street), street = main && (() => {
@@ -125,6 +125,13 @@ export function raise(seed, town = 0, secrets = ['toad', 'captive']) {
     for (let i = 0; i <= n; i++) { const t = i / n, s = Math.sin(t * Math.PI), off = s * bow + Math.sin(t * d * 0.012 + wob) * 14 * s; worn.push({x: from.x + (to.x - from.x) * t + px * off, y: from.y + (to.y - from.y) * t + py * off, r: 34 + 7 * Math.sin(i * 0.7)}); }
   }
 
+  // Is there a path within r of here? The trodden spots are kept by square, because the ground asks this tens of thousands of times.
+  const PACE = 128, trod = new Map();
+  for (const p of worn) { const k = Math.floor(p.y / PACE) * 1000 + Math.floor(p.x / PACE), l = trod.get(k); if (l) l.push(p); else trod.set(k, [p]); }
+  const onPath = (x, y, r) => {
+    for (let j = Math.floor((y - r) / PACE); j <= Math.floor((y + r) / PACE); j++) for (let i = Math.floor((x - r) / PACE); i <= Math.floor((x + r) / PACE); i++) { const l = trod.get(j * 1000 + i); if (l) for (const p of l) if ((p.x - x) ** 2 + (p.y - y) ** 2 < r * r) return true; }
+    return false;
+  };
   // A line of something solid, if nothing that matters is in its way: walls to go round, or over if they are low enough to jump.
   const fence = (kind, x, y, x2, y2, gap, r, tall, clear) => {
     if ([[x, y], [x2, y2]].some(([u, v]) => u < 170 || v < 170 || u > SIZE - 170 || v > SIZE - 170)) return false;
@@ -157,7 +164,7 @@ export function raise(seed, town = 0, secrets = ['toad', 'captive']) {
   const clear = (x, y, r) => walls.every(w => { const t = Math.max(0, Math.min(1, ((x - w.x) * w.dx + (y - w.y) * w.dy) / w.ll)); return Math.hypot(x - w.x - w.dx * t, y - w.y - w.dy * t) > w.r + r; });
   for (const where of QUARTERS) for (const [kind, count] of Q[where].dressing) for (let i = 0; i < count; i++) for (let k = 0; k < 50; k++) {
     const {x, y} = spot(where, SOLID[kind][0] < 30 ? 170 : EDGE + 60, 330), [r, flat] = SOLID[kind];
-    if (!free(x, y, flat) || !clear(x, y, r + 46) || r && worn.some(p => Math.hypot(p.x - x, p.y - y) < r + 44) || !['cairn', 'silvergrass', 'totem'].includes(kind) && onFlank(x, y) && k < 34) continue;
+    if (!free(x, y, flat) || !clear(x, y, r + 46) || r && onPath(x, y, r + 44) || !['cairn', 'silvergrass', 'totem'].includes(kind) && onFlank(x, y) && k < 34) continue;
     add(kind, x, y);
     break;
   }
@@ -238,7 +245,7 @@ export function raise(seed, town = 0, secrets = ['toad', 'captive']) {
   // A levee keeps the river out: there is water all along the foot of it. On the dry ridge the grass lies down along the top instead.
   for (const o of levees) for (let u = -o.len; u <= o.len; u += 52) {
     if (o.dry) { stamp(LEAVES, o.x + o.c * u, o.y + o.s * u, 88, 1.1); continue; }
-    for (const side of [-1, 1]) { const v = side * (o.w * 2.05 + 26 * Math.sin(u * 0.012 + side)), x = o.x + o.c * u - o.s * v, y = o.y + o.s * u + o.c * v; if (x > 90 && y > 90 && x < SIZE - 90 && y < SIZE - 90 && !places.some(p => Math.hypot(p.x - x, p.y - y) < p.r + 120) && !worn.some(p => Math.hypot(p.x - x, p.y - y) < 70)) stamp(WATER, x, y, roll.range(74, 98)); }
+    for (const side of [-1, 1]) { const v = side * (o.w * 2.05 + 26 * Math.sin(u * 0.012 + side)), x = o.x + o.c * u - o.s * v, y = o.y + o.s * u + o.c * v; if (x > 90 && y > 90 && x < SIZE - 90 && y < SIZE - 90 && !places.some(p => Math.hypot(p.x - x, p.y - y) < p.r + 120) && !onPath(x, y, 70)) stamp(WATER, x, y, roll.range(74, 98)); }
   }
   // Paddies that dried out and split. Walking into a crack costs you your pace; a jump takes you over.
   const paddy = QUARTERS.find(k => Q[k].lay.cracks);
@@ -247,7 +254,7 @@ export function raise(seed, town = 0, secrets = ['toad', 'captive']) {
     for (let j = 0; j < SIZE / g; j++) for (let i = 0; i < SIZE / g; i++) for (const [di, dj] of [[1, 0], [0, 1]]) {
       const [x, y] = knot(i, j), [x2, y2] = knot(i + di, j + dj), l = Math.hypot(x2 - x, y2 - y), gone = Math.sin(i * 91.7 + j * 47.3 + di * 13) > 0.72;
       if (gone) continue;
-      for (let t = 0; t <= 1; t += 11 / l) { const wob = Math.sin(t * l * 0.05 + i * 3 + j) * 9, u = x + (x2 - x) * t - (y2 - y) / l * wob, v = y + (y2 - y) * t + (x2 - x) / l * wob; if (u < 110 || v < 110 || u > SIZE - 110 || v > SIZE - 110 || zone(u, v) !== paddy || props.some(p => p.flat && !p.piece && Math.hypot(p.x - u, p.y - v) < p.flat * 0.8 + 20) || worn.some(p => Math.hypot(p.x - u, p.y - v) < 52)) continue; stamp(MUD, u, v, 23 + 5 * Math.sin(t * 9 + i), 2.8); each(u, v, 26, (k, a, b) => { h[k] = Math.min(h[k], h[k] - 0.9 * smooth(1 - Math.hypot(a - u, b - v) / 26)); }); }
+      for (let t = 0; t <= 1; t += 11 / l) { const wob = Math.sin(t * l * 0.05 + i * 3 + j) * 9, u = x + (x2 - x) * t - (y2 - y) / l * wob, v = y + (y2 - y) * t + (x2 - x) / l * wob; if (u < 110 || v < 110 || u > SIZE - 110 || v > SIZE - 110 || zone(u, v) !== paddy || props.some(p => p.flat && !p.piece && Math.hypot(p.x - u, p.y - v) < p.flat * 0.8 + 20) || onPath(u, v, 52)) continue; stamp(MUD, u, v, 23 + 5 * Math.sin(t * 9 + i), 2.8); each(u, v, 26, (k, a, b) => { h[k] = Math.min(h[k], h[k] - 0.9 * smooth(1 - Math.hypot(a - u, b - v) / 26)); }); }
     }
   }
   if (street) for (let u = -480; u <= 480; u += 60) for (const v of [-70, 70]) stamp(PATH, ...street.at(u, v + roll.range(-24, 24)), roll.range(120, 165), 1.7);
@@ -267,10 +274,11 @@ export function raise(seed, town = 0, secrets = ['toad', 'captive']) {
     seed, town, start, turn, order, down, h, spill, props, places, hidden, solids, walls, height: at, wet, zone,
     crocks: props.filter(p => p.kind === 'crocks'),
     // The way on, raised on the first open ground near (x, y) once the lord of the village is beaten.
-    open(x, y) {
+    // `exact` puts it back where it stood.
+    open(x, y, exact) {
       const fits = (u, v) => u > EDGE + 90 && v > EDGE + 90 && u < SIZE - EDGE - 90 && v < SIZE - EDGE - 90 && solids.every(p => { const t = p.ll ? Math.max(0, Math.min(1, ((u - p.x) * p.dx + (v - p.y) * p.dy) / p.ll)) : 0; return p.gone || Math.hypot(u - p.x - (p.dx || 0) * t, v - p.y - (p.dy || 0) * t) > p.r + 110; });
       let at_ = {x: Math.max(EDGE + 90, Math.min(SIZE - EDGE - 90, x)), y: Math.max(EDGE + 90, Math.min(SIZE - EDGE - 90, y))};
-      out: for (let r = 190; r < 1500; r += 60) for (let i = 0; i < 20; i++) { const a = i / 20 * TAU + r, u = x + Math.cos(a) * r, v = y + Math.sin(a) * r; if (fits(u, v)) { at_ = {x: u, y: v}; break out; } }
+      if (!exact) out: for (let r = 190; r < 1500; r += 60) for (let i = 0; i < 20; i++) { const a = i / 20 * TAU + r, u = x + Math.cos(a) * r, v = y + Math.sin(a) * r; if (fits(u, v)) { at_ = {x: u, y: v}; break out; } }
       const p = add('pass', at_.x, at_.y, {where: zone(at_.x, at_.y), z: at(at_.x, at_.y)});
       p.lamp = {x: p.x + 92, y: p.y + 20, z: at(p.x + 92, p.y + 20)};
       places.push(p);

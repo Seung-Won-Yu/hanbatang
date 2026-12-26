@@ -6,11 +6,11 @@ import {within} from './signs.js';
 // What each hero begins with. Grown up, each one holds its ground in its own way.
 export const SIGNATURE = {
   dokkaebi: {id: 'club', name: '도깨비 방망이', c: '#f3b52a', mate: 'might', line: '휘두를 때마다 금빛 불티가 튀어요', dmg: 5, every: 0.17, n: 1, size: 1, up: {dmg: 1.6, size: 0.13, rate: 0.1, burst: 0.2}, grown: {name: '금 나와라 뚝딱', line: '서 있어도 신명이 차고, 제자리에서 땅을 내리쳐요'}},
-  haetae: {id: 'scale', name: '돌비늘', c: '#2aa79b', mate: 'tonic', line: '가까운 적에게 비늘을 날려요. 들이받는 힘도 세져요', dmg: 17, every: 0.95, n: 2, size: 1, up: {dmg: 5.5, n: 0.5, rate: 0.1, burst: 0.2}, grown: {name: '돌이 된 해태', line: '멈춰 서면 둘레의 적이 돌로 굳고 비늘이 사방으로 나가요'}},
+  haetae: {id: 'scale', name: '돌비늘', c: '#2aa79b', mate: 'tonic', line: '가까운 적에게 비늘을 날려요. 들이받는 힘도 세져요', dmg: 20, every: 0.95, n: 2, size: 1, up: {dmg: 6.6, n: 0.5, rate: 0.1, burst: 0.2}, grown: {name: '돌이 된 해태', line: '멈춰 서면 둘레의 적이 돌로 굳고 비늘이 사방으로 나가요'}},
   rabbit: {id: 'ricecake', name: '찹쌀떡', c: '#cfd8e2', mate: 'twin', line: '사방으로 튀어요. 공중에서는 더 자주 튀어요', dmg: 7, every: 1.05, n: 6, size: 1, up: {dmg: 2, n: 1, rate: 0.1, burst: 0.2}, grown: {name: '떡비', line: '달에서 떡이 쏟아져 적들 머리 위로 떨어져요'}},
-  sangmo: {id: 'streamer', name: '상모 띠', c: '#f0c050', mate: 'yard', line: '닿은 적은 붙들려 때리지 못해요. 원을 닫으면 조여요', dmg: 9, every: 0.3, n: 1, size: 1, up: {dmg: 2.8, size: 0.16, burst: 0.25}, grown: {name: '열두 발 상모', line: '제자리에서도 띠가 스스로 돌아 원을 닫아요'}},
+  sangmo: {id: 'streamer', name: '상모 띠', c: '#f0c050', mate: 'yard', line: '닿은 적은 붙들려 때리지 못해요. 원을 닫으면 조여요', dmg: 10.5, every: 0.3, n: 1, size: 1, up: {dmg: 3.2, size: 0.16, burst: 0.25}, grown: {name: '열두 발 상모', line: '제자리에서도 띠가 스스로 돌아 원을 닫아요'}},
   fox: {id: 'bead', name: '여우 구슬', c: '#7fd6ff', mate: 'letters', line: '구슬이 귀신 사이를 오가요. 홀린 귀신도 세져요', dmg: 10, every: 0.9, n: 1, size: 1, up: {dmg: 3.2, n: 0.5, size: 0.12, burst: 0.2}, grown: {name: '아홉 구슬', line: '가만히 서서 꼬리만 흔들어도 둘레의 귀신이 홀려요'}},
-  reaper: {id: 'roll', name: '이름표', c: '#cfd6ea', mate: 'letters', line: '보이는 귀신의 이름을 적어요. 큰 귀신부터 적어요', dmg: 11, every: 0.85, n: 2, size: 1, up: {dmg: 3.6, n: 0.5, rate: 0.1, burst: 0.2}, grown: {name: '저승길 부름', line: '가만히 서 있어도 둘레의 이름이 저절로 적혀요'}},
+  reaper: {id: 'roll', name: '이름표', c: '#cfd6ea', mate: 'letters', line: '보이는 귀신의 이름을 적어요. 큰 귀신부터 적어요', dmg: 12.5, every: 0.85, n: 2, size: 1, up: {dmg: 4.2, n: 0.6, rate: 0.1, burst: 0.2}, grown: {name: '저승길 부름', line: '가만히 서 있어도 둘레의 이름이 저절로 적혀요'}},
 };
 
 export function shoot(run, s) {
@@ -25,7 +25,8 @@ export function spirit(run, f) {
 }
 
 function count(run, a, n = a.n) {
-  const whole = n + run.stat.n;
+  // The rabbit pounds one more cake for every five levels.
+  const whole = n + run.stat.n + (a.id === 'ricecake' ? Math.floor(run.level / 5) : 0);
   return Math.floor(whole) + (run.roll() < whole % 1 ? 1 : 0);
 }
 function fire(run, a) {
@@ -54,7 +55,7 @@ function fire(run, a) {
     case 'roll': {
       // The big ones first, and they can be written down over and over.
       const list = [];
-      near(run, h.x, h.y, 330 * size, (f, d) => { if (!f.tags || f.big && f.tags < 8) list.push([f.big ? d - 1e4 : d, f]); });
+      near(run, h.x, h.y, 330 * size, (f, d) => { if (!f.body && (!f.tags || f.big && f.tags < 8)) list.push([f.big ? d - 1e4 : d, f]); });
       if (!list.length) return false;
       list.sort((p, q) => p[0] - q[0]);
       for (let i = Math.min(list.length, count(run, a)) - 1; i >= 0; i--) { const f = list[i][1]; inscribe(run, f, f.big ? 2 : 1); hurt(run, f, dmg * 0.8, {src: 'roll'}); run.events.push({t: 'tag', x: h.x, y: h.y, to: {x: f.x, y: f.y}}); }
@@ -65,7 +66,7 @@ function fire(run, a) {
 }
 function someone(run, reach) {
   const h = run.hero;
-  for (let i = 0; i < 6 && run.foes.length; i++) { const f = run.foes[(run.roll() * run.foes.length) | 0]; if (!f.dead && Math.hypot(f.x - h.x, f.y - h.y) < reach) return f; }
+  for (let i = 0; i < 6 && run.foes.length; i++) { const f = run.foes[(run.roll() * run.foes.length) | 0]; if (!f.dead && !f.off && !(f.ally > 0) && Math.hypot(f.x - h.x, f.y - h.y) < reach) return f; }
   return null;
 }
 const lob = (run, x, y, s) => run.shots.push({...s, kind: 'syrup', lob: true, sx: s.x, sy: s.y, tx: x, ty: y, age: 0, life: 0.55, spin: 0, seen: []});
@@ -158,8 +159,8 @@ export function stepBlasts(run, dt) {
 // Every weapon goes off once more, whatever it was waiting for.
 export function volley(run) {
   for (const a of run.arms) {
-    if (a.id === 'streamer') continue;
-    if (a.id === 'ember') blast(run, run.hero.x, run.hero.y, 104 * a.size * run.stat.size, a.dmg * 1.6, 'drum', 0, {src: 'ember', push: 60});
+    // These two are always out already, so they lash out once all round instead.
+    if (a.id === 'ember' || a.id === 'streamer') blast(run, run.hero.x, run.hero.y, 104 * a.size * run.stat.size, a.dmg * 1.6, 'drum', 0, {src: a.id, push: 60});
     else fire(run, a);
   }
   run.events.push({t: 'volley', x: run.hero.x, y: run.hero.y});
