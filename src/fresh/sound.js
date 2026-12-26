@@ -95,7 +95,7 @@ const SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24];
 let run = 0, runAt = 0;
 export function hear(name, v = 0) {
   if (!ac || ac.state !== 'running' || muted) return;
-  const t = ac.currentTime, gap = {hit: 0.045, fall: 0.05, orb: 0.028, puff: 0.05, splash: 0.05, fire: 0.07, coin: 0.04, blast: 0.05}[name] || 0;
+  const t = ac.currentTime, gap = {hit: 0.045, fall: 0.05, orb: 0.028, puff: 0.05, splash: 0.05, fire: 0.07, coin: 0.04, blast: 0.05, rocket: 0.09, bolt: 0.08, rope: 0.14, tteok: 0.12, coins: 0.08, thorn: 0.08, grind: 0.3, fire: 0.07}[name] || 0;
   if (gap && t - (last[name] || -1) < gap) return;
   last[name] = t;
   const o = fx, r = 0.94 + Math.random() * 0.12;
@@ -122,7 +122,19 @@ export function hear(name, v = 0) {
     case 'level': [0, 3, 7, 12].forEach((n, i) => pluck(o, t + i * 0.055, 69 + n, 0.5, 0.9)); jing(o, t, 0.4); break;
     case 'pick': deok(o, t, 0.8); kung(o, t + 0.08, 0.7); pluck(o, t + 0.08, 76, 0.3, 0.6); break;
     case 'open': tone(o, t, 330, 0.10, 0.22, {type: 'triangle', to: 180}); hiss(o, t, 0.12, 0.2, {f: 500, to: 1400}); [0, 5, 7, 12].forEach((n, i) => pluck(o, t + 0.12 + i * 0.07, 69 + n, 0.6, 0.8)); break;
-    case 'pair': case 'grow': jing(o, t, 1.2); [0, 3, 5, 7, 10, 12].forEach((n, i) => reed(o, t + 0.06 + i * 0.09, 69 + n, i === 5 ? 0.7 : 0.12, 0.9)); [0, 0.27, 0.54].forEach(d => { buk(o, t + d, 0.8); kkwaeng(o, t + d, 0.9); }); break;
+    // The six ways one ghost takes the next. The faster they go, the higher they ring; `v` is how fast, 0..1.
+    case 'rocket': hiss(o, t, 0.10, 0.10, {f: 1800 * r, to: 3600}); hiss(o, t + 0.2, 0.2, 0.17, {f: 560 * r * (1 + v), to: 150}); tone(o, t + 0.2, 120 * (1 + v * 0.6), 0.15, 0.20, {to: 46}); break;
+    case 'bolt': hiss(o, t, 0.07, 0.19, {type: 'highpass', f: 3600 * r}); tone(o, t, 1700 * r * (1 + v * 0.7), 0.09, 0.08, {type: 'square', to: 240, cut: 3200}); break;
+    case 'rope': tone(o, t, 170 * (1 + v * 0.7), 0.36, 0.11, {type: 'sawtooth', to: 420 * (1 + v * 0.7), cut: 1100}); deok(o, t + 0.5, 0.75); break;
+    case 'tteok': kung(o, t, 0.30 + v * 0.12); hiss(o, t, 0.10, 0.11, {f: 300 * r * (1 + v), to: 110}); break;
+    case 'coins': [0, 0.03].forEach((d, i) => tone(o, t + d, (1500 + i * 720) * r * (1 + v * 0.5), 0.10, 0.055, {type: 'triangle'})); break;
+    case 'thorn': tone(o, t, 430 * r * (1 + v * 0.8), 0.06, 0.12, {type: 'triangle', to: 900 * (1 + v * 0.8)}); hiss(o, t, 0.05, 0.13, {f: 2300 * r}); break;
+    case 'bell': [0, 0.06, 0.12].forEach((d, i) => tone(o, t + d, 2100 * (1 + i * 0.13) * r, 0.12, 0.05, {type: 'triangle'})); break;
+    case 'grind': hiss(o, t, 0.5, 0.07, {f: 240, to: 330}); break;
+    case 'fold': hiss(o, t, 0.20, 0.17, {f: 420, to: 3400}); tone(o, t, 330, 0.18, 0.08, {to: 990}); break;
+    case 'knell': buk(o, t, 1.3); buk(o, t + 0.20, 0.9); buk(o, t + 0.36, 1.1); jing(o, t, 1.4); break;
+    case 'burst': jing(o, t, 2); buk(o, t, 1.2); [0, 4, 7, 12, 16, 19].forEach((n, i) => { reed(o, t + 0.05 + i * 0.075, 69 + n, i === 5 ? 1 : 0.11, 1); kkwaeng(o, t + i * 0.075, 0.6 + i * 0.1); }); buk(o, t + 0.45, 1); break;
+    case 'grow': jing(o, t, 1.2); [0, 3, 5, 7, 10, 12].forEach((n, i) => reed(o, t + 0.06 + i * 0.09, 69 + n, i === 5 ? 0.7 : 0.12, 0.9)); [0, 0.27, 0.54].forEach(d => { buk(o, t + d, 0.8); kkwaeng(o, t + d, 0.9); }); break;
     case 'wound': tone(o, t, 210, 0.2, 0.36, {type: 'sawtooth', to: 80, cut: 900}); hiss(o, t, 0.12, 0.3, {f: 800, to: 300}); break;
     case 'block': tone(o, t, 1250, 0.3, 0.16, {type: 'triangle', to: 1180}); tone(o, t, 1870, 0.22, 0.1); break;
     case 'lamp': hiss(o, t, 0.16, 0.12, {f: 900, to: 2600}); [0, 7, 12].forEach((n, i) => pluck(o, t + 0.05 + i * 0.05, 74 + n, 0.35, 0.55)); break;

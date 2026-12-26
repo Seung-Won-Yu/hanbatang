@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync} from 'node:fs';
-import {bill, boxPrice, choose, FOES, hatch, hurt, NIGHT, newRun, offers, OPENS, RUN, step, tune, wound} from '../src/fresh/rules/run.js';
+import {Worker} from 'node:worker_threads';
+import {bill, boxPrice, called, choose, FOES, hatch, hurt, NIGHT, newRun, offers, OPENS, RUN, step, tune, wound} from '../src/fresh/rules/run.js';
 import {QUARTERS, raise, ZONES} from '../src/fresh/rules/land.js';
-import {ARMS, HUES, PAIRS, RELICS, RIPE, SKILLS} from '../src/fresh/rules/goods.js';
+import {ARMS, BURST, FIRST, links, MOST, NAMES, NEXT, RELICS, RIPE, SKILLS, VOWS, WAYS} from '../src/fresh/rules/goods.js';
 import {HEROES} from '../src/fresh/rules/heroes.js';
 import {play} from './fresh-bots.mjs';
 
@@ -80,23 +81,104 @@ test('the rabbit cannot stay up for ever', () => {
   assert.ok(most < 60 * 6, `${most / 60}s in the air`);
 });
 
-test('three of a colour soaks in, and two soaked colours feed each other', () => {
-  const run = newRun({hero: 'dokkaebi', seed: 2});
-  run.relics.flint = 3;
-  tune(run);
-  assert.deepEqual(run.pairs, []);
-  run.relics.sandals = 3;
-  tune(run);
-  assert.deepEqual(run.pairs, ['clod']);
+const has = (relics, run = newRun({hero: 'dokkaebi', seed: 2})) => { run.relics = {...relics}; tune(run); return run; };
+const about = (a, b, e = 0.0006) => assert.ok(Math.abs(a - b) < e, `${a} is not ${b}`);
+
+test('six ways of six treasures: two common, two fine, one that chains and one that completes it', () => {
+  assert.equal(Object.keys(RELICS).length, 36);
+  for (const [way, {chain}] of Object.entries(WAYS)) {
+    const own = Object.values(RELICS).filter(r => r.way === way);
+    assert.deepEqual(own.map(r => r.grade).sort(), [0, 0, 1, 1, 2, 3], way);
+    assert.equal(RELICS[chain].way, way); assert.equal(RELICS[chain].grade, 2);
+  }
+  assert.equal(new Set(Object.values(RELICS).map(r => r.word)).size, 36, 'every treasure gives a night its own name');
+});
+
+test('the chance to chain adds up as the plan says, its own way feeds it, and it never passes nine in ten', () => {
+  assert.equal(links({dagger: 9, ledger: 1}).all, 0, 'nothing chains without the one that chains');
+  about(links({bolt: 1}).all, FIRST); about(links({bolt: 3}).all, FIRST + 2 * NEXT);
+  about(links({bolt: 4, dagger: 4, sword: 2}).all, 0.462);
+  about(links({bolt: 4, dagger: 4, sword: 2, ledger: 1}).all, 0.693);
+  about(links({bolt: 4, straw: 9}).all, links({bolt: 4}).all, 1e-9);
+  about(links({bolt: 1, rope: 1}).all, 2 * FIRST);
+  assert.equal(links({bolt: 30, rope: 30}).all, MOST);
+});
+
+test('a night bursts once at eight in ten, and is called after what carried it', () => {
+  const run = has({bolt: 4, dagger: 4});
+  assert.ok(run.chain.all < BURST && !run.burst);
+  run.t = 200; run.relics.bolt = 9; run.relics.ledger = 1; tune(run); tune(run);
+  assert.deepEqual(run.events.filter(e => e.t === 'burst').map(e => e.id), ['bolt']);
+  assert.equal(run.burst, 200); assert.equal(called(run), '벼락 치는 도깨비');
+  run.relics.straw = 40; tune(run);
+  assert.equal(called(run), '벼락 치는 도깨비', 'once it has burst, the chain names it whatever else is carried');
+  assert.equal(called(newRun({hero: 'rabbit', seed: 1})), '');
+});
+
+// A grid of ghosts too tough for the weapons, and one that is sent off by hand.
+function chained(id, n, kind = 'crowd', more = {}) {
+  const run = has({[id]: n}, newRun({hero: 'haetae', seed: 12})), h = run.hero;
+  run.arms[0].dmg = 0; run.arms[0].cd = 1e9; tune(run); run.swat = 10;
+  for (let i = 0; i < 90; i++) hatch(run, kind, h.x + (i % 10 - 4.5) * 34, h.y + ((i / 10 | 0) - 4) * 40, {...more});
+  for (const f of run.foes) f.hp = f.max = 1e6;
+  for (let i = 0; i < 6; i++) run.coins.push({x: h.x + i * 40 - 100, y: h.y + 60, n: 1, born: 0});
+  const seen = [];
+  hurt(run, run.foes[44], 1e9);
+  for (let i = 0; i < 360; i++) { run.menu = null; run.queue.length = 0; run.spawn = 9; h.safe = 9; step(run, still); seen.push(...run.events.filter(e => e.t === 'chain').map(e => ({...e, off: Math.hypot(e.x - h.x, e.y - h.y)}))); run.events.length = 0; }
+  return {seen, fell: run.tally.linked};
+}
+
+test('each of the six ways carries one fall on to many more, in its own shape', () => {
+  for (const {chain} of Object.values(WAYS)) {
+    const {seen, fell} = chained(chain, 30);
+    assert.ok(fell >= 5, `${chain} took ${fell}`);
+    assert.ok(seen.length && seen.every(e => e.kind === chain && Number.isFinite(e.x) && Number.isFinite(e.y) && e.r > 0), chain);
+  }
+  assert.ok(chained('bolt', 30).seen[0].off > 150, 'lightning starts at the far side');
+  assert.ok(chained('thorn', 30).seen[0].off < 40, 'thorns start with the nearest');
+});
+
+test('leaders and the serpent are only struck by a chain, never carried off', () => {
+  for (const {chain} of Object.values(WAYS)) {
+    const run = has({[chain]: 30}, newRun({hero: 'haetae', seed: 12})), h = run.hero;
+    run.arms[0].dmg = 0; run.arms[0].cd = 1e9; tune(run); run.swat = 10;
+    hatch(run, 'brute', h.x + 60, h.y + 40, {elite: true});
+    const lead = run.foes[0]; lead.hp = lead.max = 1e6;
+    for (let i = 0; i < 40; i++) hatch(run, 'crowd', h.x + 60 + Math.cos(i) * 40, h.y + 40 + Math.sin(i) * 40);
+    hurt(run, run.foes[5], 1e9);
+    for (let i = 0; i < 240; i++) { run.menu = null; run.queue.length = 0; run.spawn = 9; h.safe = 9; step(run, still); run.events.length = 0; }
+    assert.ok(!lead.dead && lead.hp > 9e5, `${chain} left the leader with ${lead.hp}`);
+  }
+});
+
+test('the better a night chains, the more ghosts pour in to be melted', () => {
+  const pour = relics => { const run = has(relics); run.t = 200; run.eye = {x: 0, y: 0}; for (let i = 0; i < 300; i++) { run.menu = null; run.queue.length = 0; run.pace = 96; run.hero.hp = 99; run.hero.safe = 9; step(run, still); run.events.length = 0; } return run.foes.length + run.tally.kills; };
+  const few = pour({}), many = pour({rope: 30});
+  assert.ok(many > few * 1.3, `${many} against ${few}`);
+});
+
+test('what guards or saves stops somewhere, however much of it is piled up', () => {
+  const run = has({lid: 200, cheoyong: 200, yakgwa: 200, sandals: 200, mapae: 200});
+  let hits = 0;
+  for (let i = 0; i < 2000; i++) { run.hero.safe = 0; run.hero.hp = 1e6; wound(run, 1, 'crowd'); hits += run.events.some(e => e.t === 'wound') ? 1 : 0; run.events.length = 0; }
+  assert.ok(hits > 600 && hits < 1000, `${hits} of 2000 came through`);
+  assert.ok(run.stat.speed <= HEROES.dokkaebi.speed + 0.5 + 1e-9);
+  assert.ok(boxPrice(run) >= boxPrice(newRun({hero: 'dokkaebi', seed: 2})) * 0.5 - 1);
+});
+
+test('the ledger writes a name for every critical fall and grows with each book filled', () => {
+  const run = has({ledger: 1, dagger: 30});
+  for (let i = 0; i < NAMES; i++) { hatch(run, 'crowd', run.hero.x + 300, run.hero.y); hurt(run, run.foes.at(-1), 1e6); }
+  assert.ok(run.names >= NAMES);
+  clear(run); step(run, still);
+  about(run.force, 1.01, 0.002);
 });
 
 // Stands a hero in a crowd that keeps coming, with the first weapon grown or not.
 function crowded(hero, grown, seconds = 12) {
   const run = newRun({hero, seed: 21});
   run.t = 200;
-  run.relics[{gold: 'sandals', blue: 'peach', white: 'dagger', black: 'inkstone'}[run.arms[0].hue]] = 3;
-  tune(run);
-  if (grown) { run.arms[0].lv = RIPE; const at = offers(run).findIndex(o => o.kind === 'grow'); run.menu = {kind: 'level', options: offers(run)}; choose(run, at); }
+  if (grown) { run.arms[0].lv = RIPE; run.skills.push({id: run.arms[0].mate, add: 0, lv: 1}); tune(run); const at = offers(run).findIndex(o => o.kind === 'grow'); run.menu = {kind: 'level', options: offers(run)}; choose(run, at); }
   for (let i = 0; i < seconds * 60; i++) {
     run.menu = null; run.queue.length = 0; run.hero.hp = run.stat.hp; run.over = null;
     if (i % 6 === 0) { const a = i * 2.4; hatch(run, 'crowd', run.hero.x + Math.cos(a) * 150, run.hero.y + Math.sin(a) * 150); }
@@ -110,7 +192,8 @@ test('a ripe weapon always offers its last form, and an unripe one never does', 
   const run = newRun({hero: 'rabbit', seed: 4});
   for (let i = 0; i < 40; i++) assert.ok(!offers(run).some(o => o.kind === 'grow'));
   run.arms[0].lv = RIPE;
-  run.relics.dagger = 3;
+  for (let i = 0; i < 40; i++) assert.ok(!offers(run).some(o => o.kind === 'grow'), 'not without its skill');
+  run.skills.push({id: run.arms[0].mate, add: 0.1, lv: 1});
   tune(run);
   for (let i = 0; i < 40; i++) { const o = offers(run); assert.equal(o[0].kind, 'grow'); assert.equal(o.filter(p => p.id === run.arms[0].id).length, 1); }
 });
@@ -123,13 +206,31 @@ test('grown up, every hero does more standing still than before growing up', () 
   }
 });
 
-test('high spirits spread a ring round a hero who stops, and walking off folds it again', () => {
-  const run = newRun({hero: 'dokkaebi', seed: 6}), hold = () => { clear(run); run.pace = 90; run.hero.hp = 99; };
-  for (let i = 0; i < 120; i++) { hold(); step(run, still); }
-  const open = run.ground;
+test('whoever lets go stays put, on a slope or on leaves', () => {
+  for (const hero of Object.keys(HEROES)) for (let seed = 1; seed <= 6; seed++) {
+    const run = newRun({hero, seed}), h = run.hero, hold = () => { clear(run); run.spawn = 9; h.safe = 9; };
+    for (let i = 0; i < 120; i++) { hold(); step(run, {x: Math.cos(seed), y: Math.sin(seed)}); }
+    for (let i = 0; i < 240 && !(run.still > 0.5); i++) { hold(); step(run, still); }
+    const {x, y} = h;
+    for (let i = 0; i < 600; i++) { hold(); step(run, still); }
+    assert.ok(run.still > 10 && Math.hypot(h.x - x, h.y - y) < 12, `${hero} on ${seed} drifted ${Math.hypot(h.x - x, h.y - y)}`);
+  }
+});
+
+test('treasures of standing work while a hero holds still, and let go once they walk', () => {
+  const run = has({brazier: 2, straw: 2, post: 1}), hold = () => { clear(run); run.hero.hp = 99; run.spawn = 9; };
+  for (let i = 0; i < 660; i++) { hold(); step(run, still); }
+  about(run.brisk, 1.24, 1e-6); about(run.wide, 1.24, 1e-6); about(run.force, 1.12, 0.002); assert.equal(run.stood, 1);
   for (let i = 0; i < 60; i++) { hold(); step(run, {x: 1, y: 0}); }
-  assert.ok(open > 0.9, `opened to ${open}`);
-  assert.ok(run.ground < 0.1, `still ${run.ground} open while running`);
+  assert.deepEqual([run.brisk, run.wide, run.stood], [1, 1, 0]);
+});
+
+test('under the goblin hat the crowd loses sight of a hero who holds still', () => {
+  const run = has({gamtu: 1}), seen = [];
+  for (let i = 0; i < 400; i++) { clear(run); run.spawn = 9; step(run, still); if (run.veil > 0) seen.push(run.t); run.events.length = 0; }
+  assert.ok(seen[0] > 2.9 && seen[0] < 3.6, `hidden from ${seen[0]}s`);
+  clear(run); step(run, {x: 1, y: 0}); for (let i = 0; i < 30; i++) { clear(run); step(run, {x: 1, y: 0}); }
+  assert.ok(run.veil <= 0);
 });
 
 // Puts the hero down beside a place with nobody else about.
@@ -184,6 +285,43 @@ test('a peddler puts new wares out after each sale, dearer than the last', () =>
   choose(run, null); assert.equal(run.menu, null);
 });
 
+test('the free jar offers three ways to chain, one of them the hero\'s own, and the one taken comes far more often', () => {
+  for (const hero of Object.keys(HEROES)) for (const seed of [1, 2, 3]) {
+    const run = newRun({hero, seed}), p = run.land.places.find(q => q.kind === 'jar' && q.first);
+    beside(run, p); wait(run, 3, r => r.menu);
+    assert.equal(run.menu?.kind, 'first');
+    const ways = run.menu.options.map(o => RELICS[o.id].way);
+    assert.equal(new Set(ways).size, 3); assert.ok(ways.includes(HEROES[hero].way), hero);
+    assert.ok(run.menu.options.every(o => WAYS[RELICS[o.id].way].chain === o.id));
+    choose(run, 1);
+    assert.equal(run.way, ways[1]); about(run.chain.all, FIRST);
+  }
+  const run = newRun({hero: 'dokkaebi', seed: 3}), p = run.land.places.find(q => q.kind === 'peddler');
+  run.way = 'guard'; run.coin = 1e9; beside(run, p); wait(run, 3, r => r.menu);
+  for (let i = 0; i < 60; i++) { run.coin = 1e12; choose(run, 1); }
+  const own = Object.entries(run.relics).filter(([id]) => RELICS[id].way === 'guard').reduce((a, [, n]) => a + n, 0), all = Object.values(run.relics).reduce((a, b) => a + b, 0);
+  assert.ok(own / all > 0.3, `${own} of ${all}`);
+});
+
+test('a shrine ties one cloth, and the tree is done with', () => {
+  const run = newRun({hero: 'dokkaebi', seed: 4}), p = run.land.places.find(q => q.kind === 'shrine'), was = run.stat.size;
+  for (let i = 0; i < 900 && !run.menu; i++) { beside(run, p, 40); run.foes.length = 0; step(run, still); }
+  assert.deepEqual(run.menu.options.map(o => o.id), Object.keys(VOWS));
+  choose(run, 2);
+  about(run.stat.size, was + VOWS.size.by, 1e-9); assert.equal(p.used, true);
+});
+
+test('the mortar pounds one treasure into another as rare', () => {
+  const run = has({straw: 1, flint: 2}, newRun({hero: 'dokkaebi', seed: 5})), p = run.land.places.find(q => q.kind === 'mortar');
+  run.way = 'crit'; beside(run, p); wait(run, 3, r => r.menu);
+  assert.equal(run.menu?.kind, 'mortar');
+  const o = run.menu.options.find(q => q.id === 'straw');
+  assert.equal(RELICS[o.to].grade, 0); assert.equal(RELICS[o.to].way, 'crit');
+  choose(run, run.menu.options.indexOf(o));
+  assert.ok(!run.relics.straw && run.relics[o.to] === 1 && run.relics.flint === 2);
+  assert.equal(run.menu?.kind, 'box', 'and shows what came out');
+});
+
 test('the grave wakes its owner, who leaves fine treasure behind', () => {
   const run = newRun({hero: 'dokkaebi', seed: 7}), p = run.land.places.find(q => q.kind === 'grave');
   beside(run, p);
@@ -222,10 +360,10 @@ test('the dolmen lets the serpent out, its three coils come undone in turn, and 
 
 test('every choice offered on a night has a picture, a name and a line', () => {
   for (const [id, item] of Object.entries({...RELICS, ...SKILLS, ...ARMS})) {
-    assert.ok(item.name && item.line, id);
+    assert.ok(item.name && (item.line || item.say && item.now(1) && item.now(40)), id);
     assert.ok(existsSync(new URL(`../public/art/fresh/i/${id}.webp`, import.meta.url)), `no picture for ${id}`);
   }
-  for (const pair of Object.values(PAIRS)) for (const hue of pair.of) assert.ok(HUES[hue]);
+  for (const arm of [...Object.values(ARMS), ...Object.keys(HEROES).map(hero => newRun({hero, seed: 1}).arms[0])]) assert.ok(SKILLS[arm.mate], `${arm.name} has a skill to ripen with`);
 });
 
 test('every hero and foe frame the stage asks for is on its sheet', () => {
@@ -237,14 +375,19 @@ test('every hero and foe frame the stage asks for is on its sheet', () => {
 test('every brushed word the screen asks for has its outline', () => {
   const words = JSON.parse(readFileSync(new URL('../public/art/fresh/words.json', import.meta.url))), ui = readFileSync(new URL('../src/fresh/ui.js', import.meta.url), 'utf8');
   const asked = [...ui.matchAll(/brush\('([^']+)'\)/g)].flatMap(m => m[1].split(' '));
-  const named = [...Object.values(RELICS), ...Object.values(SKILLS), ...Object.values(ARMS), ...Object.values(PAIRS)].map(o => o.name).concat(Object.keys(HEROES).map(hero => newRun({hero, seed: 1}).arms[0]).flatMap(a => [a.name, a.grown.name]), Object.values(HEROES).map(h => h.name)).flatMap(n => n.split(' '));
+  const named = [...Object.values(RELICS), ...Object.values(SKILLS), ...Object.values(ARMS)].map(o => o.name).concat(Object.values(RELICS).map(r => r.word), Object.values(HEROES).map(h => h.kin), Object.keys(HEROES).map(hero => newRun({hero, seed: 1}).arms[0]).flatMap(a => [a.name, a.grown.name]), Object.values(HEROES).map(h => h.name)).flatMap(n => n.split(' '));
   for (const word of new Set([...asked, ...named])) assert.ok(words[word], `no brushwork for ${word}`);
 });
 
-test('whole nights end without a broken number for every hero', () => {
-  for (const hero of Object.keys(HEROES)) {
-    const night = play({hero, seed: 303, style: 'run'});
-    assert.ok(night.t > 30 && night.t <= NIGHT + 61, `${hero} ${night.t}s`);
-    assert.ok(night.kills > 20 && Number.isFinite(night.own), hero);
-  }
+// Four long nights, one to a thread, so that the slowest of them is all there is to wait for.
+const night = hero => new Promise((done, fail) => {
+  const code = `import {parentPort} from 'node:worker_threads'; import {play} from ${JSON.stringify(new URL('./fresh-bots.mjs', import.meta.url).href)}; parentPort.postMessage(play({hero: '${hero}', seed: 303, style: 'run'}));`;
+  new Worker(new URL(`data:text/javascript,${encodeURIComponent(code)}`)).once('message', done).once('error', fail);
+});
+test('whole nights end without a broken number for every hero', async () => {
+  const heroes = Object.keys(HEROES), nights = await Promise.all(heroes.map(night));
+  nights.forEach((n, i) => {
+    assert.ok(n.t > 30 && n.t <= NIGHT + 61, `${heroes[i]} ${n.t}s`);
+    assert.ok(n.kills > 20 && Number.isFinite(n.own), heroes[i]);
+  });
 });

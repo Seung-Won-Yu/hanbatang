@@ -114,7 +114,7 @@ for n, (foot, scale) in PROPS.items():
 for n in BITS:
     things['b/' + n] = load(f'{raw}/{n}/0-0.png', 0, BIT_SCALE.get(n, 90), centre=True)
 # Icons that also lie about on the hill, at the size of a persimmon
-for n in ('cracker', 'charm', 'fortune'):
+for n in ('cracker', 'charm', 'fortune', 'soul', 'quern', 'jamyeong'):
     im = Image.open(f'{raw}/{n}/0-0.png').convert('RGBA')
     im = im.crop(trim(im))
     im = small(im, 78 / max(im.size))

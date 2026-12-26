@@ -4,7 +4,7 @@ import {paintDabs} from './dabs.js';
 import {cell, FRAMES, MARK} from './strokes.js';
 import {CELL, N, QUARTERS, SIZE} from '../rules/land.js';
 import {FOES, NIGHT, RUN} from '../rules/run.js';
-import {HUES} from '../rules/goods.js';
+import {RELICS, WAYS} from '../rules/goods.js';
 
 const FLAT = Math.sin(50 * Math.PI / 180), RISE = Math.cos(50 * Math.PI / 180);
 const FIVE = ['#ff5a48', '#ffc93a', '#fffaf0', '#5aa8ff', '#9a86ff'];
@@ -126,6 +126,7 @@ export function openStage(canvas, art) {
     }
     cam.w = w; cam.h = h; cam.dpr = dpr;
     cam.base = Math.max(0.98, Math.min(1.45, Math.sqrt(w * h) / 700));
+    if (run) run.eye = {x: w / 2 / cam.base, y: h / 2 / cam.base / FLAT};
     if (run) run.reach = Math.max(500, Math.min(760, Math.max(w / 2 / cam.base, h / 2 / cam.base / FLAT) + 70));
   }
 
@@ -134,14 +135,14 @@ export function openStage(canvas, art) {
   const R = (a, b) => a + (b - a) * Math.random();
   // A cut-out effect: eight pictures over its life. `lie` lays it on the grass under everybody's feet.
   let burst = 0;  // three shapes of fire, taken in turn
-  const ROOM = {petal: 5, petal2: 5, petal3: 5, star: 22, cloud: 44, knot: 8, swell: 8, coin: 8, briar: 14, zap: 12, bolt: 14, swipe: 4, enso: 12, dart: 10};
+  const ROOM = {petal: 5, petal2: 5, petal3: 5, star: 22, cloud: 44, knot: 8, swell: 8, coin: 8, briar: 14, zap: 12, bolt: 7, swipe: 4, enso: 12, dart: 10};
   const blow = (name, x, y, r, life, o = {}) => { let n = 0; for (const b of blows) if (b.name === name) n++; if (n < ROOM[name]) blows.push({name, x, y, r, life, z: o.z ?? run.land.height(x, y), c: hex(o.c ?? '#ffffff'), turn: o.turn ?? 0, lie: o.lie, from: o.from, age: -(o.wait ?? 0)}); };
   const lamp_ = (x, y, z, r, c, life = 0.22) => still || spray(1, () => ({x, y, z, life, g: 0, r, r2: r, c, a: 0, light: 1, lamp: 1}));
   const SOUL = {crowd: '#f6f1e4', brute: '#c39ae0', drowned: '#a6e4da', wisp: '#d2adff', gloom: '#a79fca', serpent: '#ffb36e'};
   // How a fallen ghost takes the next one with it. Each of the six ways has its own shape.
   const CHAIN = {
     rocket: e => { const wait = e.from ? 0.24 : 0; if (wait) blow('dart', e.x, e.y, 27, wait, {from: e.from}); blow(['petal', 'petal2', 'petal3'][burst++ % 3], e.x, e.y, e.r * R(1.02, 1.28), 0.42, {turn: R(-0.7, 0.7), wait}); if (!wait) lamp_(e.x, e.y, 10, e.r * 1.2, '#ff9a3a', 0.3); },
-    bolt: e => { if (e.from) blow('bolt', e.x, e.y, 30, 0.26, {from: e.from}); blow('zap', e.x, e.y, e.r, 0.34, {lie: 1, wait: 0.03}); blow('star', e.x, e.y, e.r * 0.55, 0.2, {z: run.land.height(e.x, e.y) + 16, wait: 0.03}); lamp_(e.x, e.y, 20, e.r * 1.5, '#a9c4ff'); },
+    bolt: e => { if (e.from) blow('bolt', e.x, e.y, 15, 0.22, {from: e.from}); blow('zap', e.x, e.y, e.r, 0.34, {lie: 1, wait: 0.03}); blow('star', e.x, e.y, e.r * 0.55, 0.2, {z: run.land.height(e.x, e.y) + 16, wait: 0.03}); lamp_(e.x, e.y, 20, e.r * 1.5, '#a9c4ff'); },
     rope: e => blow('knot', e.x, e.y, e.r * 1.1, 0.62, {lie: 1}),
     tteok: e => blow('swell', e.x, e.y, e.r * 1.08, 0.46, {lie: 1}),
     coins: e => { blow('coin', e.x, e.y, e.r * 0.9, 0.42, {z: run.land.height(e.x, e.y) + 12}); lamp_(e.x, e.y, 10, e.r, '#ffd45a'); },
@@ -155,7 +156,7 @@ export function openStage(canvas, art) {
       case 'hit':
         if (!e.dot && stars < 5 && (e.crit || thick < 0.5 || Math.random() < 0.25)) { stars++; blow('star', e.x + R(-6, 6), e.y, e.crit ? 28 : 13, e.crit ? 0.24 : 0.15, {z: run.land.height(e.x, e.y) + R(12, 26), turn: R(0, 6), c: e.crit ? '#fff0b0' : '#ffffff'}); }
         if (e.big) { const m = nums.find(m => m.age < 0.22 && Math.abs(m.x - e.x) < 34 + thick * 40 && Math.abs(m.y - e.y) < 30 + thick * 34); if (m) { m.n += Math.round(e.n); m.crit ||= e.crit; if (e.crit) m.c = '#ffd23f'; break; } }
-        if (nums.length < 12 && !e.dot && e.big) nums.push({x: e.x + R(-9, 9), y: e.y, z: 34 + run.land.height(e.x, e.y), n: Math.max(1, Math.round(e.n)), age: 0, crit: e.crit, c: e.crit ? '#ffd23f' : e.dot ? '#ff9a4a' : e.hue ? HUES[e.hue].colour : '#ffffff'});
+        if (nums.length < 12 && !e.dot && e.big) nums.push({x: e.x + R(-9, 9), y: e.y, z: 34 + run.land.height(e.x, e.y), n: Math.max(1, Math.round(e.n)), age: 0, crit: e.crit, c: e.crit ? '#ffd23f' : '#ffffff'});
         break;
       case 'fall': {
         const z = run.land.height(e.x, e.y) + e.r * 0.8, big = e.r > 24;
@@ -181,7 +182,14 @@ export function openStage(canvas, art) {
       case 'tier': cam.shake = 1; spray(60, () => { const a = R(0, 6.3); return {x: e.x, y: e.y, z: run.land.height(e.x, e.y) + R(10, 70), vx: Math.cos(a) * R(60, 420), vy: Math.sin(a) * R(60, 420), vz: R(90, 460), life: R(0.6, 1.1), r: R(8, 22), c: Math.random() < 0.5 ? '#ff8a2a' : '#3a2626', dab: 'disc'}; }); break;
       case 'boss': cam.shake = 1; spray(50, () => ({x: e.x + R(-90, 90), y: e.y + R(-60, 60), z: run.land.height(e.x, e.y) + R(0, 80), vx: R(-160, 160), vy: R(-160, 160), vz: R(20, 160), g: -30, life: R(0.7, 1.4), r: R(26, 50), r2: 80, c: '#ff8a3a', a: 0.4, dab: 'smoke', drag: 1.6})); break;
       case 'joy': spray(70, i => { const a = R(0, 6.3), v = R(90, 420); return {x: e.x ?? run.hero.x, y: e.y ?? run.hero.y, z: run.hero.z + 14, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: R(120, 520), g: 420, life: R(0.7, 1.3), r: R(4, 9), c: FIVE[i % 5], dab: i % 3 ? 'streak' : 'spark', light: 0.5, turn: a, spin: R(-6, 6), drag: 1.6}; }); FIVE.forEach((c, i) => marks.push({x: run.hero.x, y: run.hero.y, r: 20, r2: 170 + i * 46, life: 0.5 + i * 0.08, age: 0, c, dab: 'thin'})); break;
-      case 'ground': FIVE.forEach((c, i) => marks.push({x: e.x, y: e.y, r: 30, r2: 120 + i * 14, life: 0.4 + i * 0.05, age: 0, c, dab: 'thin'})); break;
+      case 'ground': [0, 1].forEach(i => marks.push({x: e.x, y: e.y, r: 30, r2: 140 + i * 18, life: 0.4 + i * 0.08, age: 0, c: i ? '#fff0c4' : WAYS.stand.colour, dab: 'thin'})); break;
+      case 'grind': spray(5, () => { const a = R(0, 6.3); return {x: e.x + Math.cos(a) * e.r * 0.8, y: e.y + Math.sin(a) * e.r * 0.8, z: run.hero.z + 5, vx: -Math.sin(a) * 160, vy: Math.cos(a) * 160, vz: R(60, 170), life: R(0.3, 0.5), r: R(5, 9), sprite: 'b/shard', turn: a, spin: R(-8, 8)}; }); break;
+      case 'veil': for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; blow('cloud', e.x + Math.cos(a) * 26, e.y + Math.sin(a) * 20, 26, 0.5, {c: '#b9c4d6', wait: i * 0.02}); } break;
+      case 'fold': marks.push({fold: e.from, x: e.x, y: e.y, life: 0.42, age: 0, pose: `6-${((Math.round(run.hero.face / (Math.PI / 4)) % 8) + 8) % 8}`}); for (const at of [e.from, e]) blow('cloud', at.x, at.y, 24, 0.4, {c: '#cfe8f5'}); break;
+      case 'knell': cam.shake = Math.min(1, cam.shake + 0.7); [0, 1, 2].forEach(i => marks.push({x: e.x, y: e.y, r: 24, r2: 380 + i * 110, life: 0.6 + i * 0.16, age: 0, c: i % 2 ? '#fff2cf' : WAYS.guard.colour, dab: 'ring'})); marks.push({hang: 'b/jamyeong', x: e.x, y: e.y, life: 1.1, age: 0}); lamp_(e.x, e.y, 40, 420, '#ffd08a', 0.6); break;
+      // The night the chain catches: the colour of its way runs out over the whole village.
+      case 'burst': { const c = WAYS[RELICS[e.id].way].colour; cam.shake = 1; stretch = 1; [0, 1, 2, 3].forEach(i => marks.push({x: run.hero.x, y: run.hero.y, r: 20, r2: 260 + i * 130, life: 0.7 + i * 0.16, age: 0, c: i % 2 ? '#fff6dc' : c, dab: 'ring'})); lamp_(run.hero.x, run.hero.y, 40, 520, c, 0.9);
+        spray(60, i => { const a = i / 60 * 6.283, v = R(220, 640); return {x: run.hero.x, y: run.hero.y, z: run.hero.z + 24, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: R(120, 460), life: R(0.6, 1.2), r: R(5, 10), c: i % 3 ? c : '#fff6dc', dab: i % 2 ? 'streak' : 'spark', light: 0.7, turn: a, spin: R(-5, 5), drag: 1.6}; }); break; }
       case 'grow': spray(44, i => { const a = i / 44 * 6.283; return {x: run.hero.x + Math.cos(a) * 26, y: run.hero.y + Math.sin(a) * 26, z: run.hero.z + 4, vx: Math.cos(a) * R(30, 90), vy: Math.sin(a) * R(30, 90), vz: R(180, 420), g: -40, life: R(0.6, 1), r: R(6, 12), c: i % 3 ? '#ffd45a' : '#fff6d8', dab: 'spark', light: 0.9, spin: 5}; }); marks.push({x: run.hero.x, y: run.hero.y, r: 20, r2: 260, life: 0.6, age: 0, c: '#ffe08a', dab: 'ring'}); break;
       case 'lamp': {
         const z = run.land.height(e.x, e.y);
@@ -214,9 +222,9 @@ export function openStage(canvas, art) {
       if (big) spray(30, () => { const a = R(0, 6.3), v = R(60, 330); return {x: e.x, y: e.y, z: z + 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: R(260, 620), life: R(0.7, 1.15), r: R(9, 13), sprite: 'b/coin', turn: R(0, 6), spin: R(-10, 10), drag: 1.2}; });
       spray(22, () => { const a = R(0, 6.3), v = R(80, 460); return {x: e.x, y: e.y, z: z + 10, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: R(80, 460), life: R(0.45, 0.95), r: R(6, 14), sprite: 'b/shard', turn: R(0, 6), spin: R(-8, 8), drag: 3}; });
     } else if (e.kind === 'puff') { blow('star', e.x, e.y, e.r * 0.72, 0.22, {z: z + 10, turn: R(0, 6)}); blow('cloud', e.x, e.y, e.r * 0.85, 0.42, {z: z + 6, c: '#ffdccf', wait: 0.05}); spray(6, () => { const a = R(0, 6.3); return {x: e.x, y: e.y, z: z + 8, vx: Math.cos(a) * R(60, 230), vy: Math.sin(a) * R(60, 230), vz: R(80, 300), life: R(0.35, 0.65), r: R(7, 12), sprite: 'b/cake', turn: R(0, 6), spin: R(-8, 8)}; }); }
-    else if (e.kind === 'spring' || e.kind === 'ring') { blow('swell', e.x, e.y, e.r * 1.08, 0.46, {lie: 1}); if (e.kind === 'spring') spray(9, () => ({x: e.x + R(-12, 12), y: e.y + R(-8, 8), z: z + 4, vx: R(-50, 50), vy: R(-50, 50), vz: R(260, 560), life: R(0.4, 0.7), r: R(5, 10), c: Math.random() < 0.6 ? '#3fa7c4' : '#fffdf2', dab: 'disc'})); }
+    else if (e.kind === 'bell') { blow('enso', e.x, e.y, e.r, 0.36, {lie: 1, c: '#cdeaf8'}); blow('enso', e.x, e.y, e.r * 0.66, 0.3, {lie: 1, c: '#f4e2a6', wait: 0.04}); }
     else if (e.kind === 'drum') { blow('enso', e.x, e.y, e.r, 0.34, {lie: 1, c: '#ff8a66'}); blow('enso', e.x, e.y, e.r * 0.7, 0.3, {lie: 1, c: '#ffe6bc', wait: 0.05}); }
-    else if (e.kind === 'fire' || e.kind === 'clod' || e.kind === 'shell') { CHAIN.rocket(e); cam.shake = Math.min(1, cam.shake + 0.08); }
+    else if (e.kind === 'shell') { CHAIN.rocket(e); cam.shake = Math.min(1, cam.shake + 0.08); }
     else blow('enso', e.x, e.y, e.r, 0.32, {lie: 1, c: '#fff3d8'});
   }
   const FLASHY = {star: 2, petal: 2, petal2: 2, petal3: 2, zap: 2, coin: 2, enso: 4};
@@ -244,7 +252,7 @@ export function openStage(canvas, art) {
     const f = Math.max(still ? FLASHY[b.name] ?? 0 : 0, Math.min(FRAMES - 1, b.age / b.life * FRAMES | 0)), y = Y(b.y, b.z);
     // The fire arrow goes up out of one ghost and comes down on the next.
     if (b.name === 'dart') { const t = b.age / b.life, up = v => 96 * Math.sin(v * Math.PI), pos = v => [b.from.x + (b.x - b.from.x) * v, Y(b.from.y + (b.y - b.from.y) * v, run.land.height(b.from.x, b.from.y) + up(v))], [x0, y0] = pos(t), [x1, y1] = pos(t + 0.02); { const a = Math.atan2(y1 - y0, x1 - x0); cut('ember', clock * 24 % FRAMES, x0 - Math.cos(a) * b.r * 0.3, y0 - Math.sin(a) * b.r * 0.3, b.r * 1.5, b.r * 1.2, b.c, a); put('table', 0, 'b/arrow', x0, y0, 0.55, {turn: a}); } return; }
-    if (b.from) { const y0 = Y(b.from.y, run.land.height(b.from.x, b.from.y) + 18), y1 = Y(b.y, b.z + 8), l = Math.hypot(b.x - b.from.x, y1 - y0); cut(b.name, f, (b.x + b.from.x) / 2, (y0 + y1) / 2, l / 2, b.r + l * 0.05, b.c, Math.atan2(y1 - y0, b.x - b.from.x)); }
+    if (b.from) { const y0 = Y(b.from.y, run.land.height(b.from.x, b.from.y) + 18), y1 = Y(b.y, b.z + 8), l = Math.hypot(b.x - b.from.x, y1 - y0); cut(b.name, f, (b.x + b.from.x) / 2, (y0 + y1) / 2, l / 2, b.r + l * 0.028, b.c, Math.atan2(y1 - y0, b.x - b.from.x)); }
     else if (b.name === 'briar') { const t = b.age / b.life, up = t < 0.16 ? 1.12 * Math.sin(t / 0.16 * 1.571) : t < 0.7 ? 1 + 0.12 * Math.max(0, 1 - (t - 0.16) * 6) : Math.max(0, 1 - (t - 0.7) / 0.3) ** 0.7; if (up > 0.02) put('table', 0, 'b/briar', b.x, y + b.r * 0.12, b.r / 46, {sx: 0.85 + 0.15 * up, sy: up, flash: Math.max(0, 0.55 - t * 3)}); }
     else cut(b.name, f, b.x, y, b.r, b.r * (b.lie ? FLAT : 1), b.c, b.lie ? 0 : b.turn);
   }
@@ -326,6 +334,8 @@ export function openStage(canvas, art) {
     for (const s of run.shots) { const y = Y(s.y, L.height(s.x, s.y) + 16 + (s.lob ? Math.sin(Math.min(1, s.age / s.life) * Math.PI) * 130 : 0)); if (seen(s.x, y, 40)) list.push([s.y, 5, s, y]); }
     for (const z of run.zones) if (z.kind === 'fire') { const y = Y(z.y, L.height(z.x, z.y)); if (seen(z.x, y, 40)) list.push([z.y + 4, 6, z, y]); }
     list.push([h.y, 7, h, Y(h.y, h.z)]);
+    // The millstone rolls round whoever stands still with it.
+    if (run.relics.quern && run.stood > 0.05) { const a = clock * 4.2, r = 78 * run.stat.size * run.wide * run.stood, x = h.x + Math.cos(a) * r, yy = h.y + Math.sin(a) * r; list.push([yy, 9, {x, a, k: run.stood}, Y(yy, L.height(x, yy))]); }
     list.sort((a, b) => a[0] - b[0]);
     for (const [, kind, o, y] of list) KINDS[kind](o, y);
     for (const b of bits) if (!b.light) mote(b);
@@ -339,7 +349,7 @@ export function openStage(canvas, art) {
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.blendFunc(gl.ONE, gl.ONE);
     const lit = (x, y, r, R_, G, B) => daub('soft', x, y, r, r * 0.84, rgba(Math.min(1, R_), Math.min(1, G), Math.min(1, B), 1), 1);
-    { const o = run.ground; lit(h.x, Y(h.y, h.z) - 10, 400 + o * 130, 0.27 + o * 0.12, 0.22 + o * 0.08, 0.13); }
+    { const o = holds() ? run.stood : 0; lit(h.x, Y(h.y, h.z) - 10, 400 + o * 130, 0.27 + o * 0.12, 0.22 + o * 0.08, 0.13); }
     if (h.kind === 'dokkaebi') lit(h.x, Y(h.y, h.z) - 20, 120, 0.16, 0.15, 0.12);
     for (const p of L.props) {
       const y = Y(p.y, p.z);
@@ -387,7 +397,7 @@ export function openStage(canvas, art) {
     if (h.kind === 'dokkaebi' && h.vigor > 0.75) daub('core', h.x, Y(h.y, h.z) - 26, 46 + 5 * Math.sin(clock * 24), 46, rgba(1, 0.74, 0.26, (h.vigor - 0.75) * 0.9), 0.7);
     for (const b of bits) if (b.light && b.a) mote(b);
     for (const b of blows) if (!b.lie) strike(b);
-    for (const m of marks) if (m.dab) ring(m, 0.35);
+    for (const m of marks) if (m.dab || m.hang) ring(m, 0.35);
     if (h.kind === 'sangmo') { trail(h, 0.5); whirl(h); }
     if (h.kind === 'rabbit') rain();
     if (h.kind === 'haetae' && settled > 0.05) { const r = 124 * run.arms[0].size, y = Y(h.y, gz) + 2; for (let i = 0; i < 2; i++) { const p = (clock * 0.7 + i * 0.5) % 1; daub('ring', h.x, y, r * p, r * p * FLAT, rgba(0.45, 1, 0.86, 0.7 * (1 - p) * settled), 0.6); } daub('thin', h.x, y, r * 1.03, r * 1.03 * FLAT, rgba(0.50, 1, 0.88, 0.6 * settled), 0.5); }
@@ -434,7 +444,7 @@ export function openStage(canvas, art) {
       else if (f.kind === 'brute') { frame = f.state === 'aim' ? 0 : (step * (f.state === 'rush' ? 16 : 7) | 0) % 4; if (f.state === 'aim') { sx = 1.08; sy = 0.9; } }
       else if (f.kind === 'gloom') { const b = Math.abs(Math.sin(step * 4)); frame = (step * 5 | 0) % 4; sy = 0.93 + b * 0.1; sx = 1.06 - b * 0.08; up = b * 5; }
       else if (f.kind === 'drowned') { sy = 1 - (f.puff || 0) * 0.22; sx = 1 + (f.puff || 0) * 0.2; }
-      const t = f.big ? 1 : 1 - thick * 0.32, c = f.stone > 0 ? rgba(0.45, 0.55, 0.56) : f.clod > 0 ? rgba(t, 0.74 * t, 0.46 * t) : f.slow > 0 ? rgba(0.92 * t, 0.85 * t, 0.68 * t) : rgba(t * 0.96, t * 0.98, Math.min(1, t * 1.06));
+      const t = f.big ? 1 : 1 - thick * 0.32, c = f.stone > 0 ? rgba(0.45, 0.55, 0.56) : f.frost > 0 ? rgba(0.58 * t, 0.86 * t, Math.min(1, 1.15 * t)) : f.slow > 0 ? rgba(0.92 * t, 0.85 * t, 0.68 * t) : rgba(t * 0.96, t * 0.98, Math.min(1, t * 1.06));
       if (f.elite) daub('thin', f.x, y, f.r * 1.5, f.r * 1.5 * FLAT, rgba(1, 0.80, 0.25, 0.95), 0.4);
       if (f.kind === 'wisp') { frame = clock * 9 + f.id & 1; daub('soft', f.x, y - up - 10, 34 * k, 34 * k, rgba(0.42, 0.30, 1, 0.42), 1); }  // a cold flame with a skull in it
       put('table', 0, `${f.kind}/${frame}-${d}`, f.x - 0.5, y - up - (f.elite ? 1.9 : 1.15), k, {sx, sy, flip, c: f.elite ? rgba(1, 0.80, 0.30, 0.9) : rgba(0.56, 0.78, 0.98, 0.46 + thick * 0.16), flash: 1});
@@ -445,7 +455,7 @@ export function openStage(canvas, art) {
     (s, y) => { const w = Math.cos(clock * 4 + s.x); put('table', 0, 'b/coin', s.x, y - 9, s.n > 1 ? 0.5 : 0.38, {sx: 0.35 + 0.65 * Math.abs(w), flash: Math.abs(w) > 0.96 ? 0.6 : 0}); },
     (s, y) => { const b = Math.sin(clock * 3.4) * 4; daub('soft', s.x, y, 24, 15, rgba(1, 0.85, 0.4, 0.4), 1); put('table', 0, s.kind === 'box' || s.kind === 'fine' ? 'jar' : {firework: 'b/cracker'}[s.kind] || 'b/' + s.kind, s.x, y - 9 - b, s.kind === 'box' ? 0.72 : s.kind === 'fine' ? 0.86 : 0.8, s.kind === 'fine' ? {c: rgba(0.62, 0.86, 1)} : {}); if (s.kind === 'fine') daub('core', s.x, y - 24 - b, 58, 58, rgba(0.3, 0.7, 1, 0.5), 1); },
     (s, y) => {
-      const a = Math.atan2(s.vy * FLAT, s.vx), k = s.r / 10, T = clock * 9 + s.spin, dim = s.echo ? rgba(1, 0.86, 0.9, 0.8) : 0xffffffff;
+      const a = Math.atan2(s.vy * FLAT, s.vx), k = s.r / 10, T = clock * 9 + s.spin, dim = 0xffffffff;
       if (s.kind === 'spark') { const g = Math.min(1, 0.5 + s.age * 5) * Math.min(1, (s.life - s.age) * 6); cut('star', 1, s.x, y, k * 14 * g, k * 14 * g, hex('#ffe9a8'), s.spin + s.age * 5); }
       else if (s.kind === 'chip') put('table', 0, 'b/chip', s.x, y, k * 0.50, {turn: a, c: dim, flash: 0.1});
       else if (s.kind === 'shard') put('table', 0, 'b/shard', s.x, y, k * 0.42, {turn: T});
@@ -455,6 +465,8 @@ export function openStage(canvas, art) {
       else if (s.kind === 'jegi') put('table', 0, 'b/flyer', s.x, y - Math.abs(Math.sin(s.age * 14)) * 9, k * 0.66, {turn: a, c: dim});
       else if (s.kind === 'kite') { const v = [{x: s.x, y: s.y}, {x: run.hero.x, y: run.hero.y}]; strand(v, 0.7, rgba(1, 1, 1, 0.30), 0.3, 18); put('table', 0, 'b/kitelet', s.x, y - 8, Math.min(0.62, k * 0.36), {turn: Math.sin(clock * 9 + s.spin) * 0.25 + (s.vx > 0 ? 0.3 : -0.3), sx: 0.93 + 0.07 * Math.sin(clock * 7 + s.spin), c: dim}); }
       else if (s.kind === 'orb') { daub('soft', s.x, y, 15, 13, hex(FIVE[s.c], 0.5), 1); put('table', 0, 'b/orb' + s.c, s.x, y, 0.42, {glow: 0.4}); }
+      // A paper soul, hurrying off after the living.
+      else if (s.kind === 'soul') { daub('soft', s.x, y - 6, 24, 24, rgba(0.35, 0.66, 1, 0.55), 1); put('table', 0, 'b/soul', s.x, y - 6 + Math.sin(s.age * 11 + s.spin) * 4, 0.52, {turn: Math.sin(s.age * 9) * 0.24 + (s.vx > 0 ? 0.16 : -0.16), flip: s.vx < 0, glow: 0.35}); }
       else if (s.kind === 'syrup') put('table', 0, 'b/drip', s.x, y, 0.75, {turn: T, c: dim});
     },
     () => {},
@@ -465,13 +477,15 @@ export function openStage(canvas, art) {
       if (h.v > RUN * 1.35 && !still) for (let i = 1; i < 4; i++) put(heroKind, 1, `${frame}-${d}`, h.x - h.vx * 0.022 * i, y - (-h.vy * 0.022 * i) * -FLAT, s, {c: rgba(1, 1, 1, 0.20 - i * 0.045), sx: 1 - sq, sy: 1 + sq});
       const lean = h.air && h.kind !== 'dokkaebi' ? h.vx * 0.0004 : 0, name = `${frame}-${d}`, x = h.x + shakes, pose = {sx: 1 - sq, sy: 1 + sq, turn: lean};
       // A dark halo, and lantern light along the upper edge only: all the way round it reads as a sticker.
+      const thin = run.veil > 0 ? 0.34 + 0.06 * Math.sin(clock * 5) : 1;
       ghost = () => {
-        daub('soft', x, y - 26 * s, 50 * s, 48 * s, rgba(0.02, 0.05, 0.09, 0.30 + thick * 0.34));
-        for (let i = 0; i < 5; i++) put(heroKind, 1, name, x + Math.cos(3.3 + i * 0.68) * 1.15, y + 1 + Math.sin(3.3 + i * 0.68) * 1.25, s, {...pose, flash: 1, c: rgba(1, 0.90, 0.68, h.kind === 'haetae' && h.body < 0.6 ? 0.2 : 0.30)});
-        put(heroKind, 1, name, x, y + 1, s, {...pose, flash: hurt > 0.8 ? 0.55 : blink});
+        daub('soft', x, y - 26 * s, 50 * s, 48 * s, rgba(0.02, 0.05, 0.09, (0.30 + thick * 0.34) * thin));
+        for (let i = 0; i < 5; i++) put(heroKind, 1, name, x + Math.cos(3.3 + i * 0.68) * 1.15, y + 1 + Math.sin(3.3 + i * 0.68) * 1.25, s, {...pose, flash: 1, c: rgba(1, 0.90, 0.68, thin < 1 ? 0.5 : h.kind === 'haetae' && h.body < 0.6 ? 0.2 : 0.30)});
+        put(heroKind, 1, name, x, y + 1, s, {...pose, flash: hurt > 0.8 ? 0.55 : blink, c: rgba(1, 1, 1, thin)});
       };
     },
     (p, y) => { const since = p.lit ? run.t - p.lit : 9, k = since < 0.4 ? 1 + Math.sin(since / 0.4 * Math.PI) * 0.16 : 1; put('table', 0, p.lit ? 'beacon-lit' : 'beacon', p.lamp.x, y, 1, {sx: 2 - k, sy: k, flash: since < 0.25 ? 0.5 : 0, turn: Math.sin(clock * 1.3 + p.x) * 0.012}); },
+    (o, y) => { daub('soft', o.x, y + 2, 34 * o.k, 15 * o.k, rgba(0.02, 0.03, 0.05, 0.6)); put('table', 0, 'b/quern', o.x, y - 17, 0.84 * o.k, {turn: Math.sin(o.a * 3) * 0.07, flash: 0.04}); },
   ];
   // A can of embers leaves a long streak of fire, the way a slow camera sees it.
   function swing(e, h) {
@@ -483,10 +497,11 @@ export function openStage(canvas, art) {
   // Four quarters make one ring, so it stays sharp however wide it opens.
   const FOUR = ['dokkaebi', 'haetae', 'rabbit', 'sangmo'];
   function band(x, y, r, which, a) { const d = cell('ring', which), c = rgba(1, 1, 1, a); for (const [i, j] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) q.add(3, x, y, 0, 0, i * r * 1.0159, j * r * 1.0159 * FLAT, 1, 0, d[0], d[1], d[2], d[3], c); }
-  // The yard that opens when you hold your ground in full swing.
+  // The yard that opens round a hero who gains by holding still.
+  const holds = () => run.arms[0].big || ['brazier', 'straw', 'post', 'quern', 'gamtu'].some(k => run.relics[k]);
   function pitch(h) {
-    const o = run.ground, y = Y(h.y, run.land.height(h.x, h.y)) + 2;
-    if (run.joy > 0.12) daub('soft', h.x, y, 60 + run.joy * 70, (60 + run.joy * 70) * FLAT, rgba(1, 0.66, 0.20, run.joy * 0.15), 0.9);
+    const o = holds() ? run.stood : 0, y = Y(h.y, run.land.height(h.x, h.y)) + 2;
+    if (run.heat > 0.12) daub('soft', h.x, y, 60 + run.heat * 70, (60 + run.heat * 70) * FLAT, rgba(1, 0.66, 0.20, run.heat * 0.15), 0.9);
     if (o < 0.02) return;
     const r = 148 * (1 - (1 - o) ** 3);
     daub('disc', h.x, y, r * 0.93, r * 0.93 * FLAT, rgba(1, 0.76, 0.36, 0.09 * o), 0.5);
@@ -556,7 +571,7 @@ export function openStage(canvas, art) {
   }
   function whirl(h) {
     if (settled < 0.05) return;
-    const sig = run.arms[0], R = 118 * sig.size * run.stat.size * settled, pull = Math.max(0, 1 - (sig.whirl ?? 1) * 2.2), pts = [], n = 54;
+    const sig = run.arms[0], R = 118 * sig.size * run.stat.size * run.wide * settled, pull = Math.max(0, 1 - (sig.whirl ?? 1) * 2.2), pts = [], n = 54;
     for (let i = 0; i < n; i++) { const q = i / (n - 1), a = -clock * 7.5 + q * 10.4, r = R * (0.12 + 0.88 * q ** 0.8) * (1 + pull * 0.12); pts.push({x: h.x + Math.cos(a) * r, y: h.y + Math.sin(a) * r}); }
     const lift = 34;
     strand(pts, 6.6, rgba(0.02, 0.04, 0.08, 0.40 * settled), 0, 4);
@@ -576,6 +591,8 @@ export function openStage(canvas, art) {
   function ring(m, light = 0) {
     const k = m.age / m.life, e = 1 - (1 - k) ** 3;
     if (m.cracks) { if (!light) for (const c of m.cracks) for (let j = 1; j < c.length; j++) { const w = [0, 7.5, 5, 2.4, 1.2, 0.7][j], part = [c[j - 1], c[j]]; strand(part, w, rgba(0.07, 0.03, 0.02, 0.92 * (1 - k * k)), 0, 1); if (k < 0.55) strand(part, w * 0.42, rgba(1, 0.62, 0.16, 1 - k / 0.55), 0.9, 1); } return; }
+    if (m.hang) { if (light) put('table', 0, m.hang, m.x, Y(m.y, run.land.height(m.x, m.y)) - 104 - 16 * e, 1.5 * Math.min(1, m.age * 9), {turn: Math.sin(m.age * 26) * 0.16 * (1 - k), glow: 0.3, c: rgba(1, 1, 1, Math.min(1, (1 - k) * 3))}); return; }
+    if (m.fold) { if (light) return; const a = m.fold; vein([a, m], 15 * (1 - k), rgba(0.62, 0.90, 1, 0.8 * (1 - k)), 0.8); for (let i = 0; i < 5; i++) { const t = i / 5, x = a.x + (m.x - a.x) * t, y = a.y + (m.y - a.y) * t; put(heroKind, 1, m.pose, x, Y(y, run.land.height(x, y) + 16), 1.17, {c: rgba(0.75, 0.92, 1, (0.16 + t * 0.42) * (1 - k))}); } return; }
     if (m.loop) {
       if (light) return;
       const pts = m.loop.map(p => ({x: p.x + (m.x - p.x) * e * 0.9, y: p.y + (m.y - p.y) * e * 0.9}));

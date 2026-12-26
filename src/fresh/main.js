@@ -7,6 +7,7 @@ import {load, save} from './save.js';
 import {bill, choose, newRun, step, STEP, NIGHT} from './rules/run.js';
 import {ZONES} from './rules/land.js';
 import {HEROES} from './rules/heroes.js';
+import {RELICS} from './rules/goods.js';
 
 const kept = load(), art = await loadArt(kept.hero), stage = openStage(document.querySelector('#stage'), art), ui = paper(art), input = listen(document.querySelector('#pad'), ui.jump);
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -52,7 +53,7 @@ async function start() {
   hear('pick');
   await loadHero(kept.hero);
   run = newRun({hero: kept.hero, seed: (Math.random() * 2 ** 31) | 0});
-  seen = {moved: 0, hops: 0, slid: 0, joy: 0, chant: 0};
+  seen = {moved: 0, hops: 0, slid: 0, heat: 0, chant: 0, chain: 0};
   stage.lay(run);
   ui.forget(); ui.close(); ui.menu.hidden = true; ui.hud.hidden = false;
   document.body.classList.remove('arrive'); void document.body.offsetWidth; document.body.classList.add('arrive');
@@ -100,13 +101,19 @@ function answer(events) {
     case 'wound': hear('wound'); buzz(35); freeze = Math.max(freeze, 0.05); break;
     case 'block': hear('block'); break;
     case 'lasso': hear('lasso'); if (e.n) { freeze = Math.max(freeze, Math.min(0.09, 0.03 + e.n * 0.006)); buzz(18); } break;
-    case 'blast': if (e.kind === 'thump') { hear('thump'); freeze = Math.max(freeze, 0.07); buzz(45); } else hear({puff: 'puff', drum: 'drum', spring: 'splash'}[e.kind] || 'blast'); break;
+    case 'blast': if (e.kind === 'thump') { hear('thump'); freeze = Math.max(freeze, 0.07); buzz(45); } else hear({puff: 'puff', drum: 'drum', bell: 'bell'}[e.kind] || 'blast'); break;
     case 'slam': hear('slam'); buzz(40); break;
     case 'splash': hear('splash'); break;
     case 'tier': hear('slam'); hear('open'); freeze = Math.max(freeze, 0.13); slow = 0.7; slowTo = 0.35; break;
     case 'boss': hear('boss'); ui.call('강철이', '똬리가 셋이에요. 하나씩 풀어요'); slow = 0.8; slowTo = 0.4; break;
     case 'midnight': hear('midnight'); ui.call('축시', '귀신이 가장 센 때예요. 버틸수록 더 몰려와요'); break;
-    case 'pair': hear('pair'); ui.cheer(e.id); kept.pairs[e.id] = 1; save(kept); slow = 1; slowTo = 0.3; break;
+    case 'chain': hear(e.kind, Math.min(1, run.pace / 240)); seen.chain++; break;
+    case 'burst': hear('burst'); buzz(60); ui.burst(run, e.id); slow = 0.3; slowTo = 0.25; break;
+    case 'twin': hear('coin'); ui.say(`화수분이 ${RELICS[e.id].name} 하나를 더 내놓았어요`); break;
+    case 'fold': hear('fold'); break;
+    case 'veil': hear('fold'); break;
+    case 'grind': hear('grind'); break;
+    case 'knell': hear('knell'); buzz(50); freeze = Math.max(freeze, 0.06); break;
     case 'grow': hear('grow'); ui.grow(run.arms.find(a => a.id === e.id)); slow = 1; slowTo = 0.3; break;
     case 'joy': hear('gong'); ui.chant('한바탕', true); buzz(30); break;
     case 'ground': hear('ground'); break;
@@ -121,12 +128,12 @@ function teach() {
   if (!L.move && seen.moved > 1.4) { L.move = 1; save(kept); }
   if (!L.hop && seen.hops > 1) { L.hop = 1; save(kept); }
   if (!L.slide && seen.slid > 0.5) { L.slide = 1; save(kept); }
-  if (!L.stand && run.ground >= 1) { L.stand = 1; save(kept); }
+  if (!L.chain && seen.chain > 24) { L.chain = 1; save(kept); }
   // The crowd calls out as spirits rise, never while it is already roaring.
-  const lift = run.joy > 0.72 ? 3 : run.joy > 0.48 ? 2 : run.joy > 0.24 ? 1 : 0;
-  if (lift > seen.joy && run.t > seen.chant) { ui.chant(['얼씨구', '지화자', '좋다'][lift - 1]); hear('chant', lift); seen.chant = run.t + 5; }
-  seen.joy = lift;
-  ui.hint(!L.move ? touch ? '왼쪽 화면을 끌어서 달려요' : 'WASD나 방향키로 달려요' : !L.hop ? `${touch ? '뛰기' : '스페이스'}로 뛰고, 내려앉는 순간 또 뛰면 빨라지고 세져요` : !L.slide ? `${touch ? '뛰기를' : '스페이스를'} 누르고 있으면 미끄러져요` : run.t < 60 && run.land.places.some(p => p.first && !p.used) ? '화살표를 따라가면 공짜 항아리가 있어요' : !L.fast && run.tally.lamps > 1 && run.tally.lamps < 8 ? '빠르게 달려서 초롱을 켜면 엽전이 더 나와요' : !L.stand && run.joy > 0.34 && !run.boss ? '흥이 올랐어요. 멈춰 서면 판이 커져요' : '');
+  const lift = run.heat > 0.72 ? 3 : run.heat > 0.48 ? 2 : run.heat > 0.24 ? 1 : 0;
+  if (lift > seen.heat && run.t > seen.chant) { ui.chant(['얼씨구', '지화자', '좋다'][lift - 1]); hear('chant', lift); seen.chant = run.t + 5; }
+  seen.heat = lift;
+  ui.hint(!L.move ? touch ? '왼쪽 화면을 끌어서 달려요' : 'WASD나 방향키로 달려요' : !L.hop ? `${touch ? '뛰기' : '스페이스'}로 뛰고, 내려앉는 순간 또 뛰면 빨라지고 세져요` : !L.slide ? `${touch ? '뛰기를' : '스페이스를'} 누르고 있으면 미끄러져요` : run.t < 60 && run.land.places.some(p => p.first && !p.used) ? '화살표를 따라가면 공짜 항아리가 있어요' : !L.fast && run.tally.lamps > 1 && run.tally.lamps < 8 ? '빠르게 달려서 초롱을 켜면 엽전이 더 나와요' : !L.chain && run.chain.all && !run.boss ? '왼쪽 위 막대가 차오를수록 쓰러진 귀신이 옆 귀신을 더 자주 데려가요' : '');
 }
 
 let shown = null, slowFrames = 0, frames = 0;
@@ -148,10 +155,10 @@ function frame(now) {
   if (run.events.length) { stage.react(run.events); answer(run.events); run.events.length = 0; }
   if (run.menu && run.menu !== shown) {
     shown = run.menu; input.on = false; input.clear(); acc = 0;
-    const pick = i => { hear('pick'); choose(run, i); if (run.menu === shown) { ui.show(run, pick); return; } if (!run.menu) { ui.close(); input.on = true; shown = null; } };
+    const pick = i => { if (!run.menu) return; hear('pick'); choose(run, i); if (run.menu === shown) { ui.show(run, pick); return; } if (!run.menu) { ui.close(); input.on = true; shown = null; } };
     ui.show(run, pick);
   }
-  scene(run.boss && !run.boss.dead ? 'boss' : run.t > NIGHT ? 'late' : 'play', Math.min(1, run.joy * 0.75 + run.foes.length / 900));
+  scene(run.boss && !run.boss.dead ? 'boss' : run.t > NIGHT ? 'late' : 'play', Math.min(1, run.heat * 0.75 + run.foes.length / 900));
   stage.draw(stopped ? 0 : run.over ? real * 0.35 : real * (slow > 0 ? slowTo : 1) * (freeze > 0 ? 0.15 : 1), !!run.menu);
   ui.label(run, stage, input.stick);
   if (run.over && playing && (wait -= real) <= 0) {
@@ -169,5 +176,5 @@ requestAnimationFrame(frame);
 menu();
 document.body.classList.add('ready');
 // The first cards should not pop in one picture at a time.
-setTimeout(() => ['ember', 'drum', 'syrup', 'jegi', 'kite', 'brush', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes', 'club', 'scale', 'ricecake', 'streamer'].forEach(id => { new Image().src = icon(id); }), 800);
+setTimeout(() => ['ember', 'drum', 'syrup', 'jegi', 'kite', 'brush', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes', 'club', 'scale', 'ricecake', 'streamer', 'rocket', 'bolt', 'rope', 'tteok', 'coins', 'thorn'].forEach(id => { new Image().src = icon(id); }), 800);
 export const yard = {get run() { return run; }, stage, start};
