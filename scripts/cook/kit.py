@@ -74,10 +74,13 @@ class Kitchen:
             e[i].color = srgb(c)
 
     # Warm lamp from the upper left, cool moonlight on the far edge, a soft bounce from below.
-    def studio(self, key=300, rim=260, fill=45):
-        self.area((-3.2, -2.4, 4.6), (0, 0, 0.45), 2.8, key, 'ffe2b8')
+    # `stage` is for whoever has a face: a whiter lamp, a darker room, and a violet bounce, so white stays white and hollows stay deep.
+    def studio(self, key=300, rim=260, fill=45, stage=False):
+        self.area((-3.2, -2.4, 4.6), (0, 0, 0.45), 2.2 if stage else 2.8, key, 'fff1dc' if stage else 'ffe2b8')
         self.area((2.8, 3.0, 2.6), (0, 0, 0.6), 1.6, rim, '9cc4ff')
-        self.area((1.5, -4.0, 1.2), (0, 0, 0.4), 3.0, fill, 'ffc9b0')
+        self.area((1.5, -4.0, 1.2), (0, 0, 0.4), 3.0, fill, 'b9a6ff' if stage else 'ffc9b0')
+        if stage:
+            self.sky.inputs[1].default_value = 0.36
 
     def area(self, at, to, size, power, colour):
         d = bpy.data.lights.new('l', 'AREA')

@@ -70,6 +70,21 @@ class Sheet:
                 q = (i + t) / (n - 1)
                 self.disc(ax + (bx - ax) * t, ay + (by - ay) * t, r + ((r2 if r2 is not None else r) - r) * q, colour)
 
+    def brush(self, pts, w, colour, fat=0.35):   # one pull of a loaded brush: through every point, thin at both ends
+        P = [np.array(p, float) for p in pts]
+        out, n = [], 18 * (len(P) - 1)
+        for i in range(n + 1):
+            t = i / n * (len(P) - 1)
+            j = min(len(P) - 2, int(t))
+            u, (a, b, c, d) = t - j, (P[max(0, min(len(P) - 1, j + q))] for q in (-1, 0, 1, 2))
+            out.append(0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u ** 3))
+        for i, (a, b) in enumerate(zip(out, out[1:])):
+            t = i / n
+            r = w * max(0.12, math.sin(math.pi / 2 * min(1, t / fat)) if t < fat else math.cos(math.pi / 2 * (t - fat) / (1 - fat)) ** 0.7)
+            for q in range(4):
+                p = a + (b - a) * q / 4
+                self.disc(p[0], p[1], r, colour)
+
     def curl(self, x, y, r, s, w, colour, turns=1.3, a0=0.0):
         pts = []
         for i in range(34):
@@ -183,6 +198,83 @@ def craters(w=0.86, h=0.34):
     for x, y, r in [(R.uniform(0, w), R.uniform(0.07, h - 0.05), R.uniform(0.010, 0.036)) for _ in range(17)]:
         s.disc(x, y, r, 'f2b64a')
         s.disc(x + r * 0.16, y - r * 0.16, r * 0.78, 'ffdf8c')
+    return s
+
+
+# ---- paint on faces. These lie flat against the front of the head: x from the nose, y up.
+def pair(s, kind, *a, **k):   # the same stroke on both cheeks
+    for m in (-1, 1):
+        f = lambda p: (s.w / 2 + m * p[0], p[1] - s.foot)
+        if kind == 'brush':
+            s.brush([f(p) for p in a[0]], *a[1:], **k)
+        elif kind == 'disc':
+            s.disc(*f(a[0]), *a[1:])
+        else:
+            s.curl(*f(a[0]), a[1], m * a[2], *a[3:], **k)
+
+
+def face(w, foot, top, px=1400):
+    s = Sheet(w, top - foot, px)
+    s.foot = foot
+    return s
+
+
+# A laughing mask: one line for each year it has been laughing.
+def laugh():
+    s, RED = face(0.44, -0.26, 0.22), 'd8202c'
+    pair(s, 'brush', [(0.034, 0.112), (0.074, 0.150), (0.130, 0.150), (0.190, 0.092)], 0.0150, INK, 0.40)
+    pair(s, 'brush', [(0.140, 0.030), (0.158, 0.048), (0.190, 0.060)], 0.0075, RED, 0.2)
+    pair(s, 'brush', [(0.144, 0.014), (0.164, 0.022), (0.192, 0.020)], 0.0050, RED, 0.2)
+    pair(s, 'brush', [(0.040, 0.006), (0.078, -0.022), (0.100, -0.044), (0.140, -0.040)], 0.0050, INK, 0.5)
+    pair(s, 'disc', (0.126, -0.014), 0.026, RED)
+    pair(s, 'brush', [(0.0, -0.058), (0.050, -0.050), (0.095, -0.028), (0.146, 0.012)], 0.0042, INK, 0.45)
+    pair(s, 'brush', [(0.0, -0.140), (0.045, -0.131), (0.085, -0.101), (0.112, -0.067)], 0.0040, INK, 0.45)
+    pair(s, 'curl', (0.052, -0.176), 0.020, 1, 0.0036, INK, 1.2, math.pi / 2)
+    pair(s, 'brush', [(0.0, 0.122), (0.014, 0.146), (0.003, 0.186)], 0.0080, RED, 0.45)
+    s.disc(s.w / 2, 0.118 - s.foot, 0.0105, GOLD)
+    return s
+
+
+# The goblin paints his face before a wrestling match, with whatever he is made of.
+def ghostly():
+    s, LIT, DEEP = face(0.62, -0.24, 0.30), '8ce6ff', '070a26'
+    pair(s, 'brush', [(0.040, 0.030), (0.080, 0.076), (0.140, 0.082), (0.204, 0.112)], 0.0120, DEEP, 0.5)
+    pair(s, 'brush', [(0.052, 0.000), (0.102, -0.020), (0.156, 0.010), (0.200, 0.052)], 0.0080, DEEP, 0.5)
+    for q in range(3):
+        pair(s, 'brush', [(0.236 - 0.010 * q, 0.016 - 0.036 * q), (0.200 - 0.008 * q, -0.004 - 0.036 * q), (0.150 - 0.004 * q, -0.018 - 0.030 * q)], 0.0085 - 0.0012 * q, LIT, 0.25)
+    pair(s, 'brush', [(0.0, 0.142), (0.018, 0.170), (0.044, 0.180), (0.030, 0.212)], 0.0080, LIT, 0.4)
+    s.brush([(s.w / 2, 0.016 - s.foot), (s.w / 2 + 0.003, 0.070 - s.foot), (s.w / 2, 0.130 - s.foot)], 0.0075, LIT, 0.5)
+    return s
+
+
+# The mask on the brute. Whoever painted it was in a hurry to finish.
+def scowl():
+    s, TEAL, OCHRE = face(0.50, -0.30, 0.28), '137a80', 'e09a28'
+    pair(s, 'brush', [(0.022, 0.078), (0.080, 0.112), (0.140, 0.140), (0.196, 0.196)], 0.0200, INK, 0.45)
+    pair(s, 'brush', [(0.034, 0.020), (0.086, 0.000), (0.142, 0.018), (0.196, 0.070)], 0.0130, INK, 0.45)
+    pair(s, 'brush', [(0.040, -0.004), (0.092, -0.024), (0.150, -0.004), (0.200, 0.040)], 0.0095, TEAL, 0.45)
+    for q in range(3):
+        pair(s, 'brush', [(0.216 - 0.012 * q, -0.030 - 0.040 * q), (0.176 - 0.010 * q, -0.052 - 0.036 * q), (0.140 - 0.004 * q, -0.060 - 0.030 * q)], 0.0100, TEAL, 0.25)
+    pair(s, 'brush', [(0.012, 0.128), (0.040, 0.172), (0.018, 0.232)], 0.0105, TEAL, 0.45)
+    pair(s, 'brush', [(0.052, 0.168), (0.076, 0.200), (0.062, 0.240)], 0.0080, OCHRE, 0.45)
+    s.brush([(s.w / 2, 0.110 - s.foot), (s.w / 2 + 0.002, 0.160 - s.foot), (s.w / 2, 0.214 - s.foot)], 0.0130, OCHRE, 0.5)
+    pair(s, 'brush', [(0.0, -0.058), (0.070, -0.050), (0.130, -0.078), (0.160, -0.132), (0.130, -0.190), (0.066, -0.212), (0.0, -0.214)], 0.0085, INK, 0.5)
+    s.brush([(s.w / 2, 0.058 - s.foot), (s.w / 2, 0.020 - s.foot), (s.w / 2, -0.014 - s.foot)], 0.0095, TEAL, 0.5)
+    return s
+
+
+# The stone beast: river-blue lines, the kind that are cut first and painted every spring.
+def warden():
+    s, BLUE, DEEP = face(0.62, -0.30, 0.26), '1f7ab4', '10204c'
+    pair(s, 'brush', [(0.040, 0.052), (0.080, 0.112), (0.150, 0.128), (0.215, 0.150)], 0.0130, DEEP, 0.55)
+    pair(s, 'brush', [(0.062, 0.022), (0.120, -0.002), (0.182, 0.036), (0.232, 0.070)], 0.0085, DEEP, 0.55)
+    for q in range(3):
+        pair(s, 'brush', [(0.268 - 0.012 * q, 0.030 - 0.050 * q), (0.222 - 0.010 * q, 0.012 - 0.052 * q), (0.180 - 0.010 * q, -0.006 - 0.046 * q)], 0.0120 - 0.0015 * q, BLUE, 0.25)
+    for x, z in ((0.086, -0.046), (0.108, -0.032), (0.112, -0.058)):
+        pair(s, 'disc', (x, z), 0.0062, DEEP)
+    pair(s, 'curl', (0.050, 0.196), 0.030, 1, 0.0060, BLUE, 1.3, math.pi / 2)
+    pair(s, 'brush', [(0.0, 0.120), (0.022, 0.156), (0.012, 0.206)], 0.0100, BLUE, 0.4)
+    pair(s, 'curl', (0.080, -0.232), 0.024, 1, 0.0050, BLUE, 1.2, math.pi / 2)
     return s
 
 

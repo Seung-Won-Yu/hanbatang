@@ -14,7 +14,7 @@ T = math.tau
 
 
 # Hand-painted: deep at the foot and light at the top, a brighter line along the edges, cold dark in the corners.
-def gouache(K, name, low, mid, high, z0=0.0, z1=1.1, edge=None, shade='0b0a1c', rough=0.62, glow=0.0, spec=0.3, line=0.55, art=None, foil=0.0, stroke=0.20, rim=0.30, lay=(6.0, 6.0, 26.0)):
+def gouache(K, name, low, mid, high, z0=0.0, z1=1.1, edge=None, shade='0b0a1c', rough=0.62, glow=0.0, spec=0.3, line=0.55, art=None, foil=0.0, stroke=0.20, rim=0.30, lay=(6.0, 6.0, 26.0), deep=0.85, back=0.0):
     if name in K.mats:
         return K.mats[name]
     m = bpy.data.materials.new(name)
@@ -72,12 +72,25 @@ def gouache(K, name, low, mid, high, z0=0.0, z1=1.1, edge=None, shade='0b0a1c', 
     if art:   # printed or gilded on the cloth
         im = n.new('ShaderNodeTexImage')
         im.image, im.interpolation = art.image(name), 'Cubic'
+        seen = im.outputs['Alpha']
+        if hasattr(art, 'foot'):   # paint laid flat on the front of a face
+            lie2, spl, front, both = n.new('ShaderNodeMapping'), n.new('ShaderNodeSeparateXYZ'), n.new('ShaderNodeMath'), n.new('ShaderNodeMath')
+            lie2.inputs['Rotation'].default_value = (-math.pi / 2, 0, 0)   # z becomes the picture's height
+            lie2.inputs['Location'].default_value, lie2.inputs['Scale'].default_value = (0.5, -art.foot / art.h, 0), (1 / art.w, 1, 1 / art.h)
+            im.extension, front.operation, front.inputs[1].default_value, both.operation = 'CLIP', 'LESS_THAN', back, 'MULTIPLY'
+            l.new(co.outputs['Object'], lie2.inputs[0])
+            l.new(lie2.outputs[0], im.inputs['Vector'])
+            l.new(co.outputs['Object'], spl.inputs[0])
+            l.new(spl.outputs['Y'], front.inputs[0])
+            l.new(seen, both.inputs[0])
+            l.new(front.outputs[0], both.inputs[1])
+            seen = both.outputs[0]
         dim = mix('MULTIPLY', 0.45, im.outputs['Color'], ramp(up.outputs[0], [(0.0, k(0.45)), (0.7, k(1))]))
-        col = mix('MIX', im.outputs['Alpha'], col, dim)
+        col = mix('MIX', seen, col, dim)
         if foil:
             g = n.new('ShaderNodeMath')
             g.operation = 'MULTIPLY'
-            l.new(im.outputs['Alpha'], g.inputs[0])
+            l.new(seen, g.inputs[0])
             g.inputs[1].default_value = foil
             l.new(g.outputs[0], b.inputs['Metallic'])
     if rim:
@@ -87,6 +100,11 @@ def gouache(K, name, low, mid, high, z0=0.0, z1=1.1, edge=None, shade='0b0a1c', 
     ao = n.new('ShaderNodeAmbientOcclusion')
     ao.inputs['Distance'].default_value, ao.samples = 0.16, 8
     col = mix('MIX', ramp(ao.outputs['AO'], [(0.18, k(0)), (0.86, k(1))]), srgb(shade), col)
+    cave = n.new('ShaderNodeAmbientOcclusion')   # and where something big leans over it: under a chin, behind an arm
+    cave.inputs['Distance'].default_value, cave.samples = 0.55, 8
+    s = srgb(shade)
+    well = tuple(0.10 + 0.55 * c / max(0.02, *s[:3]) * 0.55 for c in s[:3]) + (1,)
+    col = mix('MULTIPLY', ramp(cave.outputs['AO'], [(0.22, k(deep)), (0.80, k(0))]), col, well)
     l.new(col, b.inputs['Base Color'])
     if glow:
         l.new(col, b.inputs['Emission Color'])
@@ -298,7 +316,7 @@ def paw(K, par, at, mat, s, size=1.0, rot=(0, 0, 0), claw=None, bend=1):
 
 
 # An eye that looks back: a dark rim, a coloured ring with light in the lower half, a pupil, a spark, and a lid that decides the mood.
-def gaze(K, par, at, r, s, lid, iris='ffc21a', deep='a03a06', white='fff6dc', slit=1.0, look=(0.0, 0.0), heavy=0.35, tilt=0.25, out=0.34, glow=1.0, shape=(1.10, 0.62, 0.92)):
+def gaze(K, par, at, r, s, lid, iris='ffc21a', deep='a03a06', white='fff6dc', slit=1.0, look=(0.0, 0.0), heavy=0.35, tilt=0.25, out=0.34, glow=1.0, shape=(1.10, 0.62, 0.92), rimmed=1.22):
     g = K.empty(par, at)
     g.rotation_euler = (0, 0, s * out)
     name = f'gaze{iris}{white}{slit}{look}{s if look[0] else 0}'
@@ -340,7 +358,7 @@ def gaze(K, par, at, r, s, lid, iris='ffc21a', deep='a03a06', white='fff6dc', sl
         b.inputs['Emission Strength'].default_value = glow
         K.mats[name] = m
     dark = K.mat('rim_', '12060e', rough=0.6)
-    K.ball((0, r * 0.24, 0), r * 1.22, dark, g, shape, seg=32)
+    K.ball((0, r * 0.24, 0), r * rimmed, dark, g, shape, seg=32)
     K.ball((0, 0, 0), r, K.mats[name], g, shape, seg=40)
     spark = K.mat('spark', 'ffffff', rough=0.4, glow=3.0)
     K.ball((r * -0.30, -r * shape[1] * 0.90, r * 0.36), r * 0.17, spark, g, (1, 0.5, 1.1), seg=14)
@@ -355,6 +373,7 @@ def gaze(K, par, at, r, s, lid, iris='ffc21a', deep='a03a06', white='fff6dc', sl
 # A goblin made of ghost light, in a coat he won at wrestling.
 def dokkaebi(K):
     skin = gouache(K, 'skin', '0b1238', '1f449c', '4480dc', 0.15, 1.10, 'a0dcff', '05061a')
+    mug = gouache(K, 'mug', '0b1238', '1f449c', '4480dc', 0.15, 1.10, 'a0dcff', '05061a', art=prints.ghostly(), back=-0.02)
     white = gouache(K, 'white', '8a90c0', 'ece6dc', 'fffaf0', 0.05, 0.85, 'ffffff', '2a2a55', rough=0.8)
     coat = gouache(K, 'coat', '8a90c0', 'ece6dc', 'fffaf0', 0.30, 0.90, 'ffffff', '2a2a55', rough=0.8, art=prints.faintcloud(1.7, 0.5, 'b4bfe4', 0.075))
     sleeve = gouache(K, 'sleeve', '8a90c0', 'ece6dc', 'fffaf0', 0.30, 0.90, 'ffffff', '2a2a55', rough=0.8, art=prints.firehem())
@@ -405,7 +424,7 @@ def dokkaebi(K):
     skull += [egg((0, -0.215, 0.004), (0.060, 0.072, 0.042)), egg((-0.046, -0.202, -0.010), (0.034, 0.040, 0.028)), egg((0.046, -0.202, -0.010), (0.034, 0.040, 0.028))] + [limb((-0.036, -0.232, 0.062 + q * 0.026), (0.036, -0.232, 0.062 + q * 0.026), 0.012) for q in range(2)]
     m0 = egg((0, -0.200, -0.045), (0.178, 0.12, 0.125))
     jaw = (lambda P: np.maximum(m0[0](P), P[..., 2] - (-0.060 + 2.0 * P[..., 0] ** 2)), m0[1], m0[2])
-    carve(K, head, skull, skin, melt=0.012, step=0.0055, minus=[egg((s * 0.096, -0.215, 0.034), (0.074, 0.062, 0.050), (0, s * -0.42, 0)) for s in (-1, 1)] + [jaw] + [egg((s * 0.022, -0.284, -0.012), (0.013, 0.02, 0.010)) for s in (-1, 1)], bite=0.006)
+    carve(K, head, skull, mug, melt=0.012, step=0.0055, minus=[egg((s * 0.096, -0.215, 0.034), (0.074, 0.062, 0.050), (0, s * -0.42, 0)) for s in (-1, 1)] + [jaw] + [egg((s * 0.022, -0.284, -0.012), (0.013, 0.02, 0.010)) for s in (-1, 1)], bite=0.006)
     K.ball((0, -0.105, -0.095), 0.15, K.mat('maw', '3a0410', rough=0.8), head, (1.15, 0.62, 0.62), seg=30)
     tongue(K, head, [(0, -0.10, -0.150), (0.02, -0.215, -0.150), (0.03, -0.240, -0.150)], 0.070, gouache(K, 'lick', '8a1230', 'e8486a', 'ff9aa8', 0.7, 1.0, 'ffc8d0', '30040f', rough=0.3), 0.35)
     for i in range(6):   # square teeth above, a row below, and tusks that have won arguments
@@ -455,9 +474,9 @@ def dokkaebi(K):
             K.turned([(0.092 - 0.012 * u, -0.012), (0.106 - 0.012 * u, 0.0), (0.092 - 0.012 * u, 0.012)], red if q in (0, 4) else ink, a, (s * (0.124 + 0.016 * u), -0.066 - 0.078 * u, -0.238 - 0.042 * u), seg=26).rotation_euler = (1.10, 0, s * 0.18)
         arms.append(a)
     hold = grip(K, arms[0], (-0.150, -0.225, -0.325), skin, -1, 1.25, (0.35, -0.5, 0), bone)
-    palm = paw(K, arms[1], (0.156, -0.235, -0.300), skin, 1, 1.18, (0.95, 0.30, 0.10), bone, 1)
+    palm = paw(K, arms[1], (0.150, -0.228, -0.298), skin, 1, 0.98, (0.95, 0.30, 0.10), bone, 1)
     small = flare(K, 'small', 'ffffff', '7ceaff', '3a7aff', 0.62, 1.12, 1.6, '1a4af0')
-    lit = K.empty(palm, (0, 0.105, 0.085))
+    lit = K.empty(palm, (0, 0.095, 0.075))
     lit.rotation_euler = (-0.95, 0, 0)
     K.ball((0, 0, 0.03), 0.070, small, lit, (1, 1, 1.1), seg=30)
     for i in range(7):   # a pet flame
@@ -472,9 +491,9 @@ def dokkaebi(K):
     rift = []
     for a0, z0 in ((-1.9, 0.62), (-0.9, 0.78), (0.3, 0.66), (1.6, 0.72), (2.7, 0.62), (3.8, 0.80)):
         q = [Vector((0.02 + math.cos(a0 + 0.20 * math.sin(i * 2.1)) * 0.200, math.sin(a0 + 0.20 * math.sin(i * 2.1)) * 0.190, z0 - 0.10 + i * 0.062)) for i in range(5)]
-        rift += [limb(tuple(u), tuple(v), 0.024 - 0.005 * i, 0.019 - 0.005 * i) for i, (u, v) in enumerate(zip(q, q[1:]))]
+        rift += [limb(tuple(u), tuple(v), 0.030 - 0.006 * i, 0.024 - 0.006 * i) for i, (u, v) in enumerate(zip(q, q[1:]))]
     carve(K, club, B, wood, melt=0.035, step=0.0075, minus=rift, bite=0.012)
-    carve(K, club, [egg((0.02, 0, 0.78), (0.170, 0.160, 0.204)), limb((0, 0, 0.45), (0.015, 0, 0.62), 0.08, 0.134)], vein, melt=0.03, step=0.012)
+    carve(K, club, [egg((0.02, 0, 0.78), (0.182, 0.172, 0.216)), limb((0, 0, 0.45), (0.015, 0, 0.62), 0.09, 0.146)], vein, melt=0.03, step=0.012)
     for i in range(14):
         t, z = i * 2.4, 0.56 + 0.032 * i
         r = 0.150 + 0.045 * (z - 0.56) / 0.14 if z < 0.70 else 0.195 * math.sqrt(max(0.1, 1 - ((z - 0.78) / 0.245) ** 2))
@@ -503,10 +522,11 @@ def dokkaebi(K):
 # A beast of white stone with a furnace in its throat.
 def haetae(K):
     fur = gouache(K, 'fur', '8a96cc', 'f6f0e6', 'ffffff', 0.0, 0.70, 'ffffff', '3a4288', rough=0.75, stroke=0.12, line=0.35)
+    mug = gouache(K, 'mug', '8a96cc', 'f6f0e6', 'ffffff', 0.0, 0.70, 'ffffff', '3a4288', rough=0.6, stroke=0.08, line=0.35, art=prints.warden(), back=0.0)
     scale = gouache(K, 'scale', '08183c', '14548c', '3aa8d8', 0.0, 0.9, 'b8f0ff', '040a20', rough=0.35)
     fire = flare(K, 'fire', 'fff6c0', 'ffb52e', 'ff5a14', 0.35, 1.25, 1.35, 'a82a06')
     core = flare(K, 'core', 'ffffff', 'fff2a0', 'ffc040', 0.40, 1.15, 1.7, 'ff9a20', strand=0.1)
-    bone, gold = gouache(K, 'bone', 'd8a060', 'fff4d8', 'ffffff', 0.4, 0.8, 'ffffff', '4a1c18', rough=0.4, line=0, stroke=0.05), K.mat('gold', 'f0b23c', rough=0.28, metal=1.0)
+    bone, gold = gouache(K, 'bone', 'd8b48c', 'fffaf0', 'ffffff', 0.4, 0.8, 'ffffff', '4a1c30', rough=0.4, line=0, stroke=0.05), K.mat('gold', 'f0b23c', rough=0.28, metal=1.0)
     red, claw = gouache(K, 'red', '7a0d1c', 'd52a2a', 'ff6a3c', 0.1, 0.8, 'ffb27a', '25040f', rough=0.7), gouache(K, 'claw', '10183c', '28407c', '5a86c8', 0, 0.2, 'a0d0ff', rough=0.35)
     nose = gouache(K, 'nose', '0a1436', '1c3a78', '4a86c8', 0.55, 0.75, 'a8e0ff', '040818', rough=0.3)
     body = K.empty(K.root, (0, 0, 0.36))
@@ -529,15 +549,16 @@ def haetae(K):
         skull += [limb((s * 0.050, -0.270, -0.022), (s * 0.130, -0.262, -0.052), 0.030, 0.040)]
     m0 = egg((0, -0.225, -0.110), (0.190, 0.15, 0.115))
     jaw = (lambda P: np.maximum(m0[0](P), P[..., 2] - (-0.084 + 1.5 * P[..., 0] ** 2)), m0[1], m0[2])
-    carve(K, head, skull, fur, melt=0.016, step=0.0065, minus=[egg((s * 0.118, -0.225, 0.070), (0.074, 0.062, 0.054), (0, s * -0.35, 0)) for s in (-1, 1)] + [jaw], bite=0.006)
-    carve(K, head, [cut(egg((0, -0.130, -0.232), (0.158, 0.142, 0.052)), 70, 7)], fur, step=0.007)
+    carve(K, head, skull, mug, melt=0.016, step=0.0065, minus=[egg((s * 0.118, -0.225, 0.070), (0.074, 0.062, 0.054), (0, s * -0.35, 0)) for s in (-1, 1)] + [jaw], bite=0.006)
+    carve(K, head, [cut(egg((0, -0.130, -0.232), (0.158, 0.142, 0.052)), 70, 7)], mug, step=0.007)
     carve(K, head, [egg((0, -0.285, 0.026), (0.070, 0.044, 0.044)), egg((-0.052, -0.268, 0.012), (0.038, 0.038, 0.030)), egg((0.052, -0.268, 0.012), (0.038, 0.038, 0.030))], nose, melt=0.012, step=0.005, minus=[egg((s * 0.040, -0.310, 0.004), (0.016, 0.022, 0.011)) for s in (-1, 1)])
     K.ball((0, -0.095, -0.140), 0.160, K.mat('maw', '4a0806', rough=0.9), head, (1.0, 0.70, 0.55), seg=30)
     throat = flare(K, 'throat', 'fffbe0', 'ffb020', 'ff5a10', 0.38, 0.58, 1.8)
     for i in range(7):   # what it had for supper
         x = (i - 3) * 0.040
         tongue(K, head, [(x, -0.175 + 2 * x * x, -0.215), (x * 1.1, -0.205 + 2 * x * x, -0.165), (x + (0.014 if i % 2 else -0.014), -0.200 + 2 * x * x, -0.115 + 0.018 * (i % 2)), (x * 0.9, -0.190 + 2 * x * x, -0.070 + 0.02 * (i % 2))], 0.026, throat, 0.7, belly=0.4)
-    tongue(K, head, [(0, -0.10, -0.175), (0.01, -0.230, -0.185), (0.02, -0.300, -0.185), (0.03, -0.335, -0.225)], 0.075, gouache(K, 'lick', '8a1230', 'e8486a', 'ff9aa8', 0.35, 0.60, 'ffc8d0', '30040f', rough=0.3), 0.30, tip=0.5)
+    lick = gouache(K, 'lick', '8c1440', 'd83c6c', 'ff86a4', 0.30, 0.60, 'ffc0d0', '3a0618', rough=0.22, spec=0.6, stroke=0.04)
+    carve(K, head, [egg((0, -0.150, -0.148), (0.078, 0.080, 0.026)), egg((0.004, -0.222, -0.154), (0.084, 0.062, 0.027), (0.15, 0, 0)), egg((0.012, -0.276, -0.176), (0.082, 0.046, 0.032), (0.75, 0, 0.05)), egg((0.022, -0.300, -0.214), (0.070, 0.028, 0.044), (0.10, 0.12, 0.10)), egg((0.036, -0.312, -0.250), (0.050, 0.030, 0.030), (-0.50, 0.2, 0.15))], lick, melt=0.022, step=0.005, minus=[limb((0.002, -0.180, -0.118), (0.010, -0.276, -0.136), 0.010), limb((0.010, -0.286, -0.138), (0.024, -0.336, -0.214), 0.009, 0.004)], bite=0.012)
     for i in range(6):
         x = (i - 2.5) * 0.050
         carve(K, head, [block((x, -0.238 + 1.6 * x * x, -0.100 + 1.5 * x * x), (0.046, 0.034, 0.048), soft=0.014)], bone, step=0.004)
@@ -608,9 +629,19 @@ def haetae(K):
         for q in (-1, 0, 1):
             tongue(K, g, [(s * 0.03 + q * 0.058, -0.165 * r, -0.290), (s * 0.03 + q * 0.064, -0.210 * r, -0.284), (s * 0.03 + q * 0.066, -0.240 * r, -0.335)], 0.022, claw, 0.8, n=10, seg=10)
         K.turned([(0.080 * r, -0.020), (0.094 * r, -0.012), (0.094 * r, 0.012), (0.080 * r, 0.020)], gold, g, (s * 0.03, 0.005 + 0.045 * back, -0.200), seg=30)
-        for q in range(3):
-            b = Vector((s * 0.09, 0.05, -0.08 - q * 0.05))
-            tongue(K, g, [b, b + Vector((s * 0.06, 0.08, 0.02)), b + Vector((s * 0.05, 0.14, 0.07)), b + Vector((s * 0.09, 0.21, 0.13))], 0.034, fire, 0.7)
+        for j in range(3):   # roof tiles run on down the leg
+            for i in range(-1 - j % 2, 2):
+                a = (i + 0.5 * (j % 2)) * 0.62
+                c = Vector((s * math.cos(a) * (0.122 - 0.012 * j) * r + s * 0.022, math.sin(a) * (0.132 - 0.010 * j) * r, 0.070 - 0.066 * j))
+                K.ball(tuple(c), 0.050 * r, scale, g, (0.42, 1.0, 1.05), seg=22).rotation_euler = (0, s * 0.18, s * a)
+        for q in (-1, 1):
+            swirl(K, g, (s * 0.030 + q * 0.048 * r, -0.082 * r + 0.045 * back, -0.150), (q * 0.45, -0.90, 0.10), 0.034, 0.0085, scale, q, 1.35)
+        K.ball((s * 0.03, -0.030, -0.352), 0.052, nose, g, (1.15, 0.95, 0.35), seg=24)   # soft underneath, whatever he says
+        for q in (-1, 0, 1):
+            K.ball((s * 0.03 + q * 0.056, -0.128 * r, -0.335), 0.023, nose, g, (0.95, 1.1, 0.45), seg=18)
+        for q in range(5):
+            b, k, w = Vector((s * (0.075 - 0.010 * (q % 2)), 0.045 + 0.05 * back, -0.055 - q * 0.036)), 1.0 - 0.10 * abs(q - 2), 0.03 if q % 2 else -0.02
+            tongue(K, g, [b, b + Vector((s * 0.05, 0.08, 0.00)), b + Vector((s * 0.02 + w, 0.17 * k, 0.05)), b + Vector((s * 0.10 + w, 0.27 * k, 0.15))], 0.038, fire if q % 2 else core, 0.6, belly=0.3)
         g['swing'] = (x > 0) != back
         legs.append(g)
     return body, [], legs
@@ -620,6 +651,7 @@ def haetae(K):
 def rabbit(K):
     fur = gouache(K, 'fur', '9a98cc', 'f6eee6', 'ffffff', 0.05, 1.1, 'ffffff', '2c2850', rough=0.8, stroke=0.12)
     down = gouache(K, 'down', 'd8d2ee', 'fbf6f0', 'ffffff', 0.3, 0.9, 'ffffff', '6a62a8', rough=0.85, stroke=0.06, line=0.2)
+    hair = gouache(K, 'hair', '6a50c8', 'c4b0f4', 'f8f0ff', 0.45, 1.20, 'ffffff', '3a2a80', rough=0.45, stroke=0.30, lay=(34.0, 34.0, 1.6), line=0.3)
     silk = gouache(K, 'silk', '150a38', '3a1f86', '6a42c4', 0.0, 0.75, 'b89cff', '0a0420', rough=0.45, art=prints.moonhem(), foil=0.55)
     top = gouache(K, 'top', '8d93b8', 'f4eee4', 'ffffff', 0.3, 0.9, 'ffffff', '2a2a55', rough=0.7, art=prints.faintcloud(1.0, 0.16, 'c2b4f0', 0.05, rows=1))
     cuff = gouache(K, 'cuff', '8d93b8', 'f4eee4', 'ffffff', 0.3, 0.9, 'ffffff', '2a2a55', rough=0.7, art=prints.firehem(1.0, 0.32, '2c1466', 'ffd76a'))
@@ -654,25 +686,34 @@ def rabbit(K):
         band(K, body, [(0, 0.260, 0.66), (s * 0.210, 0.235, 0.62), (s * 0.360, 0.120, 0.44), (s * 0.330, -0.020, 0.25), (s * 0.440, 0.060, 0.08), (s * 0.600, 0.190, 0.12), (s * 0.700, 0.330, 0.30), (s * 0.830, 0.420, 0.34)], lambda t: 0.085 + 0.050 * math.sin(t * math.pi), shawl, up=(0, 0.3, 1), n=110, curl=s * 1.1, thick=0.010)
     head = K.empty(body, (0, -0.035, 0.555))
     head['head'] = 1
-    skull = [egg((0, 0.01, 0.02), (0.225, 0.205, 0.198)), egg((0, -0.140, -0.062), (0.090, 0.085, 0.066))] + [egg((s * 0.112, -0.092, -0.062), (0.110, 0.100, 0.088)) for s in (-1, 1)]
-    carve(K, head, skull, fur, melt=0.035, step=0.0065, minus=[egg((s * 0.100, -0.232, 0.018), (0.066, 0.055, 0.052), (0, s * -0.12, 0)) for s in (-1, 1)] + [limb((s * 0.004, -0.224, -0.062), (s * 0.044, -0.212, -0.076), 0.0045, 0.0035) for s in (-1, 1)] + [limb((0, -0.232, -0.040), (0, -0.226, -0.062), 0.0045)], bite=0.005)
+    skull = [egg((0, 0.01, 0.030), (0.214, 0.200, 0.190)), egg((0, -0.150, -0.058), (0.070, 0.075, 0.052)), egg((0, -0.120, -0.108), (0.070, 0.070, 0.048)), limb((0, -0.150, 0.100), (0, -0.196, -0.010), 0.030, 0.034)] + [egg((s * 0.100, -0.092, -0.050), (0.098, 0.096, 0.080)) for s in (-1, 1)]
+    carve(K, head, skull, fur, melt=0.035, step=0.0065, minus=[egg((s * 0.106, -0.226, 0.020), (0.062, 0.055, 0.052), (0, s * -0.12, 0)) for s in (-1, 1)] + [limb((s * 0.004, -0.224, -0.062), (s * 0.044, -0.212, -0.076), 0.0045, 0.0035) for s in (-1, 1)] + [limb((0, -0.232, -0.040), (0, -0.226, -0.062), 0.0045)], bite=0.005)
     K.ball((0, -0.226, -0.030), 0.021, pink, head, (1.35, 0.8, 0.8), seg=20)
     rouge = K.mat('rouge', 'f0386a', rough=0.7)
     for s in (-1, 1):   # long eyes with red at the corners, half awake and not impressed
-        gaze(K, head, (s * 0.100, -0.176, 0.018), 0.060, s, fur, 'ffb81e', 'c4380a', 'fffaf0', 0.55, (s * -0.06, -0.04), 0.30, 0.20, 0.38, 1.0, (1.08, 0.60, 1.04))
+        gaze(K, head, (s * 0.098, -0.172, 0.020), 0.065, s, fur, 'ffb81e', 'c4380a', 'fffaf0', 0.55, (s * -0.06, -0.04), 0.30, 0.20, 0.38, 1.0, (1.08, 0.60, 1.04), 1.11)
         band(K, head, [(s * 0.036, -0.226, 0.020), (s * 0.070, -0.236, 0.050), (s * 0.120, -0.222, 0.062), (s * 0.170, -0.176, 0.058), (s * 0.220, -0.125, 0.088)], lambda t: 0.006 + 0.012 * math.sin(min(1, t * 1.1) * math.pi), ink, up=(0, -0.3, 1), thick=0.014)
         tongue(K, head, [(s * 0.160, -0.178, 0.022), (s * 0.196, -0.148, 0.040), (s * 0.238, -0.098, 0.105)], 0.020, rouge, 0.4)
         for q in range(2):   # lashes
             tongue(K, head, [(s * (0.150 + q * 0.018), -0.196 + q * 0.016, 0.060), (s * (0.174 + q * 0.020), -0.196 + q * 0.018, 0.078), (s * (0.196 + q * 0.022), -0.180 + q * 0.020, 0.108)], 0.009, ink, 0.8, n=10, seg=8)
         tongue(K, head, [(s * 0.055, -0.212, 0.104), (s * 0.095, -0.206, 0.128), (s * 0.140, -0.178, 0.118)], 0.015, ink, 0.6)
-        for q in range(3):   # cheek fur
-            tongue(K, head, [(s * 0.170, -0.050 + q * 0.02, -0.050 - q * 0.034), (s * 0.225, -0.060 + q * 0.02, -0.070 - q * 0.040), (s * (0.285 - q * 0.02), -0.045 + q * 0.03, -0.105 - q * 0.050)], 0.042, fur, 0.7)
+        for q in range(4):   # cheek fur
+            tongue(K, head, [(s * 0.150, -0.070 + q * 0.02, -0.030 - q * 0.028), (s * 0.206, -0.080 + q * 0.02, -0.060 - q * 0.032), (s * (0.250 - q * 0.016), -0.060 + q * 0.03, -0.105 - q * 0.034)], 0.034, fur, 0.6)
+        for q in range(5):   # long locks, brushed until they shine, down past the collar
+            k, l = 0.022 * (q - 2), (0.46, 0.56, 0.50, 0.60, 0.44)[q]
+            tongue(K, head, [(s * 0.095, -0.060 + 0.03 * q, 0.180), (s * (0.232 + 0.004 * q), -0.075 + 0.035 * q, 0.080), (s * (0.226 + k), -0.085 + 0.030 * q, -l * 0.40), (s * (0.176 + k), -0.105 + 0.032 * q, -l * 0.72), (s * (0.262 + k * 2), -0.130 + 0.036 * q, -l)], 0.040, hair, 0.42, n=28, seg=12, belly=0.35)
+    for i in range(30):   # and down her back, nearly to the hem
+        row = i // 15
+        a = ((i % 15) - 7 + 0.5 * row) / 7 * 1.42
+        c, d, k = math.sin(a), math.cos(a), 0.05 if i % 2 else -0.04
+        l = 0.66 - 0.10 * abs(a) + 0.05 * (i % 3)
+        tongue(K, head, [(c * 0.05, 0.02 + 0.05 * row, 0.215), (c * 0.265, 0.05 + d * (0.270 - 0.02 * row), 0.190), (c * 0.215, 0.04 + d * (0.225 - 0.02 * row), -0.10), (c * 0.130 + k * 0.4, 0.06 + d * 0.215, -l * 0.52), (c * 0.170 - k, 0.12 + d * 0.230, -l * 0.80), (c * 0.250 + k * 1.6, 0.20 + d * 0.230, -l)], 0.046, hair, 0.42, n=30, seg=12, belly=0.35)
     # a crescent on her brow
     crescent = [(math.cos(a) * 0.040, -0.206 + 0.16 * (math.sin(a) * 0.040) ** 2, 0.146 + math.sin(a) * 0.036) for a in [math.pi * (1.0 + 1.0 * i / 12) + 0.0 for i in range(13)]]
     tongue(K, head, crescent[6:], 0.012, gold, 0.8, n=16, belly=0.1), tongue(K, head, crescent[6::-1], 0.012, gold, 0.8, n=16, belly=0.1)
     K.ball((0, -0.208, 0.158), 0.011, rouge, head, seg=14)
     for x1, l in ((-0.105, 0.030), (-0.060, 0.050), (-0.005, 0.040), (0.055, 0.020)):   # a forelock, combed to one side
-        tongue(K, head, [(0.045, -0.02, 0.205), (0.040 + x1 * 0.3, -0.110, 0.232), (x1 * 0.8, -0.178, 0.205), (x1 * 1.25, -0.206, 0.196 - l)], 0.040, down, 0.35, belly=0.4)
+        tongue(K, head, [(0.045, -0.02, 0.205), (0.040 + x1 * 0.3, -0.110, 0.232), (x1 * 0.8, -0.178, 0.205), (x1 * 1.25, -0.206, 0.196 - l)], 0.040, hair, 0.35, belly=0.4)
     pin = K.empty(head, (0, 0.045, 0.200))   # a moon rising between the ears, in gold, with beads that shiver
     K.turned([(0.070, -0.010), (0.084, 0), (0.070, 0.010)], gold, pin, (0, 0, 0.075), seg=40).rotation_euler = (math.pi / 2, 0, 0)
     K.ball((0, 0, 0.075), 0.070, moon, pin, (1, 0.28, 1), seg=30)
@@ -692,11 +733,6 @@ def rabbit(K):
         K.tube([(s * 0.085, -0.010, 0.040), (s * 0.110, -0.030, -0.010), (s * 0.112, -0.030, -0.050)], 0.004, gold, e)
         K.ball((s * 0.112, -0.030, -0.062), 0.017, rouge, e, (0.8, 0.8, 1.3), seg=16)
         ears.append(e)
-    for q, (n, r, z, l) in enumerate(((20, 0.175, -0.168, 0.052), (18, 0.150, -0.142, 0.040))):   # a ruff of soft down
-        for i in range(n):
-            a = (i + 0.5 * q) / n * T
-            c, d = math.cos(a), math.sin(a) * 0.94
-            tongue(K, head, [(c * r * 0.55, d * r * 0.55, z + 0.030), (c * r * 0.95, d * r * 0.95, z + 0.016), (c * r * 1.16, d * r * 1.16, z - l * 0.35), (c * r * 1.17, d * r * 1.17, z - l * (0.9 + 0.3 * (i % 2)))], 0.036, down, 0.55, tip=0.12, n=14, seg=12, belly=0.6)
     arms = []
     for s in (-1, 1):
         a = K.empty(body, (0.135 * s, -0.01, 0.340))
@@ -704,7 +740,7 @@ def rabbit(K):
         cloth(K, a, [((s * -0.03, 0, 0.035), 0.075, 0.080, 0.01), ((s * 0.035, 0.0, -0.045), 0.092, 0.092, 0.03), ((s * 0.062, -0.055, -0.125), 0.125, 0.115, 0.06), ((s * 0.080, -0.082, -0.235), 0.170, 0.135, 0.10)], cuff, 5, 6 + s, 0.016, inner=violet)
         arms.append(a)
     hold = grip(K, arms[0], (-0.078, -0.190, -0.135), fur, -1, 0.74, (0.10, -0.62, 0))
-    grip(K, arms[1], (0.078, -0.190, -0.135), fur, 1, 0.74, (0.15, -0.25, 0))
+    paw(K, arms[1], (0.084, -0.215, -0.120), fur, 1, 0.68, (1.15, 0.35, 0.25), None, 1)   # the other hand is for telling people off
     pest = K.empty(hold, (0, -0.030, 0))
     pest['weapon'] = 1
     K.turned([(0.034, -0.36), (0.028, 0), (0.034, 0.36)], wood, pest, seg=26)
@@ -716,7 +752,7 @@ def rabbit(K):
             K.turned([(r - 0.012, -0.013), (r + 0.012, 0), (r - 0.012, 0.013)], gold, end, (0, 0, z), seg=44)
         for i in range(3):   # and something tied to it, for luck
             if s > 0:
-                band(K, end, [(0.05, 0, -0.02), (0.10 + i * 0.02, 0.05, -0.08), (0.12 + i * 0.05, 0.14, -0.14 + i * 0.03), (0.20 + i * 0.04, 0.24, -0.12 + i * 0.05)], 0.030, (tie, violet, pink)[i], up=(0, 0.2, 1), curl=0.5)
+                band(K, end, [(-0.045, 0.02 * (i - 1), -0.02), (-0.085 - 0.02 * i, 0.03 * (i - 1), -0.08), (-0.075 - 0.03 * i, 0.05 * (i - 1), -0.17), (-0.130 - 0.04 * i, 0.06 * (i - 1), -0.25 + 0.03 * i)], 0.034, (tie, violet, pink)[i], up=(0, 0.2, 1), curl=0.5)
     legs = []
     for s in (-1, 1):
         g = K.empty(K.root, (s * 0.100, 0, 0.26))
@@ -735,8 +771,10 @@ def sangmo(K):
     dong = gouache(K, 'dong', '8d93b8', 'ece6dc', 'ffffff', 0.3, 1.0, 'ffffff', '2a2a55', rough=0.7, art=prints.stripes(0.6, 0.36))
     red, blue, sun = gouache(K, 'red', '7a0d1c', 'e02c2c', 'ff6a3c', 0.1, 0.9, 'ffb27a', '25040f', rough=0.7), gouache(K, 'blue', '0a1c6a', '1f55d8', '5aa0ff', 0.1, 0.9, 'a8d0ff', '050a2a', rough=0.7), gouache(K, 'sun', 'a85a08', 'ffbe22', 'ffe880', 0.1, 0.9, 'fff4c0', '3a1a04', rough=0.7)
     ties = [gouache(K, 'r' + n, lo, mi, hi, 0.1, 0.9, ed, sh, rough=0.6, art=prints.ribbon(1.0, 0.09, c), foil=0.6) for n, lo, mi, hi, ed, sh, c in (('red', '7a0d1c', 'e02c2c', 'ff6a3c', 'ffb27a', '25040f', 'ffc94a'), ('blue', '0a1c6a', '1f55d8', '5aa0ff', 'a8d0ff', '050a2a', 'ffd76a'), ('sun', 'a85a08', 'ffbe22', 'ffe880', 'fff4c0', '3a1a04', 'd8262c'))]
-    skin = gouache(K, 'skin', '8a4630', 'dc9468', 'ffc8a0', 0.1, 1.0, 'ffe0c4', '3a1018')
-    mask = gouache(K, 'mask', 'b05020', 'f0b060', 'fff0c4', 0.72, 1.02, 'fffbe8', '4a1410', rough=0.28, spec=0.5, stroke=0.12)
+    skin = gouache(K, 'skin', '9a5442', 'eaa884', 'ffd8bc', 0.1, 1.0, 'ffeada', '4a1424', stroke=0.08)
+    mask = gouache(K, 'mask', 'b8a8cc', 'f8f0e2', 'ffffff', 0.70, 1.00, 'ffffff', '3a1838', rough=0.22, spec=0.6, stroke=0.05, line=0.3, art=prints.laugh(), back=-0.06)   # white lacquer
+    hair = gouache(K, 'hair', '05040e', '14112a', '3a387a', 0.3, 1.3, '8a8ee8', '020106', rough=0.32, stroke=0.55, lay=(38.0, 38.0, 1.6), line=0.3)
+    grin = K.mat('grin', 'ffb62a', rough=0.6, glow=2.6)
     light = flare(K, 'light', 'fffef4', 'fff6d8', 'ffe49a', 0.6, 2.0, 1.10, 'e8a030', strand=0.1, art=prints.ribbon(4.2, 0.13, 'f0962a', 0.05))
     felt = gouache(K, 'felt', '060509', '14121a', '2c2932', 0.9, 1.4, 'e2bd84', '020203', rough=0.9)   # black, with a warm line round the brim
     body = K.empty(K.root, (0, 0, 0.36))
@@ -749,8 +787,8 @@ def sangmo(K):
         z = 0.015 * q
         if q < 2:
             band(K, body, [(s * 0.150, 0.10, 0.445), (s * 0.170, -0.02, 0.465), (s * 0.110, -0.158, 0.370), (-s * 0.020, -0.200, 0.250), (-s * 0.140, -0.180, 0.150), (-s * 0.205, -0.080, 0.100)], 0.070, m, up=(s * 0.6, -0.2, 0.7), thick=0.022)
-        a = (0.4, -0.5, 1.5)[q]
-        band(K, body, [(-s * 0.16, 0.12, 0.10 + z), (math.sin(a) * 0.25 - s * 0.10, 0.26, 0.03), (math.sin(a) * 0.40 - s * 0.10, 0.44, 0.06 + z), (math.sin(a) * 0.55 - s * 0.14, 0.62, -0.02 + z), (math.sin(a) * 0.62 - s * 0.16, 0.84, 0.08 + z * 3)], lambda t: 0.070 + 0.060 * t, m, up=(0.4, 0, 1), curl=s * 1.0)
+        tail = (((-0.16, 0.12, 0.10), (-0.32, 0.20, -0.02), (-0.50, 0.20, 0.10), (-0.66, 0.30, 0.02), (-0.84, 0.32, 0.20)), ((0.16, 0.12, 0.115), (0.34, 0.24, 0.00), (0.54, 0.26, 0.16), (0.72, 0.36, 0.06), (0.94, 0.38, 0.26)), ((-0.04, 0.18, 0.13), (0.10, 0.40, 0.04), (-0.02, 0.56, 0.20), (0.14, 0.74, 0.14), (0.06, 0.86, 0.34)))[q]
+        band(K, body, tail, lambda t: 0.075 + 0.075 * t, m, up=(0.1, 0.5, 1), curl=(-0.9, 0.9, 1.2)[q], n=80)
         for i in range(5):   # each knot opens like a peony
             b = i / 5 * T
             tongue(K, body, [(-s * 0.150, 0.13 - 0.04 * q, 0.105 + z), (-s * 0.200 + math.cos(b) * 0.030, 0.150 - 0.04 * q, 0.105 + z + math.sin(b) * 0.040), (-s * 0.215 + math.cos(b) * 0.062, 0.165 - 0.04 * q, 0.105 + z + math.sin(b) * 0.075)], 0.030, m, 0.5, tip=0.5, n=10, seg=10)
@@ -758,25 +796,45 @@ def sangmo(K):
     K.ball((0.03, -0.205, 0.120), 0.030, gold, body, (1.2, 0.5, 1), seg=22)
     head = K.empty(body, (0, -0.030, 0.600))
     head['head'] = 1
-    carve(K, head, [egg((0, 0.03, 0.02), (0.165, 0.160, 0.175))], ink, step=0.008)
-    face = [cut(egg((0, -0.075, -0.010), (0.174, 0.118, 0.200)), 130, 2), cut(limb((0, -0.175, 0.060), (0, -0.222, -0.025), 0.024, 0.044), 70, 3), egg((0, -0.146, -0.160), (0.080, 0.066, 0.050))]
+    # Behind the mask there is somebody young: black hair, tied high, that never quite lands.
+    carve(K, head, [egg((0, 0.035, 0.015), (0.172, 0.165, 0.180)), egg((0, 0.02, -0.12), (0.075, 0.075, 0.09))], hair, melt=0.03, step=0.008)
+    R = random.Random(5)
     for s in (-1, 1):
-        face += [cut(egg((s * 0.094, -0.150, -0.036), (0.068, 0.054, 0.052)), 70, 5), limb((s * 0.030, -0.186, 0.088), (s * 0.130, -0.140, 0.108), 0.026, 0.020), egg((s * 0.034, -0.208, -0.030), (0.024, 0.026, 0.022))]
+        for q in range(6):   # locks beside the face
+            y, l = -0.055 + q * 0.040, (0.34, 0.27, 0.36, 0.28, 0.32, 0.24)[q]
+            k = 0.035 if q % 2 else -0.015
+            tongue(K, head, [(s * 0.120, y * 0.6, 0.130), (s * (0.196 + 0.004 * q), y, 0.040), (s * (0.176 + k), y - 0.010, -l * 0.45), (s * (0.205 + k), y + 0.015, -l * 0.8), (s * (0.275 + k * 2), y + 0.055, -l)], 0.036, hair, 0.45, n=26, seg=12, belly=0.4)
+    for q in range(13):   # the tail, swung out behind him
+        a, l = (q - 6) / 6, R.uniform(0.80, 1.12)
+        b = Vector((0.02 * a, 0.185, 0.020 + 0.020 * (q % 3)))
+        tongue(K, head, [b, b + Vector((0.10 + 0.06 * a, 0.17, 0.09)), b + Vector((0.30 + 0.10 * a, 0.28, 0.02 + 0.06 * a)) * l, b + Vector((0.42 + 0.10 * a, 0.36, -0.20 + 0.10 * a)) * l, b + Vector((0.66 + 0.08 * a, 0.40, -0.16 + 0.20 * a)) * l], 0.050, hair, 0.5, n=30, seg=12, belly=0.4)
+    for q in range(3):
+        K.turned([(0.048, -0.014), (0.064, 0), (0.048, 0.014)], red if q != 1 else gold, head, (0.012 * q, 0.195 + 0.022 * q, 0.035 + 0.008 * q), seg=30).rotation_euler = (1.35, 0, -0.35)
+    for x, c in ((-1, 0.8), (1, -0.8)):   # and the ribbon it is tied with
+        band(K, head, [(0.02, 0.215, 0.04), (0.10 + 0.05 * x, 0.30, 0.06 + 0.05 * x), (0.24 + 0.05 * x, 0.36, -0.06 + 0.09 * x), (0.40 + 0.04 * x, 0.44, -0.04 + 0.12 * x)], lambda t: 0.034 + 0.024 * t, ties[0], up=(0, 0.3, 1), curl=c, n=40)
+    # The mask: white lacquer in two pieces, the way the old ones are, so the jaw laughs by itself.
+    lip = lambda P: -0.066 + 3.4 * P[..., 0] ** 2
+    wide = (np.array((-1.0, -1, -1)), np.array((1.0, 1, 1)))
+    face = [egg((0, -0.070, 0.015), (0.186, 0.112, 0.180)), egg((0, -0.090, -0.070), (0.150, 0.100, 0.120)), limb((0, -0.168, 0.080), (0, -0.218, 0.000), 0.014, 0.027)]
+    for s in (-1, 1):
+        face += [egg((s * 0.098, -0.146, -0.020), (0.066, 0.052, 0.046), (0, s * 0.35, 0)), limb((s * 0.044, -0.174, 0.112), (s * 0.092, -0.160, 0.138), 0.018, 0.020), limb((s * 0.092, -0.160, 0.138), (s * 0.156, -0.118, 0.112), 0.020, 0.014), egg((s * 0.026, -0.202, -0.010), (0.018, 0.020, 0.014))]
     arc = lambda x0, z0, r, w, up, wide: ((lambda P: np.maximum(np.abs(np.hypot(P[..., 0] - x0, P[..., 2] - z0) - r) - w * np.clip(1.15 - (np.abs(P[..., 0] - x0) / wide) ** 2, 0.05, 1), np.maximum(-up * (P[..., 2] - z0), P[..., 1] + 0.055))), np.array((x0 - r - w, -0.3, z0 - r - w)), np.array((x0 + r + w, 0, z0 + r + w)))
-    grooves = [limb((s * (0.052 + q * 0.030), -0.215 + q * 0.018, 0.128 + q * 0.004), (s * (0.082 + q * 0.030), -0.200 + q * 0.018, 0.148), 0.005) for s in (-1, 1) for q in range(0)] + [limb((s * 0.158, -0.120, 0.020 - q * 0.022), (s * 0.182, -0.085, 0.034 - q * 0.030), 0.0055, 0.002) for s in (-1, 1) for q in range(3)] + [limb((s * 0.052, -0.205, -0.030), (s * 0.108, -0.176, -0.088), 0.006, 0.004) for s in (-1, 1)]
-    carve(K, head, face, mask, melt=0.016, step=0.0055, bite=0.005, minus=[arc(s * 0.084, 0.000, 0.046, 0.016, 1, 0.056) for s in (-1, 1)] + [arc(0, -0.045, 0.092, 0.024, -1, 0.10)] + grooves)
-    K.ball((0, -0.050, -0.03), 0.12, K.mat('hollow', '14060c', rough=1.0), head, (1.0, 0.60, 1.1), seg=30)
+    lines = [limb((s * a, b, c), (s * d, e, f), 0.0050, 0.0022) for s in (-1, 1) for a, b, c, d, e, f in ((0.168, -0.112, 0.050, 0.186, -0.078, 0.070), (0.172, -0.108, 0.030, 0.192, -0.074, 0.036), (0.170, -0.108, 0.010, 0.188, -0.074, 0.002), (0.052, -0.208, 0.000, 0.094, -0.184, -0.036), (0.020, -0.180, 0.142, 0.070, -0.166, 0.158))]
+    carve(K, head, face, mask, melt=0.016, step=0.0050, bite=0.005, minus=[arc(s * 0.086, 0.020, 0.048, 0.017, 1, 0.058) for s in (-1, 1)] + [(lambda P: P[..., 2] - lip(P), *wide)] + lines)
+    chin = [egg((0, -0.098, -0.112), (0.136, 0.098, 0.086)), egg((0, -0.170, -0.160), (0.052, 0.040, 0.036))]
+    carve(K, head, chin, mask, melt=0.02, step=0.0050, bite=0.006, minus=[(lambda P: -0.018 - (P[..., 2] - (-0.106 + 4.6 * P[..., 0] ** 2)), *wide), egg((0, -0.115, -0.075), (0.092, 0.085, 0.050))])
+    K.ball((0, -0.050, -0.03), 0.12, K.mat('hollow', '14040c', rough=1.0), head, (1.05, 0.72, 1.15), seg=30)
     for s in (-1, 1):
-        K.ball((s * 0.122, -0.182, -0.070), 0.026, red, head, (1, 0.35, 1), seg=20)
-        tongue(K, head, [(s * 0.028, -0.212, 0.092), (s * 0.090, -0.196, 0.128), (s * 0.160, -0.124, 0.112)], 0.019, ink, 0.7)
-        # cords under the chin, strung with beads
-        K.tube([(s * 0.165, -0.010, 0.120), (s * 0.182, -0.060, -0.030), (s * 0.110, -0.130, -0.180), (s * 0.030, -0.165, -0.235)], 0.007, ink, head)
+        x0 = s * 0.086   # whoever is in there is enjoying it
+        band(K, head, [(x0 + math.cos(a) * 0.047, -0.147 + 0.9 * abs(x0 + math.cos(a) * 0.047 - s * 0.05) ** 1.5, 0.018 + math.sin(a) * 0.047) for a in [math.pi * (0.10 + 0.80 * i / 8) for i in range(9)]], lambda t: 0.005 + 0.013 * math.sin(math.pi * t), grin, up=(0, 0, 1), thick=0.006, n=30)
+        K.ball((s * 0.138, -0.128, -0.050), 0.013, gold, head, seg=16)
+        K.tube([(s * 0.138, -0.134, -0.048), (s * 0.140, -0.140, -0.075), (s * 0.124, -0.140, -0.098)], 0.0055, red, head)
+        K.tube([(s * 0.165, -0.010, 0.120), (s * 0.194, -0.070, -0.030), (s * 0.120, -0.140, -0.200), (s * 0.030, -0.175, -0.245)], 0.007, red, head)
         for q in range(5):
             u = 0.15 + q * 0.17
-            K.ball((s * (0.176 - 0.10 * max(0, u - 0.3)), -0.022 - 0.14 * u, 0.090 - 0.300 * u), 0.013, (red, gold, blue)[q % 3], head, seg=14)
-    K.ball((0, -0.190, 0.118), 0.022, red, head, (1, 0.35, 1), seg=20)
-    hat = K.empty(head, (0, 0.035, 0.135))
-    hat.rotation_euler = (-0.16, 0.14, 0)
+            K.ball((s * (0.190 - 0.11 * max(0, u - 0.3)), -0.032 - 0.14 * u, 0.090 - 0.315 * u), 0.014, (red, gold, blue)[q % 3], head, seg=14)
+    hat = K.empty(head, (0, 0.055, 0.150))
+    hat.rotation_euler = (-0.36, 0.16, 0)
     K.turned([(0, 0.150), (0.080, 0.146), (0.130, 0.118), (0.156, 0.060), (0.164, 0.006), (0.260, -0.006), (0.360, -0.016), (0.364, -0.032), (0.260, -0.030), (0.150, -0.024)], felt, hat, seg=80)
     K.turned([(0.354, -0.034), (0.368, -0.024), (0.354, -0.012)], gold, hat, seg=80)
     K.turned([(0.156, 0.012), (0.170, 0.014), (0.164, 0.055), (0.150, 0.058)], red, hat, seg=60)
@@ -792,7 +850,7 @@ def sangmo(K):
         a = -0.5 + i * 0.16
         tongue(K, hat, [(0.150, 0.06, 0.050), (0.215 + i * 0.03, 0.12, 0.170), (0.250 + i * 0.07, 0.22, 0.270 - i * 0.05), (0.330 + i * 0.08, 0.36, 0.280 - i * 0.09)], 0.026, (blue, sun, red)[i], 0.35, belly=0.6)
     # The ribbon: up off the hat and once round the sky.
-    pts = [(0.0, 0.0, 0.29)] + [(math.cos(a) * r - 0.10, math.sin(a) * r * 0.9 + 0.05, 0.34 + h) for a, r, h in ((0.3, 0.20, 0.06), (1.2, 0.38, 0.12), (2.2, 0.55, 0.15), (3.2, 0.66, 0.13), (4.1, 0.72, 0.04), (4.9, 0.78, -0.10), (5.6, 0.86, -0.24), (6.2, 0.94, -0.32))]
+    pts = [(0.0, 0.0, 0.29)] + [(math.cos(a) * r - 0.10, math.sin(a) * r * 0.9 + 0.05, 0.34 + h) for a, r, h in ((-0.7, 0.13, 0.06), (0.25, 0.27, 0.13), (1.1, 0.42, 0.19), (2.0, 0.57, 0.22), (2.9, 0.69, 0.20), (3.8, 0.76, 0.12), (4.6, 0.82, -0.01), (5.3, 0.88, -0.15), (5.9, 0.96, -0.25), (6.4, 1.06, -0.28))]
     rib = K.empty(hat, (0, 0, 0))
     band(K, rib, pts, lambda t: 0.055 + 0.110 * t, light, up=(0, 0, 1), n=150, curl=1.6, thick=0.010)
     arms = []
@@ -800,7 +858,8 @@ def sangmo(K):
         a = K.empty(body, (0.180 * s, 0, 0.375))
         carve(K, a, [limb((s * 0.05, -0.02, -0.14), (s * 0.085, -0.150, -0.175), 0.040, 0.036)], skin, step=0.007)
         cloth(K, a, [((s * -0.03, 0, 0.035), 0.085, 0.085, 0.01), ((s * 0.035, 0.0, -0.045), 0.098, 0.096, 0.03), ((s * 0.060, -0.035, -0.125), 0.106, 0.098, 0.04), ((s * 0.077, -0.095, -0.162), 0.068, 0.064, 0.0)], dong, 6, 6 + s, 0.016)
-        K.turned([(0.052, -0.02), (0.068, -0.012), (0.068, 0.012), (0.052, 0.02)], (red, blue)[s > 0], a, (s * 0.080, -0.112, -0.167), seg=30).rotation_euler = (1.35, 0, s * 0.2)
+        for q in range(5):   # wrists bound for a long night
+            K.turned([(0.044, -0.011), (0.056 - 0.002 * q, 0), (0.044, 0.011)], ((red, blue)[s > 0], white)[0 < q < 4], a, (s * (0.079 + 0.002 * q), -0.104 - 0.014 * q, -0.165 - 0.003 * q), seg=26).rotation_euler = (1.35, 0, s * 0.12)
         arms.append(a)
     hold = grip(K, arms[0], (-0.090, -0.185, -0.182), skin, -1, 0.72, (0.6, -0.4, 0))
     stick = K.empty(hold, (0, -0.030, 0))
@@ -879,20 +938,35 @@ def crowd(K, look=0):
             tongue(K, body, [(0.03, -0.180, 0.035), (0.03 + s * 0.02, -0.215, -0.04), (0.03 + s * 0.045, -0.225, -0.13)], 0.013, cord, 1.0, tip=0.7, n=12, seg=8, belly=0.1)
         h = face_up(K, body, (0, -0.02, 0.44), 0.34)
         on = lambda x, z: (x, -0.195 * math.sqrt(max(0, 1 - (x / 0.205) ** 2 - ((z - 0.03) / 0.265) ** 2)), z)
-        split = [(-0.19, 0.10), (-0.13, 0.05), (-0.085, 0.115), (-0.030, 0.020), (0.020, 0.100), (0.060, 0.010), (0.115, 0.075), (0.185, 0.03)]
-        crack = [limb(on(*a), on(*b), 0.024, 0.021) for a, b in zip(split, split[1:])]
-        crack += [limb(on(*a), on(*b), 0.019, 0.008) for a, b in (((-0.13, 0.05), (-0.105, -0.05)), ((-0.105, -0.05), (-0.125, -0.10)), ((-0.030, 0.020), (-0.045, -0.09)), ((-0.045, -0.09), (-0.015, -0.14)), ((0.060, 0.010), (0.085, -0.08)), ((0.085, -0.08), (0.070, -0.13)), ((0.020, 0.10), (0.045, 0.19)), ((-0.085, 0.115), (-0.100, 0.18)))]
-        shell = gouache(K, 'shell', '8c92cc', 'f4ecec', 'ffffff', 0.35, 1.0, 'ffffff', '2a2c60', rough=0.45, stroke=0.10)
-        hole = egg((0.10, -0.03, 0.27), (0.085, 0.10, 0.075), (0, 0.5, 0))
-        carve(K, h, [egg((0, 0, 0.03), (0.205, 0.195, 0.265))], shell, step=0.0065, minus=crack + [hole] + [limb((0.10 + math.cos(a) * 0.05, -0.05 + math.sin(a) * 0.07, 0.235), (0.10 + math.cos(a) * 0.10, -0.05 + math.sin(a) * 0.12, 0.21), 0.022, 0.004) for a in (3.4, 4.3, 5.2, 6.0)], bite=0.004)
-        glow = flare(K, 'yolk', 'f4fffc', '9cfff0', '58f0e0', 0.55, 1.20, 2.4, '48e0d8', strand=0.12)
-        K.ball((0, 0, 0.03), 0.1935, glow, h, (1, 0.95, 1.30), seg=48)
+        fine = []   # cracks run down from the break, thinner as they go
+        for x0, z0, way in ((-0.075, 0.215, ((-0.020, -0.050), (0.026, -0.040), (-0.030, -0.052), (0.012, -0.050))), (0.010, 0.200, ((0.016, -0.060), (-0.030, -0.040), (0.022, -0.060), (-0.012, -0.062), (0.018, -0.045))), (0.100, 0.180, ((0.018, -0.046), (-0.020, -0.045), (0.022, -0.050)))):
+            p, w = (x0, z0), 0.0150
+            for q, (dx, dz) in enumerate(way):
+                p2 = (p[0] + dx, p[1] + dz)
+                fine.append(limb(on(*p), on(*p2), w, w * 0.72))
+                if q in (1, 2):
+                    fine.append(limb(on(*p2), on(p2[0] + (0.045 if q == 1 else -0.042), p2[1] - 0.012), w * 0.62, w * 0.25))
+                p, w = p2, w * 0.74
+        shell = gouache(K, 'shell', '8c92cc', 'f4ecec', 'ffffff', 0.35, 1.0, 'ffffff', '2a2c60', rough=0.35, spec=0.5, stroke=0.06)
+        teeth = lambda P: 0.168 + 0.030 * np.abs(((np.arctan2(P[..., 1], P[..., 0]) / math.pi * 5.5 + 0.2) % 1.0) * 2 - 1) + 0.022 * np.sin(np.arctan2(P[..., 1], P[..., 0]) * 2 + 0.6)   # a broken edge
+        crown = (lambda P: teeth(P) - P[..., 2], np.array((-1.0, -1, 0)), np.array((1.0, 1, 1)))
+        carve(K, h, [egg((0, 0, 0.03), (0.205, 0.195, 0.265))], shell, step=0.0055, minus=fine + [crown], bite=0.004)
+        glow = flare(K, 'yolk', 'f2fffc', '74f0e4', '3a62e8', 0.78, 1.42, 1.7, '2a4ad0', strand=0.16)
+        inside = K.mat('inside', '9cfff0', rough=0.6, glow=2.4)
+        carve(K, h, [egg((0, 0, 0.03), (0.1992, 0.1892, 0.2590))], inside, step=0.008, minus=[(lambda P: teeth(P) - 0.018 - P[..., 2], crown[1], crown[2])])
+        slip = gouache(K, 'slip', 'c8a05c', 'f8e4a4', 'fffbe0', 0.4, 1.0, 'ffffff', '3a2810', rough=0.8, art=prints.charm(0.30, 0.088))   # somebody tried
+        band(K, h, [(lambda p: (p[0], p[1] - 0.006, p[2]))(on(0.028 - 0.10 * q * 0.2, 0.150 - 0.062 * q)) for q in range(4)] + [(-0.052, -0.232, -0.092), (-0.066, -0.268, -0.118)], 0.088, slip, up=(1, 0, 0.32), thick=0.005, n=40)
         R = random.Random(2)
-        for i in range(6):   # bits of shell that have not come down yet
-            a, l = R.uniform(-0.9, 1.2), R.uniform(0.30, 0.38)
-            K.box((0.10 + math.sin(a) * 0.13, -0.06 + R.uniform(-0.05, 0.08), l + 0.05 * math.cos(a)), (R.uniform(0.025, 0.05), R.uniform(0.02, 0.04), 0.010), shell, h, (R.uniform(0, 3), R.uniform(0, 3), 0), bevel=0.003, seg=1)
-        for i in range(4):   # and what gets out
-            tongue(K, h, [(0.10, -0.02, 0.24), (0.12 + 0.03 * i, 0.0, 0.31), (0.09 + 0.045 * i, 0.03, 0.36), (0.13 + 0.05 * i, 0.06, 0.42 - 0.02 * i)], 0.022, glow, 0.7)
+        for i in range(8):   # bits of shell that have not come down yet
+            a, l = i / 8 * T + R.uniform(-0.3, 0.3), R.uniform(0.27, 0.40)
+            r = R.uniform(0.15, 0.24)
+            K.box((math.sin(a) * r, math.cos(a) * r * 0.8, l), (R.uniform(0.030, 0.060), R.uniform(0.025, 0.045), 0.010), shell, h, (R.uniform(0, 3), R.uniform(0, 3), 0), bevel=0.003, seg=1)
+        K.plume = K.empty(h, (0, 0.02, 0.150))   # bake.py stands it up again when we look from behind
+        for i in range(7):   # and what gets out: one long breath with small ones round it
+            k, w = (1.0, 0.50, 0.42, 0.62, 0.34, 0.40, 0.30)[i], (0.060, 0.034, 0.030, 0.036, 0.026, 0.028, 0.024)[i]
+            a = i * 0.9 + 0.3
+            c, d, sw = math.cos(a) * 0.085 * (i > 0), math.sin(a) * 0.070 * (i > 0), (0.13 if i % 2 else -0.13) * (k if i else 1)
+            tongue(K, K.plume, [(c, d - 0.02, -0.010), (c * 1.7 + sw * 0.3, d * 1.3 - 0.02, 0.12), (c * 1.4 - sw * 2.2, d + 0.01, 0.14 + 0.20 * k), (c + sw * 3.0, d + 0.06, 0.15 + 0.32 * k), (c - sw * 2.2, d + 0.11, 0.13 + 0.54 * k), (c + sw * 0.9, d + 0.15, 0.15 + 0.62 * k)], w, glow, 0.6, n=34, seg=12, belly=0.35)
         arms = []
         for s in (-1, 1):
             a = K.empty(body, (s * 0.11, -0.02, 0.20))
@@ -921,8 +995,18 @@ def crowd(K, look=0):
             K.box((x, -0.168 + 3.4 * x * x, -0.100 + 5.2 * x * x), (0.0055, 0.010, 0.062), ink, h, bevel=0)
         K.box((0, -0.166, -0.100), (0.150, 0.006, 0.0045), ink, h, bevel=0)
         hat = K.empty(h, (0, 0.045, 0.115))
-        hat.rotation_euler = (-0.08, 0.16, 0)
-        K.turned([(0, 0.215), (0.085, 0.212), (0.092, 0.200), (0.110, 0.010), (0.230, 0.004), (0.310, -0.020), (0.314, -0.034), (0.230, -0.012), (0.100, -0.010)], ink, hat, seg=90, dent=lambda p: p * (1 - (0.16 if abs(math.atan2(p.x, -p.y) - 0.9) < 0.17 and math.hypot(p.x, p.y) > 0.25 else 0)))
+        hat.rotation_euler = (-0.24, 0.16, 0)
+        felt = gouache(K, 'felt', '0c1448', '223a90', '5a8ce4', 0.70, 1.05, 'a8dcff', '04081a', rough=0.5, stroke=0.12)
+        for r, z in ((0.160, 0.0085), (0.205, 0.0062), (0.250, 0.0015)):   # half the crowd is only ever seen as hats: woven rings,
+            K.turned([(r - 0.005, z - 0.004), (r, z + 0.004), (r + 0.005, z - 0.004)], coat, hat, seg=90)
+        K.ball((0, 0, 0.212), 0.058, cold, hat, (1, 1, 0.14), seg=24)   # a crown worn through, with his light coming out of it,
+        for i in range(7):
+            a = i / 7 * T + 0.2
+            tongue(K, hat, [(math.sin(a) * 0.092, -math.cos(a) * 0.092, 0.205), (math.sin(a) * 0.070, -math.cos(a) * 0.070, 0.222), (math.sin(a + 0.25) * 0.030, -math.cos(a + 0.25) * 0.030, 0.220 + 0.012 * (i % 2))], 0.017, felt, 0.5, n=10, seg=8, belly=0.2)
+        for a0, turn in ((0.9, 1), (3.7, -1)):   # and splits in the brim that let it through
+            pts = [(math.sin(a0 + turn * w) * r, -math.cos(a0 + turn * w) * r, 0.012 - 0.10 * max(0, r - 0.23)) for r, w in ((0.304, 0.0), (0.268, 0.20), (0.246, -0.02), (0.206, 0.26), (0.182, 0.04), (0.140, 0.20))]
+            tongue(K, hat, pts, 0.0095, cold, 0.5, n=30, seg=8, tip=0.1, belly=0.1)
+        K.turned([(0, 0.215), (0.085, 0.212), (0.092, 0.200), (0.110, 0.010), (0.230, 0.004), (0.310, -0.020), (0.314, -0.034), (0.230, -0.012), (0.100, -0.010)], felt, hat, seg=90, dent=lambda p: p * (1 - (0.16 if abs(math.atan2(p.x, -p.y) - 0.9) < 0.17 and math.hypot(p.x, p.y) > 0.25 else 0)))
         K.turned([(0.111, 0.012), (0.118, 0.020), (0.112, 0.050), (0.106, 0.050)], coat, hat, seg=50)
         K.turned([(0.304, -0.036), (0.320, -0.026), (0.304, -0.016)], coat, hat, seg=90, dent=lambda p: p * (1 - (0.16 if abs(math.atan2(p.x, -p.y) - 0.9) < 0.17 else 0)))
         for s in (-1, 1):   # hat strings, beads and all
@@ -936,43 +1020,59 @@ def crowd(K, look=0):
             paw(K, a, (s * 0.175, -0.205, -0.180), ink, s, 0.62, (2.3, 0, s * 0.2), None, -1)
             arms.append(a)
         return body, arms, []
-    # a maiden: a river of hair, and one eye in it
-    gown = gouache(K, 'gown', '7480c4', 'dfe2f6', 'ffffff', 0.0, 0.6, 'ffffff', '2a2c68', rough=0.7, art=prints.goldedge(1.1, 0.48, 0.02, 0.08, '9cb0f0', 'b8c4f4'))
-    slv = gouache(K, 'slv', '7480c4', 'dfe2f6', 'ffffff', 0.0, 0.6, 'ffffff', '2a2c68', rough=0.7, art=prints.firehem(0.6, 0.34, 'b8c4f4', '6a80dc'))
-    hair = gouache(K, 'hair', '06040e', '1c1636', '5a4e9c', 0.0, 1.0, '9a90f0', '020106', rough=0.35, stroke=0.6, lay=(38.0, 38.0, 1.6), line=0.35)
-    cloth(K, body, [((0, 0, 0.30), 0.075, 0.070, 0.01), ((0, 0, 0.20), 0.160, 0.135, 0.03), ((0, 0.01, 0.05), 0.168, 0.152, 0.06), ((0, 0.06, -0.17), 0.262, 0.240, 0.14)], gown, 8, 9, 0.016, rag=0.10, inner=ink)
+    # a maiden: her head on one side, hair to the ground, and one eye that has already found you
+    gown = gouache(K, 'gown', '5a6ac0', 'dfe2f6', 'ffffff', 0.0, 0.6, 'ffffff', '2a2c68', rough=0.7, art=prints.goldedge(1.1, 0.48, 0.02, 0.08, '9cb0f0', 'b8c4f4'))
+    slv = gouache(K, 'slv', '5a6ac0', 'dfe2f6', 'ffffff', 0.0, 0.6, 'ffffff', '2a2c68', rough=0.7, art=prints.firehem(0.6, 0.34, 'b8c4f4', '6a80dc'))
+    hair = gouache(K, 'hair', '1a1040', '1a1434', '4c4294', 0.0, 1.0, '8a80ec', '020106', rough=0.30, stroke=0.6, lay=(38.0, 38.0, 1.6), line=0.35)
+    bow = gouache(K, 'bow', '1a5a9a', '4ab8e0', 'b0f4ff', 0.1, 0.7, 'e0ffff', '06183c', rough=0.5, art=prints.ribbon(0.7, 0.07, 'f0fbff'))
+    cloth(K, body, [((0, 0, 0.335), 0.055, 0.052, 0.01), ((0, 0, 0.275), 0.128, 0.098, 0.02), ((0, 0.005, 0.12), 0.120, 0.108, 0.05), ((0, 0.03, -0.02), 0.165, 0.150, 0.09), ((0.01, 0.07, -0.17), 0.268, 0.240, 0.15)], gown, 9, 9, 0.014, rag=0.12, inner=ink)
     for s in (-1, 1):
-        band(K, body, [(s * 0.080, 0.0, 0.315), (s * 0.060, -0.115, 0.260), (s * -0.015, -0.152, 0.180)], 0.030, slv, up=(s, -0.3, 0.3), thick=0.018)
-    h = face_up(K, body, (0, -0.03, 0.45), 0.36)
-    face = gouache(K, 'face', '8c96d0', 'eef0fc', 'ffffff', 0.4, 0.9, 'ffffff', '2a2c68', rough=0.5, stroke=0.06)
-    carve(K, h, [egg((0, 0, 0), (0.142, 0.136, 0.170)), egg((0.012, -0.132, -0.045), (0.016, 0.020, 0.022))], face, melt=0.02, step=0.007, minus=[egg((0.064, -0.150, 0.012), (0.064, 0.050, 0.056))] + [limb((0.010, -0.128, -0.092), (0.050, -0.116, -0.080), 0.007, 0.004)])
-    gaze(K, h, (0.064, -0.112, 0.012), 0.056, 1, face, '58f4e0', '0a5a90', 'f0fffc', 0.0, (-0.1, -0.12), 0.18, 0.25, 0.30, 2.1)
+        band(K, body, [(s * 0.058, 0.02, 0.350), (s * 0.052, -0.080, 0.295), (s * -0.012, -0.112, 0.205)], 0.028, slv, up=(s, -0.3, 0.3), thick=0.016)
+    for x, c in ((-1, 0.9), (1, -0.7)):   # the ribbon at her breast, still tied
+        band(K, body, [(0.0, -0.118, 0.205), (0.030 * x, -0.165, 0.13), (0.045 * x + 0.02, -0.195, 0.03), (0.080 * x + 0.03, -0.215, -0.07)], lambda t: 0.026 + 0.020 * t, bow, up=(1, 0, 0.2), curl=c, n=40)
+    h = face_up(K, body, (0.012, -0.045, 0.480), 0.36)
+    h.rotation_euler = (-0.36, 0.24, 0.06)
+    face = gouache(K, 'face', '8c96d0', 'eef0fc', 'ffffff', 0.4, 0.9, 'ffffff', '2a2c68', rough=0.4, stroke=0.04)
+    carve(K, h, [egg((0, 0, 0.005), (0.134, 0.130, 0.150)), egg((0, -0.050, -0.088), (0.078, 0.078, 0.074)), egg((0.004, -0.128, -0.036), (0.012, 0.016, 0.018))], face, melt=0.03, step=0.006, minus=[egg((0.060, -0.142, 0.014), (0.054, 0.046, 0.046)), limb((-0.012, -0.122, -0.092), (0.030, -0.118, -0.086), 0.0055, 0.003)])
+    gaze(K, h, (0.060, -0.106, 0.014), 0.052, 1, face, '58f4e0', '0a5a90', 'f0fffc', 0.0, (-0.1, -0.12), 0.20, 0.10, 0.30, 2.1, (1.12, 0.62, 0.94), 1.14)
+    for q in range(3):   # lashes, and a tear that has been falling for a hundred years
+        tongue(K, h, [(0.088 + q * 0.012, -0.142 + q * 0.012, 0.044 - q * 0.004), (0.108 + q * 0.013, -0.140 + q * 0.014, 0.056), (0.122 + q * 0.014, -0.126 + q * 0.016, 0.074 - q * 0.006)], 0.007, ink, 0.8, n=10, seg=8)
+    tongue(K, h, [(0.066, -0.136, -0.030), (0.068, -0.134, -0.058), (0.066, -0.122, -0.088)], 0.0075, cold, 0.6, tip=0.5, n=12, seg=8, belly=0.8)
     R = random.Random(4)
-    carve(K, h, [egg((0, 0.030, 0.045), (0.185, 0.175, 0.170))], hair, step=0.008, minus=[egg((0.066, -0.20, -0.02), (0.090, 0.16, 0.135))])
-    for j, (n, r1, w) in enumerate(((34, 0.226, 0.040), (26, 0.206, 0.046))):
-        for i in range(n):
-            a = (i + 0.5 * j) / n * T
-            if abs((a - 5.05 + math.pi) % T - math.pi) < 0.43: continue
-            c, d = math.cos(a), math.sin(a)
-            l = R.uniform(0.44, 0.66) * (0.70 if d < -0.5 else 1.05)
-            k = R.uniform(-0.045, 0.045)
-            tongue(K, h, [(c * 0.08, d * 0.07 + 0.02, 0.185), (c * r1, d * (r1 - 0.01) + 0.02, 0.07), (c * 0.190 + k, d * 0.185 + 0.02, -l * 0.55), (c * 0.215 - k, d * 0.215 + 0.03, -l * 0.8), (c * 0.30 + k * 2, d * 0.27 + 0.10, -l)], w * R.uniform(0.75, 1.15), hair, 0.5, belly=0.45)
-    for x, l in ((0.010, 0.10), (0.120, 0.14)):   # two locks across the face
-        tongue(K, h, [(0.0, -0.10, 0.185), (x * 0.9, -0.172, 0.110), (x + 0.008, -0.178, 0.0), (x - 0.012, -0.160, -l)], 0.009, hair, 0.8, n=16, seg=8, belly=0.3)
+    carve(K, h, [egg((0, 0.030, 0.045), (0.160, 0.158, 0.150))], hair, step=0.007, minus=[egg((0.062, -0.19, -0.035), (0.088, 0.16, 0.128))])
+    for i in range(40):   # it parts on one side, lies close to the skull, and only comes loose below the shoulder
+        a = i / 40 * T + R.uniform(-0.05, 0.05)
+        c, d = math.cos(a), math.sin(a)
+        if d < -0.30 and -0.30 < c < 0.86: continue   # the one place you can see in
+        l, k = R.uniform(0.52, 0.72) * (0.86 if d < -0.2 else 1.0), R.uniform(-0.05, 0.05)
+        out = 0.13 * R.random() + (0.10 if d > 0 else 0.02)
+        tongue(K, h, [(-0.030 + c * 0.03, d * 0.05 + 0.02, 0.196), (c * 0.186, d * 0.176 + 0.02, 0.125), (c * 0.176, d * 0.170 + 0.02, -0.06), (c * 0.140 + k, d * 0.150 + 0.03, -l * 0.50), (c * 0.175 - k, d * 0.180 + 0.04, -l * 0.78), (c * (0.180 + out) + k * 2, d * (0.17 + out) + 0.08, -l)], R.uniform(0.026, 0.044), hair, 0.42, n=30, seg=12, belly=0.35)
+    for q in range(9):   # the heavy side falls across the face
+        x, l = -0.118 + q * 0.0155, 0.40 + 0.05 * math.sin(q * 2.1)
+        tongue(K, h, [(-0.030, -0.040, 0.192), (x * 1.08 - 0.004, -0.128 - 0.02 * (q > 2), 0.130), (x, -0.150 - 0.010 * (q > 2), 0.0), (x - 0.010, -0.140, -l * 0.45), (x + 0.012, -0.165, -l * 0.75), (x - 0.030 + 0.012 * q, -0.185, -l)], 0.020, hair, 0.5, n=30, seg=10, belly=0.35)
+    for s in (-1, 1):   # a comb nobody took back
+        tongue(K, h, [(-0.080 + s * 0.030, -0.070, 0.178), (-0.080 + s * 0.050, -0.076, 0.206), (-0.080 + s * 0.070, -0.070, 0.198)], 0.016, bow, 0.6, tip=0.3, n=12, seg=10)
+    K.ball((-0.080, -0.078, 0.186), 0.015, cold, h, seg=14)
+    for s in (-1, 1):   # and at the back, the long ribbon an unmarried girl wears
+        tongue(K, h, [(-0.010 + s * 0.012, 0.212, 0.010), (-0.010 + s * 0.080, 0.232, 0.052), (-0.010 + s * 0.122, 0.226, 0.004), (-0.010 + s * 0.060, 0.226, -0.020)], 0.034, bow, 0.5, n=20, seg=12, belly=0.6)
+        band(K, h, [(-0.010 + s * 0.010, 0.222, 0.0), (-0.010 + s * 0.034, 0.250, -0.14), (-0.004 + s * 0.030, 0.262, -0.30), (0.010 + s * 0.072, 0.300, -0.46)], lambda t: 0.040 + 0.036 * t, bow, up=(1, 0, 0), curl=s * 0.5, n=40)
+    K.ball((-0.010, 0.226, 0.008), 0.026, cold, h, (1, 0.7, 1), seg=16)
     arms = []
     for s in (-1, 1):
-        a = K.empty(body, (s * 0.115, -0.03, 0.225))
-        cloth(K, a, [((0, 0, 0.03), 0.052, 0.052, 0.01), ((s * 0.05, -0.10, 0.02), 0.062, 0.060, 0.03), ((s * 0.075, -0.20, 0.015), 0.078, 0.072, 0.05), ((s * 0.080, -0.250, -0.10), 0.100, 0.060, 0.10)], slv, 5, s + 7, 0.012, rag=0.04, inner=ink)
-        paw(K, a, (s * 0.075, -0.290, 0.010), face, s, 0.60, (1.9, 0, 0), cold, -1)
+        a = K.empty(body, (s * 0.098, -0.02, 0.262))
+        cloth(K, a, [((0, 0, 0.025), 0.044, 0.044, 0.01), ((s * 0.055, -0.070, -0.030), 0.050, 0.050, 0.03), ((s * 0.105, -0.160, -0.050), 0.066, 0.062, 0.05), ((s * 0.130, -0.205, -0.160), 0.086, 0.050, 0.09), ((s * 0.150, -0.205, -0.300), 0.112, 0.050, 0.13)], slv, 5, s + 7, 0.011, rag=0.07, inner=ink)
+        paw(K, a, (s * 0.110, -0.248, -0.050), face, s, 0.56, (1.75, 0.15 * s, 0), cold, -1)
         arms.append(a)
     return body, arms, []
 
 
 # All shoulders. The face is a mask somebody nailed on, and it did not help.
 def brute(K, look=0):
-    hide = gouache(K, 'hide', '0c0a2a', '30268a', '6654cc', 0.0, 1.0, 'b4a8ff', '05030f', stroke=0.34)
+    hide = gouache(K, 'hide', '120e3a', '3a3290', '7c70d4', 0.0, 1.0, 'b4a8ff', '0a0620', stroke=0.50, lay=(15.0, 15.0, 3.4))
+    tuft = gouache(K, 'tuft', '141040', '3c3692', '9084ec', 0.4, 1.35, 'c4b8ff', '050312', rough=0.45, stroke=0.5, lay=(24.0, 24.0, 2.0))
+    mark = K.mat('mark', '86f0e6', rough=0.6, glow=1.1)
     ink = gouache(K, 'ink', '07060f', '1a1638', '4a4490', 0.0, 1.1, '8a86e0', '030208', rough=0.4, stroke=0.5, lay=(24.0, 24.0, 2.0))
-    mask = gouache(K, 'mask', '8a5a48', 'ecd2a4', 'fff4d8', 0.40, 0.95, 'fffaf0', '2c1420', rough=0.45, stroke=0.42, lay=(30.0, 30.0, 2.4))
+    mask = gouache(K, 'mask', 'a07a78', 'f2e0c0', 'fffaf0', 0.35, 0.90, 'ffffff', '2c1428', rough=0.38, spec=0.5, stroke=0.20, lay=(30.0, 30.0, 2.4), art=prints.scowl(), back=-0.02)
     bone = gouache(K, 'bone', 'a88868', 'f4e6cc', 'ffffff', 0.0, 1.0, 'ffffff', '2c1a28', rough=0.4, stroke=0.05)
     paint = gouache(K, 'paint', '0c0a2a', '241c60', '4038a0', 0.3, 0.9, '7a70e0', '05030f')
     cold, rope = K.mat('cold', '8dffe8', rough=0.6, glow=2.2), gouache(K, 'rope', '5a3a20', 'd0a860', 'ffe8ac', 0.1, 0.8, 'fff4d0', '1c1008', rough=0.9)
@@ -982,12 +1082,17 @@ def brute(K, look=0):
     chest = [egg((s * 0.115, -0.155, 0.170), (0.135, 0.075, 0.100), (0.2, 0, s * -0.2)) for s in (-1, 1)]
     carve(K, body, [cut(egg((0, 0.09, 0.24), (0.390, 0.280, 0.265)), 130, 1), limb((-0.32, 0.02, 0.28), (0.32, 0.02, 0.28), 0.175), cut(egg((0, 0.02, -0.02), (0.235, 0.200, 0.200)), 90, 3)] + chest, hide, melt=0.045, step=0.010)
     R = random.Random(6)
-    for i in range(38):   # a back like a burnt forest
-        a, y = R.uniform(-1.25, 1.25), R.uniform(0.02, 0.32)
-        b = Vector((math.sin(a) * 0.36, y, 0.24 + math.cos(a) * 0.24))
-        o = Vector((math.sin(a) * 0.9, 0.55, math.cos(a))).normalized()
-        q, sw = R.uniform(0.14, 0.36), R.uniform(-0.05, 0.05)
-        tongue(K, body, [b - o * 0.05, b + o * q * 0.5 + Vector((sw, 0, 0)), b + o * q + Vector((-sw * 0.5, 0.08, 0.05))], R.uniform(0.032, 0.056), ink, 0.7, n=14, seg=10)
+    for i in range(78):   # a mane like a burnt forest, combed back by the wind he makes
+        row = i // 13
+        a, y = ((i % 13) - 6 + 0.5 * (row % 2)) / 6 * 1.45, -0.13 + row * 0.085
+        b = Vector((math.sin(a) * 0.370, y, 0.24 + math.cos(a) * 0.245))
+        o = Vector((math.sin(a), 0.10, math.cos(a))).normalized()
+        q, sw = R.uniform(0.17, 0.38) * (0.75 + 0.55 * math.cos(a)), R.choice((-1, 1)) * R.uniform(0.08, 0.17)
+        path = [b - o * 0.06, b + o * q * 0.45 + Vector((sw * 0.4, 0.03, 0)), b + o * q * 0.75 + Vector((-sw, 0.17, 0.02)), b + o * q * 0.95 + Vector((sw * 1.3, 0.24, 0.03)), b + o * q * 1.20 + Vector((-sw * 0.4, 0.36, 0.02))]
+        w = R.uniform(0.044, 0.066)
+        tongue(K, body, path, w, ink if i % 3 else tuft, 0.45, n=26, seg=10, belly=0.35)
+        if i % 2:
+            tongue(K, body, [path[0], path[1] + Vector((sw * 0.4, 0, 0)), path[2] + Vector((sw * 1.2, 0, 0)), path[2] + Vector((sw * 1.9, 0.03, q * 0.30))], w * 0.45, tuft, 0.5, n=18, seg=8, belly=0.35)
     for i in range(6):   # embers still lit in it
         a = -1.0 + i * 0.4
         K.ball((math.sin(a) * 0.37, 0.10 + 0.05 * (i % 3), 0.26 + math.cos(a) * 0.27), 0.016, cold, body, (1, 1, 1.4), seg=12)
@@ -1004,8 +1109,7 @@ def brute(K, look=0):
         for q in range(4):
             u = 0.12 + q * 0.10
             K.turned([(0.052 - 0.004 * q, -0.010), (0.066 - 0.005 * q, 0), (0.052 - 0.004 * q, 0.010)], paint, head, (s * (0.205 + 0.19 * u), 0.002 - 0.06 * u, 0.205 + 0.27 * u), seg=26).rotation_euler = (0.1, s * (0.75 - q * 0.16), 0)
-        swirl(K, head, (s * 0.122, -0.128, -0.050), (s * 0.45, -0.88, 0.0), 0.034, 0.009, paint, s, 1.5)   # painted cheeks
-        for q in range(3):
+        for q in range(0):
             tongue(K, head, [(s * (0.028 + 0.044 * q), -0.128 + 0.012 * q, 0.112 + 0.020 * q), (s * (0.072 + 0.044 * q), -0.122 + 0.018 * q, 0.142 + 0.020 * q), (s * (0.110 + 0.050 * q), -0.095 + 0.022 * q, 0.190 + 0.026 * q)], 0.022, ink, 0.7, n=14, seg=10)
         K.ball((s * 0.180, -0.050, 0.120), 0.018, iron, head, (1, 0.7, 1), seg=16)   # the nails
         K.ball((s * 0.150, -0.055, -0.150), 0.016, iron, head, (1, 0.7, 1), seg=16)
@@ -1028,14 +1132,20 @@ def brute(K, look=0):
         a = K.empty(body, (0.350 * s, 0.0, 0.27))
         carve(K, a, [cut(egg((s * 0.03, 0, 0), (0.185, 0.185, 0.185)), 90, 2), limb((s * 0.06, 0, -0.05), (s * 0.150, 0.0, -0.28), 0.115, 0.095), cut(limb((s * 0.150, 0.0, -0.28), (s * 0.140, -0.12, -0.42), 0.150, 0.112), 90, 4)], hide, melt=0.03, step=0.010)
         paw(K, a, (s * 0.140, -0.185, -0.470), hide, s, 1.62, (2.05, 0, 0), bone, -1)
-        for q in range(2):
-            K.turned([(0.128, -0.026), (0.150, -0.018), (0.150, 0.018), (0.128, 0.026)], iron, a, (s * 0.144, -0.100 - 0.035 * q, -0.375 - 0.042 * q), seg=40).rotation_euler = (0.72, 0, 0)
-        for i in range(3):   # what is left of a chain
-            K.turned([(0.030, -0.009), (0.040, 0), (0.030, 0.009), (0.022, 0), (0.030, -0.009)], iron, a, (s * 0.30, -0.100, -0.400 - i * 0.052), seg=24).rotation_euler = (math.pi / 2, 0, math.pi / 2 * (i % 2))
-        for i in range(8):   # fur on the forearm
-            b = i / 8 * T
-            p = Vector((s * 0.150 + math.cos(b) * 0.135, 0.03 + math.sin(b) * 0.130, -0.275))
-            tongue(K, a, [p + Vector((0, 0, 0.05)), p + Vector((math.cos(b) * 0.05, math.sin(b) * 0.05, -0.02)), p + Vector((math.cos(b) * 0.04, math.sin(b) * 0.04 - 0.02, -0.10))], 0.044, ink, 0.6, n=12, seg=10)
+        for q in range(4):   # the rope goes round his wrists too
+            K.turned([(0.110, -0.022), (0.166 - 0.006 * q, 0), (0.110, 0.022)], rope, a, (s * (0.147 - 0.002 * q), -0.040 - 0.024 * q, -0.326 - 0.028 * q), seg=40).rotation_euler = (-0.709, 0, 0)
+        for x, l in ((0.05, 0.13), (-0.04, 0.10)):
+            band(K, a, [(s * 0.150 + x, -0.180, -0.315), (s * 0.150 + x * 1.3, -0.215, -0.355), (s * 0.150 + x * 1.1, -0.200, -0.355 - l)], 0.050, slip, up=(1, 0, 0), thick=0.007, n=24)
+        swirl(K, a, (s * 0.090, -0.158, 0.030), (s * 0.45, -0.85, 0.30), 0.074, 0.0125, mark, s, 1.6)   # marks that light up when he is angry, which is always
+        for q in range(3):
+            tongue(K, a, [(s * (0.175 + 0.012 * q), -0.110, -0.070 - 0.052 * q), (s * (0.130 + 0.010 * q), -0.148 + 0.012 * q, -0.092 - 0.052 * q), (s * (0.070 + 0.014 * q), -0.120 + 0.010 * q, -0.082 - 0.056 * q)], 0.013, mark, 0.5, n=16, seg=8)
+        for i in range(17):   # and the mane runs on down over the shoulder and the elbow
+            low = i > 9
+            b = -0.9 + (i % 10) / 9 * 2.6 if not low else 0.2 + (i - 10) / 6 * 1.9
+            c, d = math.cos(b), math.sin(b)
+            p = Vector((s * (0.05 + c * 0.150), d * 0.150, 0.110)) if not low else Vector((s * (0.140 + c * 0.090), 0.02 + d * 0.095, -0.215))
+            k = R.uniform(0.85, 1.2)
+            tongue(K, a, [p + Vector((-s * c * 0.05, -d * 0.05, 0.04)), p + Vector((s * c * 0.09, d * 0.09, 0.03)) * k, p + Vector((s * c * 0.13, d * 0.15 + 0.02, -0.07)) * k, p + Vector((s * c * 0.17, d * 0.20 + 0.06, -0.10 - 0.04 * (i % 2))) * k], 0.046, ink, 0.45, n=16, seg=10, belly=0.4)
         arms.append(a)
     legs = []
     for s in (-1, 1):
@@ -1108,27 +1218,28 @@ def drowned(K, look=0):
 
 # A light nobody lit. There is a small skull in it.
 def wisp(K, look=0):
-    fire = flare(K, 'fire', 'f6f0ff', 'a88cff', '4a2cf0', 0.05, 0.66, 1.45, '2c12a8', strand=0.4)
+    fire = flare(K, 'fire', 'f4e8ff', '9a6cff', '3414c8', 0.05, 0.72, 1.35, '240a90', strand=0.4)
     core = flare(K, 'core', 'ffffff', 'f0dcff', 'b08cff', 0.05, 0.55, 1.9, '9a70ff', strand=0.15)
     bone, ink = gouache(K, 'skull', 'a898e8', 'f4eeff', 'ffffff', 0.05, 0.34, 'ffffff', '3a1c88', rough=0.5, glow=0.35, stroke=0.10), K.mat('hole', '160a38', rough=1.0)
     body, tail = K.empty(K.root, (0, 0, 0.18)), K.empty(K.root, (0, 0.02, 0.22))
     h = face_up(K, body, (0, -0.045, 0.02), 0.45)
-    carve(K, h, [egg((0, 0, 0.020), (0.120, 0.108, 0.112)), block((0, -0.035, -0.080), (0.108, 0.09, 0.066), soft=0.028)] + [egg((s * 0.060, -0.066, -0.040), (0.034, 0.028, 0.022)) for s in (-1, 1)] + [limb((s * 0.014, -0.102, 0.040), (s * 0.082, -0.075, 0.056), 0.018) for s in (-1, 1)], bone, melt=0.018, step=0.0055, minus=[egg((s * 0.046, -0.108, 0.005), (0.036, 0.055, 0.040), (0, s * 0.3, 0)) for s in (-1, 1)] + [egg((s * 0.007, -0.108, -0.046), (0.008, 0.04, 0.016), (0, s * 0.3, 0)) for s in (-1, 1)] + [block((x, -0.09, -0.100), (0.006, 0.05, 0.034), soft=0.002) for x in (-0.036, -0.012, 0.012, 0.036)] + [limb((0.035, -0.095, 0.115), (0.055, -0.090, 0.070), 0.005, 0.003), limb((0.055, -0.090, 0.070), (0.085, -0.075, 0.075), 0.004, 0.002)])
+    carve(K, h, [egg((0, 0, 0.024), (0.122, 0.108, 0.112)), block((0, -0.036, -0.066), (0.104, 0.09, 0.050), soft=0.022), block((0.002, -0.036, -0.122), (0.098, 0.086, 0.036), (0.22, 0.06, 0), soft=0.016)] + [limb((s * 0.070, -0.010, -0.050), (s * 0.044, -0.030, -0.120), 0.014) for s in (-1, 1)] + [egg((s * 0.060, -0.066, -0.040), (0.034, 0.028, 0.022)) for s in (-1, 1)] + [limb((s * 0.014, -0.102, 0.040), (s * 0.082, -0.075, 0.056), 0.018) for s in (-1, 1)], bone, melt=0.018, step=0.0055, minus=[egg((s * 0.046, -0.108, 0.005), (0.036, 0.055, 0.040), (0, s * 0.3, 0)) for s in (-1, 1)] + [egg((s * 0.007, -0.108, -0.046), (0.008, 0.04, 0.016), (0, s * 0.3, 0)) for s in (-1, 1)] + [block((x, -0.09, -0.086), (0.006, 0.05, 0.030), soft=0.002) for x in (-0.036, -0.012, 0.012, 0.036)] + [block((x, -0.09, -0.110), (0.006, 0.05, 0.018), soft=0.002) for x in (-0.024, 0.0, 0.024)] + [limb((0.035, -0.095, 0.115), (0.055, -0.090, 0.070), 0.005, 0.003), limb((0.055, -0.090, 0.070), (0.085, -0.075, 0.075), 0.004, 0.002)])
     K.ball((0, 0.0, 0.0), 0.088, ink, h, seg=18)
+    K.ball((0, -0.020, -0.092), 0.040, ink, h, (1, 0.8, 0.8), seg=18)
     for s in (-1, 1):
-        K.ball((s * 0.044, -0.078, 0.005), 0.015, K.mat('spark_', 'd8c0ff', rough=0.6, glow=5.0), h, seg=14)
+        K.ball((s * 0.045, -0.080, 0.004), 0.020, K.mat('spark_', 'd8c0ff', rough=0.6, glow=5.0), h, seg=14)
     R = random.Random(5)
     for i in range(13):
         a = i / 13 * T
         c, d = math.cos(a), math.sin(a)
         if d < -0.5: q, y = 0.13, 0.05
-        else: q, y = 0.40 * R.uniform(0.75, 1.25), 0.0
-        sw = 0.06 if i % 2 else -0.06
-        path = [(c * 0.06, d * 0.05, -0.16), (c * 0.19, d * 0.16 + y, -0.08), (c * 0.15 + sw, d * 0.13 + y, q * 0.42), (c * 0.03 - sw, d * 0.05 + y + 0.05, q * 0.72), (c * 0.07 + sw, 0.12, q * 1.12)]
-        tongue(K, tail, path, 0.060, fire, 0.75)
+        else: q, y = 0.50 * R.uniform(0.70, 1.25), 0.0
+        sw = 0.13 if i % 2 else -0.13
+        path = [(c * 0.06, d * 0.05, -0.16), (c * 0.19, d * 0.16 + y, -0.08), (c * 0.17 + sw * 0.6, d * 0.13 + y, q * 0.42), (c * 0.04 - sw * 1.5, d * 0.05 + y + 0.05, q * 0.70), (c * 0.08 + sw * 1.6, 0.12, q * 0.96), (c * 0.06, 0.16, q * 1.22)]
+        tongue(K, tail, path, 0.054, fire, 0.7, n=30, belly=0.3)
         if d > -0.5:
             o = Vector((c, d * 0.8, 0)) * 0.035
-            tongue(K, tail, [Vector(path[1]) * 0.9, Vector(path[2]) * 0.96 + o * 0.6, Vector(path[2]) + o + Vector((-c * 0.02, 0, 0.09)), Vector(path[2]) + o * 1.8 + Vector((-c * 0.03 + sw * 0.4, 0, 0.17))], 0.034, fire, 0.75)
+            tongue(K, tail, [Vector(path[1]) * 0.9, Vector(path[2]) * 0.96 + o * 0.6, Vector(path[2]) + o * 1.6 + Vector((-c * 0.02, 0, 0.06)), Vector(path[2]) + o * 1.0 + Vector((-c * 0.03 - sw * 0.3, 0, 0.14)), Vector(path[2]) + o * 2.2 + Vector((sw * 0.4, 0, 0.19))], 0.028, fire, 0.7, belly=0.3)
     for i in range(7):   # the white heart
         a = i / 7 * T
         c, d = math.cos(a), math.sin(a)
@@ -1141,7 +1252,7 @@ def wisp(K, look=0):
 
 # The dark that grows while you look at it. One eye, the size of a moon.
 def gloom(K, look=0):
-    dark = gouache(K, 'dark', '04030e', '130e30', '3c3280', 0.0, 1.2, '7c74dc', '020106', rough=0.45, stroke=0.40, rim=0.55)
+    dark = gouache(K, 'dark', '060416', '1c1546', '4c3ea0', 0.0, 1.1, '8c82f0', '04020e', rough=0.5, stroke=0.55, lay=(9.0, 9.0, 3.0), rim=0.6)
     smoke = gouache(K, 'smoke', '08061a', '1e1650', '5a48b8', 0.0, 1.3, '9a8cff', '030210', rough=0.6, stroke=0.45, lay=(20.0, 20.0, 2.4), rim=0.55)
     pale = gouache(K, 'nail', '6a60b8', 'c8c0ff', 'ffffff', 0.0, 1.0, 'ffffff', '1a1050', rough=0.35, stroke=0.05)
     body = K.empty(K.root, (0, 0, 0.20))
@@ -1156,8 +1267,25 @@ def gloom(K, look=0):
         tongue(K, body, path, w, smoke, 0.65, n=20, seg=12, belly=0.25)
         tongue(K, body, [path[1], path[2] + Vector((c * 0.05, 0, 0)), path[2] + Vector((c * 0.10 + sw * 0.6, 0.02, q * 0.25))], w * 0.45, smoke, 0.65, n=14, seg=10)
     rags(K, body, 19, 0.33, 0.06, 0.24, smoke, 3, 0.060, 0.9)
+    for i in range(40):   # and round the eye it runs like fur, up and away
+        row = i // 10
+        a = -math.pi / 2 + ((i % 10) - 4.5 + 0.5 * (row % 2)) / 5 * 1.45
+        z = 0.03 + row * 0.085
+        r = 0.330 * math.sqrt(max(0.2, 1 - ((z - 0.24) / 0.60) ** 2))
+        c, d, sw = math.cos(a), math.sin(a), R.uniform(-0.03, 0.03)
+        if row == 3 and abs(c) < 0.55 or row == 2 and abs(c) < 0.20: continue
+        away = (1 if c > 0 else -1) * (0.06 + 0.05 * row) * min(1, abs(c) * 3 + 0.25)
+        b = Vector((c * r * 0.97, d * r * 0.90 + 0.035, z))
+        q = R.uniform(0.10, 0.17)
+        tongue(K, body, [b * 0.96, b * 1.03 + Vector((away * 0.3, -0.010, q * 0.35)), b * 1.02 + Vector((away * 0.7 + sw, -0.012, q * 0.75)), b * 1.05 + Vector((away * 1.2, -0.022, q * 1.15))], R.uniform(0.028, 0.044), smoke, 0.35, n=16, seg=10, belly=0.35)
+    for i in range(24):   # brows of it, swept over the crown
+        row = i // 12
+        x = ((i % 12) - 5.5 + 0.5 * row) / 5.5
+        b = Vector((x * 0.225, -0.165 + 0.10 * x * x + 0.10 * row, 0.600 - 0.10 * x * x + 0.055 * row))
+        k, sw = R.uniform(0.85, 1.2), R.uniform(-0.04, 0.04)
+        tongue(K, body, [b + Vector((0, 0.05, -0.05)), b + Vector((x * 0.04, 0.02, 0.055)), b + Vector((x * 0.10 + sw, 0.12, 0.13 * k)), b + Vector((x * 0.13 - sw, 0.24, 0.13 * k)), b + Vector((x * 0.20 + sw, 0.32, 0.22 * k))], 0.044, smoke, 0.4, n=20, seg=10, belly=0.35)
     e = face_up(K, body, (0, -0.150, 0.430), 0.45)
-    gaze(K, e, (0, 0, 0), 0.172, 1, dark, 'ffc832', 'c04a08', 'fff2c0', 1.0, (0.0, -0.04), 0.26, 0.0, 0.0, 1.35, (1.0, 0.55, 1.0))
+    gaze(K, e, (0, 0, 0), 0.172, 1, dark, 'ffa200', '7a2000', 'ffe28a', 1.0, (0.0, -0.04), 0.26, 0.0, 0.0, 0.55, (1.0, 0.55, 1.0))
     for i in range(22):   # threads in the iris
         a = i / 22 * T
         c, d = math.cos(a), math.sin(a)
@@ -1168,15 +1296,17 @@ def gloom(K, look=0):
             z = math.sqrt(max(0.0, 0.198 ** 2 - x * x))
             tongue(K, e, [(x, -0.070, z * 0.80), (x * 1.12, -0.100, z * 1.02), (x * 1.30, -0.085, z * 1.24)], 0.020, smoke, 0.7, n=12, seg=8)
     for x, z, r in ((-0.245, 0.235, 0.034), (-0.175, 0.150, 0.024), (0.240, 0.255, 0.028), (0.195, 0.160, 0.038), (0.110, 0.085, 0.022), (-0.085, 0.080, 0.028)):   # and it has friends
-        g = K.empty(body, (x, -math.sqrt(max(0.01, 0.075 - x * x * 0.62)) + 0.018, z))
+        g = K.empty(body, (x, -math.sqrt(max(0.01, 0.075 - x * x * 0.62)) - 0.022, z))
         gaze(K, g, (0, 0, 0), r, 1, dark, 'ffc832', 'c04a08', 'fff2c0', 1.0, (0.0, 0.12), 0.24, 0.12 if x > 0 else -0.12, x * 2.2, 1.35, (1.25, 0.6, 0.85))
     arms = []
     for s in (-1, 1):
         a = K.empty(body, (0.270 * s, -0.03, 0.26))
-        carve(K, a, [limb((0, 0, 0.02), (s * 0.170, -0.07, 0.08), 0.062, 0.036), egg((s * 0.172, -0.073, 0.080), (0.044, 0.044, 0.044)), limb((s * 0.170, -0.07, 0.08), (s * 0.215, -0.235, -0.130), 0.038, 0.028)], dark, melt=0.02, step=0.008)
+        carve(K, a, [limb((-s * 0.04, 0.02, 0.0), (s * 0.100, -0.035, 0.065), 0.110, 0.066), limb((s * 0.100, -0.035, 0.065), (s * 0.185, -0.120, 0.030), 0.064, 0.048), limb((s * 0.185, -0.120, 0.030), (s * 0.217, -0.240, -0.135), 0.048, 0.034)], dark, melt=0.05, step=0.008)
         paw(K, a, (s * 0.217, -0.270, -0.180), dark, s, 1.05, (2.6, 0, s * 0.15), pale, -1)
-        for q in range(3):
-            tongue(K, a, [(s * (0.10 + 0.04 * q), -0.05 - 0.03 * q, 0.07), (s * (0.13 + 0.04 * q), -0.01, 0.13), (s * (0.12 + 0.05 * q), 0.04, 0.20)], 0.024, smoke, 0.7, n=14, seg=10)
+        for q in range(9):
+            u, w = q / 8, 0.05 if q % 2 else -0.04
+            b = Vector((s * (0.02 + 0.180 * u), 0.02 - 0.17 * u, 0.085 - 0.02 * u - 0.09 * u * u))
+            tongue(K, a, [b + Vector((0, 0, -0.04)), b + Vector((s * 0.03, 0.05, 0.05)), b + Vector((s * 0.03 + w, 0.10, 0.10)), b + Vector((s * 0.05 - w * 0.6, 0.17, 0.13 + 0.05 * (q % 3)))], 0.040 - 0.012 * u, smoke, 0.55, n=18, seg=10, belly=0.3)
         arms.append(a)
     return body, arms, []
 
@@ -1324,6 +1454,39 @@ def serpent(K, coils):
     for i in range(12):
         a = R.uniform(0.1, 3.0)
         K.ball((math.cos(a) * R.uniform(0.55, 0.95), R.uniform(-0.1, 0.3), 0.10 + math.sin(a) * R.uniform(0.55, 0.95)), R.uniform(0.010, 0.020), melt, head, (0.8, 0.8, 1.6), seg=10)
+
+
+# How each of them stands when somebody is looking: on the menu, in the yard, on a poster.
+def stand(parts, name):
+    from cast import act, held
+    act(parts, name, 'run', 0.12)
+    body, arms, legs, *rest = parts
+    z = body['z']
+
+    def turn(which, *angles):
+        for g, r in zip(which, angles):
+            g.rotation_euler = r
+    if name == 'dokkaebi':   # the club on his shoulder, a light in his palm, and all the time in the world
+        g = held(arms[0])[0][0]
+        body.location.z, body.rotation_euler, body.scale = z + 0.01, (-0.05, 0.05, 0.08), (1, 1, 1)
+        turn(arms, (-0.70, 0.10, -0.42), (-0.42, 0.05, 0.42))
+        g.rotation_euler = (0.62, -0.30, 0)
+        turn(legs, (-0.42, 0, -0.18), (0.18, 0, 0.12))
+    elif name == 'sangmo':   # in the air, one foot higher than is polite
+        body.location.z, body.rotation_euler, body.scale = z + 0.13, (0.06, -0.13, 0.10), (1, 1, 1)
+        turn(arms, (-0.95, 0.10, -1.05), (-0.55, 0.10, 0.95))
+        turn(legs, (-1.25, 0.10, -0.75), (0.30, -0.22, 0.20))
+        for g in legs:
+            g.location.z += 0.13
+    elif name == 'rabbit':   # the pestle to one side, the sleeve to the other, and a look down the nose
+        body.rotation_euler = (0.02, 0.05, 0.06)
+        turn(arms, (-0.42, 0.05, -0.62), (-0.62, 0.05, 0.80))
+        turn(rest[0], (0.10, -0.10, 0), (0.22, 0.16, 0))
+    elif name == 'haetae':   # one paw up, which is the polite warning
+        body.location.z, body.rotation_euler, body.scale = z + 0.05, (-0.13, 0.03, -0.05), (1, 1, 1)
+        turn(legs, (-1.05, -0.10, -0.15), (0.12, 0.10, 0), (0.18, 0, 0), (-0.22, 0, 0))
+        legs[0].location.z += 0.10
+        legs[1].location.z += 0.03
 
 
 CAST = {'dokkaebi': dokkaebi, 'haetae': haetae, 'rabbit': rabbit, 'sangmo': sangmo}
