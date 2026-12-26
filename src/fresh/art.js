@@ -6,9 +6,9 @@ let words = {};
 export const icon = id => `${at}i/${id}.webp`;
 export const portrait = id => `${at}big-${id}.webp`;
 export async function loadArt(first) {
-  const [sheets, table, lines] = await Promise.all([json('sheets.json'), picture(`${at}table.webp`), json('words.json')]);
+  const [sheets, table, fx, lines] = await Promise.all([json('sheets.json'), picture(`${at}table.webp`), picture(`${at}fx.webp`), json('words.json')]);
   words = lines;
-  const art = {sheets, table, heroes, quality: 1};
+  const art = {sheets, table, fx, heroes, quality: 1};
   await loadHero(first);
   return art;
 }

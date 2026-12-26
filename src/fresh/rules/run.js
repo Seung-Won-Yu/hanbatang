@@ -205,7 +205,7 @@ export function hurt(run, f, base, o = {}) {
   else if (run.t > (f.lit || 0)) { f.flash = 1; f.lit = run.t + 0.3; } // a blink each time it can be seen as one
   const src = o.src || 'etc';
   run.tally.dmg[src] = (run.tally.dmg[src] || 0) + Math.min(dmg, dmg + f.hp);
-  if (!o.dot || roll() < 0.3) run.events.push({t: 'hit', x: f.x, y: f.y, n: dmg, crit, dot: o.dot, hue: o.hue});
+  if (!o.dot || roll() < 0.3) run.events.push({t: 'hit', x: f.x, y: f.y, n: dmg, crit, dot: o.dot, hue: o.hue, big: f.big});
   if (o.push && !f.boss) { const k = o.push * (f.big ? 0.25 : 1), d = Math.hypot(o.dx, o.dy) || 1; f.kx += o.dx / d * k; f.ky += o.dy / d * k; }
   if (!o.dot && !o.dry) for (let i = 0; i <= Math.min(3, has(run, 'pearl')); i++) {
     if (roll() < chance(has(run, 'flint'), 0.16) + (soaked.includes('red') ? 0.12 : 0) || o.hue === 'red' && roll() < 0.35) f.burn = Math.max(f.burn, 2.5);

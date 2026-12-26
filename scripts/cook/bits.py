@@ -699,6 +699,64 @@ def persimmon(K):
     K.tube([(0, 0, 0.42), (0.03, 0, 0.56), (0.12, 0.02, 0.62)], 0.032, string)
 
 
+def kitelet(K):  # the shield kite as it flies: white paper on bamboo, a round hole, a dark half moon on its brow, a striped hem
+    paper, dark, blue, red, gold, rib = K.mat('paper', 'f7efdc', rough=0.9, bump=(16, 0.25)), K.mat('dark', '20202c', rough=0.8), K.mat('blue', '2c5fae', rough=0.8), K.mat('red', 'c93a2c', rough=0.8), K.mat('gold', 'e2a83a', rough=0.8), WOOD(K, 'b98246')
+    g = K.empty(K.root, (0, 0, 0.2))
+    g.rotation_euler = (-math.pi / 2, 0, 0)
+    n, w, h = 96, 0.50, 0.64
+    bend = lambda x, z: 0.13 * (x / w) ** 2 + 0.02 * math.sin(z * 5)
+    parts = {}
+    for j in range(n):
+        for i in range(n):
+            x, z = ((i + 0.5) / n * 2 - 1) * w, ((j + 0.5) / n * 2 - 1) * h
+            if math.hypot(x, z) < 0.155: continue
+            m = dark if math.hypot(x, z - h) < 0.235 else blue if z < -0.47 else gold if z < -0.42 else red if z < -0.33 else paper
+            parts.setdefault(m, []).append((i, j))
+    for m, cells in parts.items():
+        v, f = [], []
+        for i, j in cells:
+            k = len(v)
+            for a, b in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                x, z = ((i + a) / n * 2 - 1) * w, ((j + b) / n * 2 - 1) * h
+                d = math.hypot(x, z)
+                if d < 0.155 and d > 0: x, z = x * 0.155 / d, z * 0.155 / d
+                v.append((x, bend(x, z), z))
+            f.append((k, k + 1, k + 2, k + 3))
+        K.mesh(v, f, m, g, smooth=False).modifiers.new('s', 'SOLIDIFY').thickness = 0.012
+    K.tube([(math.cos(a) * 0.165, bend(math.cos(a) * 0.165, 0) - 0.012, math.sin(a) * 0.165) for a in [i / 24 * T for i in range(25)]], 0.016, dark, g)
+    for s in (-1, 1): K.tube([(s * w * 0.97, bend(w, h) - 0.014, h * 0.97), (s * w * 0.5, bend(w * 0.5, 0) - 0.02, h * 0.5), (s * 0.125, -0.02, 0.16)], 0.012, rib, g); K.tube([(-s * w * 0.97, bend(w, h) - 0.014, -h * 0.97), (-s * w * 0.5, bend(w * 0.5, 0) - 0.02, -h * 0.5), (-s * 0.125, -0.02, -0.16)], 0.012, rib, g)
+    K.tube([(-w, bend(w, h) - 0.01, h), (0, -0.01, h), (w, bend(w, h) - 0.01, h)], 0.018, rib, g)
+
+
+def arrow(K):  # sin'gijeon: an arrow with a paper tube of powder lashed under its head
+    shaft, iron, paper, red, quill = WOOD(K, 'c08a4a'), K.mat('iron', '8b95a3', rough=0.35, metal=0.9), K.mat('tubep', 'efe0bd', rough=0.85, bump=(18, 0.3)), K.mat('red', 'c9302a', rough=0.7), K.mat('quill', 'f5eedd', rough=0.85)
+    g = K.empty(K.root, (0, 0, 0.3))
+    K.tube([(-0.62, 0, 0), (0.50, 0, 0)], 0.024, shaft, g)
+    K.mesh([(0.46, -0.075, 0), (0.46, 0.075, 0), (0.46, 0, 0.05), (0.46, 0, -0.05), (0.70, 0, 0)], [(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (0, 3, 1, 2)], iron, g, smooth=False)
+    K.tube([(-0.02, -0.055, 0.02), (0.36, -0.055, 0.02)], 0.062, paper, g)
+    for x in (0.03, 0.17, 0.31): K.tube([(x - 0.02, -0.055, 0.02), (x + 0.02, -0.055, 0.02)], 0.070, red, g)
+    for s in (-1, 1): K.mesh([(-0.62, 0, 0.01), (-0.36, 0, 0.01), (-0.44, s * 0.12, 0.05), (-0.66, s * 0.13, 0.05)], [(0, 1, 2, 3)], quill, g, smooth=False).modifiers.new('s', 'SOLIDIFY').thickness = 0.014
+
+
+def briar(K):  # thorns of the prickly castor tree, carved, breaking out of the ground
+    from whittle import lock
+    bark, pale, dirt = K.mat('bark', '5a3a22', rough=0.85, bump=(14, 0.6)), K.mat('palewood', 'e6c88c', rough=0.55, bump=(18, 0.25)), K.mat('dirt', '4a3826', rough=1.0, bump=(6, 0.8))
+    rnd = random.Random(5)
+    for x, y, tall, lx, ly in ((0.0, 0.05, 1.25, 0.10, 0.0), (-0.34, -0.02, 0.92, -0.34, -0.05), (0.36, 0.0, 0.98, 0.36, 0.02), (-0.15, -0.24, 0.74, -0.16, -0.20), (0.20, -0.26, 0.66, 0.26, -0.22), (-0.52, 0.10, 0.55, -0.42, 0.0), (0.56, 0.12, 0.52, 0.40, 0.05)):
+        a, b, c = (x, y, -0.08), (x + lx * 0.18, y + ly * 0.2, tall * 0.5), (x + lx, y + ly, tall)
+        lock(K, K.root, [a, b, c], 0.145 * (0.6 + tall * 0.42), bark, sides=6, flat=0.85, tip=0.02)
+        mid = lambda t: tuple((1 - t) ** 2 * p + 2 * t * (1 - t) * q + t * t * w for p, q, w in zip(a, b, c))
+        lock(K, K.root, [mid(0.52), mid(0.76), tuple(v * 1.02 for v in c)], 0.105 * (0.6 + tall * 0.42), pale, sides=6, flat=0.85, tip=0.02)
+        for i in range(3):
+            t, s = 0.22 + i * 0.17, rnd.uniform(0, T)
+            p = mid(t); lock(K, K.root, [p, (p[0] + math.cos(s) * 0.10, p[1] + math.sin(s) * 0.10, p[2] + 0.05), (p[0] + math.cos(s) * 0.19, p[1] + math.sin(s) * 0.19, p[2] + 0.17)], 0.040, pale, sides=5, tip=0.02)
+    for i in range(16):
+        a, d = rnd.uniform(0, T), rnd.uniform(0.30, 0.78)
+        K.ball((math.cos(a) * d, math.sin(a) * d * 0.8, 0.02), rnd.uniform(0.05, 0.11), dirt, scale=(1.2, 1, 0.7), lump=0.7, freq=1.8, seed=i, seg=8)
+
+
+# Bits that need more than the usual square: width, height, foot, pixels per unit.
+ROOM = {'briar': (290, 300, 74, 150), 'arrow': (230, 130, 45, 150), 'kitelet': (190, 230, 84, 150)}
 ICONS = {
     'flint': flint, 'ribbon': ribbon, 'rocket': rocket, 'sandals': sandals, 'plank': plank, 'tteok': tteok, 'dagger': dagger, 'sword': sword, 'coins': coins,
     'peach': peach, 'ginseng': ginseng, 'thorn': thorn, 'inkstone': inkstone, 'feather': feather, 'pearl': pearl, 'mask': mask, 'yakgwa': yakgwa, 'mapae': mapae,
@@ -707,5 +765,5 @@ ICONS = {
 }
 BITS = {
     'coin': coin, 'scoop': scoop, 'spark': spark, 'chip': lambda K: scale(K, True), 'cake': cake, 'ink': ink, 'flyer': flyer, 'drip': drip, 'spit': spit, 'shard': shard,
-    'kitelet': lambda K: kite(K, True), 'persimmon': persimmon, **{f'orb{i}': (lambda K, c=c: orb(K, c)) for i, c in enumerate(HUES)},
+    'kitelet': kitelet, 'arrow': arrow, 'briar': briar, 'persimmon': persimmon, **{f'orb{i}': (lambda K, c=c: orb(K, c)) for i, c in enumerate(HUES)},
 }

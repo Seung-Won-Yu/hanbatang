@@ -14,10 +14,10 @@ export function program(gl, vert, frag) {
   for (let i = 0; i < n; i++) { const {name} = gl.getActiveUniform(p, i); at[name] = gl.getUniformLocation(p, name); }
   return {p, at};
 }
-export function texture(gl, source, {mip = false, repeat = false} = {}) {
+export function texture(gl, source, {mip = false, repeat = false, ready = false} = {}) {
   const t = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, t);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !ready); // `ready`: the colour is already multiplied
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   if (mip) gl.generateMipmap(gl.TEXTURE_2D);
@@ -38,7 +38,7 @@ export function target(gl, w, h) {
   return {t, f, w, h};
 }
 
-// Quads in view space, drawn in the order they were added. Texture 0 is the table sheet, 1 the hero, 2 the painted dabs, 3 the cut strokes.
+// Quads in view space, drawn in the order they were added. Texture 0 is the table sheet, 1 the hero, 2 the painted dabs, 3 fire, light and smoke.
 const MOST = 9000;
 export function quads(gl) {
   const {p, at} = program(gl, `
@@ -47,8 +47,7 @@ export function quads(gl) {
     void main(){ vuv=uv; vtint=tint; vhow=how; gl_Position=vec4((a-view.xy)*view.zw,0.,1.); }`, `
     in vec2 vuv; in vec4 vtint; flat in vec4 vhow; uniform sampler2D s0,s1,s2,s3; out vec4 o;
     void main(){
-      int k=int(vhow.x*255.+.5); vec4 c=k==0?texture(s0,vuv,-.6):k==1?texture(s1,vuv,-.6):k==2?texture(s2,vuv):texture(s3,vuv,-.7);
-      if(k==3&&c.a>.002){float w=max(fwidth(c.a),.04),a=clamp((c.a-.5)/w+.5,0.,1.); c=vec4(c.rgb/c.a*a,a);}
+      int k=int(vhow.x*255.+.5); vec4 c=k==0?texture(s0,vuv,-.6):k==1?texture(s1,vuv,-.6):k==2?texture(s2,vuv):texture(s3,vuv,-.4);
       vec3 rgb=mix(c.rgb*vtint.rgb,vec3(1.,.96,.86)*c.a,vhow.y);
       o=vec4(rgb,c.a*(1.-vhow.z))*vtint.a;
     }`);

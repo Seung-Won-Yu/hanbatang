@@ -22,7 +22,7 @@ for job in jobs:
     if kind in ('foe', 'boss'):
         from foes import FOES, serpent
     if kind in ('icon', 'bit'):
-        from bits import BITS, ICONS
+        from bits import BITS, ICONS, ROOM
         from hoard import HOARD
         ICONS = {**ICONS, **HOARD}
     if kind == 'prop':
@@ -71,7 +71,7 @@ for job in jobs:
         K = Kitchen(48 if not quick else 16)
         K.studio(340, 300, 120)
         BITS[name](K)
-        K.frame(110, 110, 30, 90)
+        K.frame(*ROOM.get(name, (110, 110, 30, 90)))
         K.shot(f'{out}/{name}/0-0.png')
     elif kind == 'big':  # the hero on the menu, seen from table height
         kit.ELEVATION = math.radians(17)
