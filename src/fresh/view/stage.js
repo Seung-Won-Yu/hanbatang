@@ -1,5 +1,5 @@
 // Draws one run. Reads the rules' state and events; never changes them.
-import {program, quads, rgba, hex, target, texture} from './gl.js';
+import {program, quads, refill, rgba, hex, target, texture} from './gl.js';
 import {paintDabs} from './dabs.js';
 import {cell, FRAMES, MARK} from './strokes.js';
 import {dangerous} from './danger.js';
@@ -21,12 +21,12 @@ const WHITE = [1, 1, 1], STONE = [0.56, 0.72, 0.70];
 export function openStage(canvas, art) {
   const gl = canvas.getContext('webgl2', {alpha: false, antialias: false, powerPreference: 'high-performance'});
   if (!gl) throw new Error('webgl2');
-  const land = program(gl, LAND_VERT, LAND_FRAG), q = quads(gl), dabs = paintDabs(), tDabs = texture(gl, dabs.canvas, {mip: true}), tTable = texture(gl, art.table, {mip: true}), tCuts = texture(gl, art.fx, {mip: true, ready: true});
+  const land = program(gl, LAND_VERT, LAND_FRAG), q = quads(gl), dabs = paintDabs(), tDabs = texture(gl, dabs.canvas, {mip: true}), tableau = art.sheets.table, tTable = texture(gl, art.table, {mip: true, w: tableau.w, h: tableau.h}), tCuts = texture(gl, art.fx, {mip: true, ready: true});
   const lamp = program(gl, `layout(location=0) in vec2 a; out vec2 uv; void main(){ uv=a*.5+.5; gl_Position=vec4(a,0.,1.); }`,
     `in vec2 uv; out vec4 o; uniform sampler2D s; uniform vec3 hurt; void main(){ vec2 p=uv-.5; vec3 c=texture(s,uv).rgb; float m=max(c.r,max(c.g,c.b)); if(m>.52) c*=(.52+(m-.52)*.36)/m; c*=1.-hurt.r*.7*smoothstep(.25,.6,m); float v=smoothstep(.95,.30,length(p*vec2(1.,.92))); c*=mix(.52,1.,v); float e=smoothstep(.36,.74,length(p)); c=mix(c,vec3(.72,.07,.09),e*hurt.x); o=vec4(c,1.); }`);
   const tri = gl.createVertexArray(), tb = gl.createBuffer();
   gl.bindVertexArray(tri); gl.bindBuffer(gl.ARRAY_BUFFER, tb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
-  let tHero = null, heroKind = null, ground = null, spillTex = null, run = null, glow = null;
+  let whole = false, tHero = null, heroKind = null, ground = null, spillTex = null, run = null, glow = null;
   const cam = lens(), bits = [], marks = [], nums = [], blows = [], hearths = new Set();
   let still = false, dim = false, wetness = 0, clock = 0, hurt = 0, stretch = 0, thick = 0, slam = 0, flank = 1;
 
@@ -361,6 +361,7 @@ export function openStage(canvas, art) {
   const lights = [];
   let beads = 0;
   function draw(dt, calm) {
+    if (art.later && !whole) { refill(gl, tTable, art.later, tableau.cut); whole = true; }
     clock += dt;
     wetness += ((run.won ? 1 : 0) - wetness) * (1 - Math.exp(-0.7 * dt));
     const h = run.hero, {land: L} = run;

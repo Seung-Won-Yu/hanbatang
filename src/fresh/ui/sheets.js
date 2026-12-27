@@ -123,9 +123,9 @@ export function openSheets(art, sheet, cut, cover) {
   }
   const show = (run, pick, on) => SHOW[run.menu.kind](run, run.menu, pick, on);
 
-  function pause(run, save, on) {
+  function pause(run, save, on, why) {
     const own = Object.keys(run.relics).filter(k => run.relics[k]), places = run.land.places;
-    open('list hold', `<h2>${brush('잠깐 쉬어요')}<span>${TOWNS[run.town].name}\u00a0${time(run.t)}${run.beaten || run.boss || run.t > NIGHT ? '' : `, ${time(NIGHT)}에\u00a0두목`}</span></h2>
+    open('list hold', `<h2>${brush('잠깐 쉬어요')}<span>${why || `${TOWNS[run.town].name}\u00a0${time(run.t)}${run.beaten || run.boss || run.t > NIGHT ? '' : `, ${time(NIGHT)}에\u00a0두목`}`}</span></h2>
       <div class="half"><canvas class="chart" role="img" aria-label="고을 지도. 켠 초롱 ${places.filter(p => p.lit).length}개, 남은 곳 ${places.filter(p => !p.used && !p.gone).length}곳"></canvas>
       <p class="legend"><span>켠 초롱 <b>${places.filter(p => p.lit).length}</b>/${places.length}</span><span><i></i>지금 들를 만한 곳</span></p>
       <div class="two small"><button class="go plain" data-i="2">소리 ${save.mute ? '켜기' : '끄기'}</button><button class="go plain" data-i="3">흔들림 ${save.still ? '켜기' : '줄이기'}</button></div>

@@ -42,17 +42,21 @@ export const icon = id => to(`i/${id}.webp`);
 export const face = id => to(`yard/face-${id}.webp`);
 export const standing = id => to(`yard/${id}.webp`);
 export const sheet = id => to(`${id}.webp`);
-export const TABLE = to('table.webp');
+// The table sheet comes in two files, one laid under the other: what the first village shows, and the leaders, the lords and the other villages. Which of the two holds this line of it, and where that file begins.
+export const half = ({cut, h}, y) => y < cut ? {id: 'table', top: 0, tall: cut} : {id: 'later', top: cut, tall: h - cut};
 // The next village seen from the pass, and the one who stands there looking down at it.
 export const outlook = (id, hero) => [to(`yard/${['', 'ford', 'fort'][id]}.webp`), to(`yard/back-${hero}.webp`)];
 // What the first screen needs: the lettering, and where things are on the sheets.
 export async function loadArt() {
   const [sheets, lines] = await Promise.all([json('sheets.json'), json('words.json')]);
   letters = lines;
-  return {sheets, table: null, fx: null, heroes, quality: 1};
+  return {sheets, table: null, later: null, fx: null, heroes, quality: 1};
 }
 // What the hills are drawn with. Five times as heavy, so it comes while the first screen is being looked at.
 export async function loadField(art) { [art.table, art.fx] = await Promise.all([art.table || picture('table.webp'), art.fx || picture('fx.webp')]); }
+// The rest of the table. A first night can begin without it, and it comes in the middle of one: unpacked off to the side, or the hills would stand still for a tenth of a second.
+let more = null;
+export const loadRest = art => more ??= get('later.webp').then(b => createImageBitmap(b, {premultiplyAlpha: 'premultiply'})).then(i => { art.later = i; }, e => { more = null; throw e; });
 export const loadHero = id => coming[id] ??= picture(`${id}.webp`).then(i => { heroes[id] = i; }, e => { delete coming[id]; throw e; });
 
 // Brush lettering, a letter at a time. A word with a letter that was never written comes out as ordinary heavy type.

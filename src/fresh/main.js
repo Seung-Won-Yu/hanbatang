@@ -1,5 +1,5 @@
 import {EDITION} from './edition.js';
-import {loadArt, loadField, loadHero, icon, outlook, share, sheet, weighed} from './art.js';
+import {loadArt, loadField, loadHero, loadRest, icon, outlook, share, sheet, weighed} from './art.js';
 import {openStage} from './view/stage.js';
 import {paper} from './ui.js';
 import {ripe} from './ui/turns.js';
@@ -98,7 +98,7 @@ async function leave(half) {
   const mine = ++going, hero = kept.hero;
   wake(); hear('jump'); ui.leave();
   const slowly = setTimeout(() => waiting('고을로 가는 길이에요'), 600);
-  try { await Promise.all([field(), bring(hero), new Promise(ok => setTimeout(ok, calm ? 0 : 430))]); }
+  try { await Promise.all([field(), bring(hero), half && loadRest(art), new Promise(ok => setTimeout(ok, calm ? 0 : 430))]); }
   catch { if (!gone && mine === going) { front(); ui.tell('그림을 받지 못했어요. 인터넷을 보고 다시 눌러 주세요'); } return; }
   finally { clearTimeout(slowly); if (!gone && mine === going) waiting(''); }
   if (!gone && mine === going) start(half, hero);
@@ -161,21 +161,29 @@ function file(done) {
   filed = run.clock;
   save(kept);
 }
-function pause() {
+function pause(why = '') {
   if (!playing || held || run.over) return;
   if (run.menu) return file(false); // stopped already, by a paper
   held = true; input.on = false; input.clear();
   file(false);
-  const again = i => { suit(); save(kept); ui.pause(run, kept, on); ui.sheet.querySelector(`[data-i="${i}"]`).focus({preventScroll: true}); };
+  const again = i => { suit(); save(kept); ui.pause(run, kept, on, why); ui.sheet.querySelector(`[data-i="${i}"]`).focus({preventScroll: true}); };
   const on = [
     () => { if (lost) return location.reload(); ui.close(); held = false; input.clear(); input.on = true; },
     // Going home after winning ends the night; going home before that only puts it away.
     () => { held = false; if (run.won && run.stay) { ui.close(); finish(run); } else menu(); },
     () => { kept.mute = !kept.mute; again(2); }, () => { kept.still = !kept.still; again(3); },
   ];
-  ui.pause(run, kept, on);
+  ui.pause(run, kept, on, why);
 }
-ui.onPause(pause);
+ui.onPause(() => pause());
+// The first village is all a new night needs. The rest of the pictures is nearly always here long before its first leader; on a very slow line the night stands still for it.
+let filling = false;
+const short = () => !art.later && (run.t > 72 || run.foes.some(f => f.chief));
+async function fill() {
+  filling = true; input.on = false; input.clear(); waiting('그림을 마저 받고 있어요');
+  try { await loadRest(art); if (playing && !held) input.on = true; } catch { pause('그림을 받지 못했어요. 인터넷을 보고 이어 해 주세요'); }
+  filling = false; if (!gone) waiting('');
+}
 function callCard() { if (playing && !held && !run.menu && !run.over) deal(run); }
 addEventListener('keydown', e => {
   if (e.code === 'KeyE' && !e.repeat) return callCard();
@@ -184,7 +192,7 @@ addEventListener('keydown', e => {
 });
 document.addEventListener('visibilitychange', () => { rest(document.hidden); if (document.hidden) pause(); else reread(); });
 addEventListener('pagehide', () => { if (playing && !run.over) file(false); });
-addEventListener('blur', pause);
+addEventListener('blur', () => pause());
 // A phone call or another tab can stop the sound for good; the next touch brings it back.
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, {capture: true, passive: true});
 // The picture can be taken away while the rules go on. Wait, then draw everything again; the night itself is safe.
@@ -355,7 +363,8 @@ function turn(now) {
   last = now;
   if (!run || !playing || lost) return;
   if (!run.menu && !held && !document.hidden) smooth.frame(Math.min(0.25, since));
-  const stopped = held || run.menu;
+  if (!filling && !held && !run.menu && !run.over && short()) fill();
+  const stopped = held || filling || run.menu;
   if (!stopped && !run.over) {
     let dt = real;
     if (freezing > 0) { freezing -= real; dt = 0; }
@@ -400,7 +409,7 @@ ground.src = getComputedStyle(document.querySelector('.ground')).backgroundImage
 await Promise.race([Promise.allSettled([ground, document.querySelector('.star[data-spot=lead] img')].map(i => i.decode())), new Promise(ok => setTimeout(ok, 5000))]);
 if (!gone) { ready = true; waiting(''); document.body.classList.add('ready'); document.body.classList.remove('stuck', 'long'); }
 // Then everything a night needs, so that setting out is at once; the pictures on the first cards; and last a copy of it all for the next visit, unless the line is to be spared.
-Promise.all([field(), loadHero(kept.hero)]).then(() => {
+Promise.all([field(), loadHero(kept.hero)]).then(() => loadRest(art)).then(() => {
   for (const id of ['ember', 'drum', 'syrup', 'jegi', 'kite', 'brush', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes', 'club', 'scale', 'ricecake', 'streamer', 'bead', 'roll', 'rocket', 'bolt', 'rope', 'tteok', 'coins', 'thorn']) new Image().src = icon(id);
   if (EDITION && !navigator.connection?.saveData) return keep();
 }).catch(() => {}); // asked for again when somebody sets out

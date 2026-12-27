@@ -1,7 +1,7 @@
 // The picture, drawn for real in a browser that is only pretending: every shape a fight can take goes through the drawing code, so nothing in it can be missing or not a number.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
 const file = name => readFileSync(fileURLToPath(new URL(`../public/art/fresh/${name}`, import.meta.url)));
@@ -87,6 +87,24 @@ test('what is said waits behind a paper on the real page too, and the page asks 
   // The page itself cannot be opened here, so its two promises are read off it: a chain caught behind a paper is held back, and a new village clears what was said of the last before anything is answered.
   const main = readFileSync(fileURLToPath(new URL('../src/fresh/main.js', import.meta.url)), 'utf8'), body = main.slice(main.indexOf('function answer(events)'));
   assert.match(main, /const heard = ripe\(run\);\s*if \(heard\.length\) \{ answer\(heard\)/); assert.ok(body.indexOf("e.t === 'town')) ui.hush()") > 0 && body.indexOf("e.t === 'town')) ui.hush()") < body.indexOf('for (const e of events)'));
+});
+
+test('a first night can begin on half of the pictures, and none of what it shows is in the other half', async () => {
+  const {table} = pictures.sheets, size = name => { const b = file(name), at = b.indexOf('VP8X') + 12; return [1 + b.readUIntLE(at, 3), 1 + b.readUIntLE(at + 3, 3)]; };
+  assert.deepEqual(size('table.webp'), [table.w, table.cut]); assert.deepEqual(size('later.webp'), [table.w, table.h - table.cut]);
+  const late = Object.keys(table.f).filter(k => table.f[k][1] >= table.cut), first = new Set(['beacon', 'beacon-lit']);
+  for (const k of Object.keys(table.f)) assert.ok(late.includes(k) || table.f[k][1] + table.f[k][3] <= table.cut, `${k} lies across the seam`);
+  for (let seed = 1; seed <= 20; seed++) { const {land} = newRun({seed}); for (const p of [...land.props, ...land.places, ...land.hidden, ...land.walls]) if (p.kind) for (const more of ['', '-open']) if (table.f[p.kind + more]) first.add(p.kind + more); }
+  assert.deepEqual(late.filter(k => first.has(k) || /^(crowd|wisp|drowned|b)\//.test(k)), [], 'shown before the other half has come');
+  for (const kind of ['brute', 'gloom', 'bulga', 'mite', 'thief', 'drake', 'm']) assert.ok(late.some(k => k.startsWith(kind + '/')), `${kind} can wait`);
+});
+
+test('nothing brought in from another file is hidden behind a name of its own', () => {
+  const root = fileURLToPath(new URL('../src/fresh/', import.meta.url));
+  for (const name of readdirSync(root, {recursive: true}).filter(n => n.endsWith('.js'))) {
+    const code = readFileSync(root + name, 'utf8'), body = code.replace(/^import .*$/gm, '');
+    for (const [, list] of code.matchAll(/^import \{([^}]*)\}/gm)) for (const one of list.split(',')) { const word = one.split(' as ').pop().trim(); assert.ok(!new RegExp(`\\bfunction\\s+${word.replace('$', '\\$')}\\s*\\(`).test(body), `${name} hides ${word}`); }
+  }
 });
 
 test('what is lost on the way is asked for again twice, and only then given up', async t => {

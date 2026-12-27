@@ -1,4 +1,5 @@
 // The village drawn on a scrap of paper: small in the corner while you run, large when you rest.
+import {half} from '../art.js';
 import {MUD, N, PATH, SIZE, WATER, CELL, EDGE} from '../rules/land.js';
 import {boxPrice, askPrice, mealPrice, OPENS} from '../rules/run.js';
 
@@ -53,7 +54,8 @@ export function chart(canvas, run, art) {
       if (p.lit) dot(x, y, 13, done ? 'rgba(255, 236, 190, .35)' : 'rgba(255, 224, 140, .8)');
       if (!done && ready(run, p)) dot(x, y, 14, null, '#c8321f', 2);
       g.globalAlpha = done ? 0.45 : 1;
-      g.drawImage(art.table, f[0], f[1], f[2], f[3], x - f[2] * q / 2, y - f[3] * q / 2, f[2] * q, f[3] * q);
+      const {id, top} = half(art.sheets.table, f[1]);
+      if (art[id]) g.drawImage(art[id], f[0], f[1] - top, f[2], f[3], x - f[2] * q / 2, y - f[3] * q / 2, f[2] * q, f[3] * q);
       g.globalAlpha = 1;
     } else if (p.kind === 'dolmen') { if (!p.gone && !run.beaten) { if (run.t >= OPENS) dot(x, y, 6.4, '#ffe9a8', '#c8321f', 1.6); stone(x, y); } }
     else if (done) dot(x, y, 1.3, 'rgba(60, 40, 24, .45)');
