@@ -16,6 +16,7 @@ export function arrive(run, town) {
     town, t: 0, risen: false, over8: false, spots: [...land.places, ...land.hidden], foes: [], shots: [], signs: [], zones: [], blasts: [], orbs: [], coins: [], treats: [], links: [], fuses: [], due: owing(), named: [], lines: 0,
     fell: {x: s.x, y: s.y}, swell: 0, row: null, boss: null, beaten: null, way2: null, opened: 0, jars: 0, spawn: 0, waves: 0, called: 0, warned: false, masked: false, dropAt: 0, zone: null, inZone: 0, been: {}, hush: 0, aid: null, cakes: 0, near: null,
     picks: {again: 1, pass: 1, ban: 1}, before: run.tally.kills,
+    eye: {...run.eye, dx: 0, dy: 0}, // the camera is set down on him anew, but not until the first step is over
   });
   run.chiefs = plan(run);
 }

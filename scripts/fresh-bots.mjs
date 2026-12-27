@@ -38,7 +38,7 @@ export function play({hero, seed, style, limit = 3000, call = CALL, home = HOME,
   let a = run.land.down, menus = 0, crowd = 0, k90 = 0, k150 = 0, d150 = 0, pace = 0, beats = 0, n = 0, still = -1, k0 = 0, k30 = 0, most = 0, boss = null, went = 0, risen = null, curl = null, camp = 0, rested = 0;
   while (!run.over && run.clock < limit) {
     if (WAY && run.menu?.kind === 'mask' && !run.tals.length) run.menu.options[0] = {id: Object.keys(TALS).find(k => TALS[k].way === WAY)};
-    if (run.menu) { menus++; choose(run, pickFor(run, home)); continue; }
+    if (run.menu) { const {town} = run; menus++; choose(run, pickFor(run, home)); if (run.town !== town) { settle(cam, run); fit(cam, run, 390, 844); } continue; }
     if (run.frame % 4 === 0 || !run.frame) {
       const h = run.hero;
       let gx = 0, gy = 0, aim = null, at = 1e9;
@@ -107,7 +107,6 @@ export function play({hero, seed, style, limit = 3000, call = CALL, home = HOME,
     const town = run.town;
     if (run.boss && run.boss !== boss) { boss = run.boss; went = run.t; }
     step(run, out);
-    if (run.town !== town) settle(cam, run);
     follow(cam, run, 1 / 60);
     watch?.(run);
     if (run.beaten && risen !== run.beaten) { risen = run.beaten; nights.push({town, call: Math.round(went), fight: Math.round(run.t - went), level: run.level, relics: Object.values(run.relics).reduce((p, q) => p + q, 0), kills: run.tally.kills, chain: +run.chain.all.toFixed(2), tals: run.tals.length, hp: Math.round(run.hero.hp / run.stat.hp * 100)}); }

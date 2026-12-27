@@ -13,6 +13,7 @@ import {inscribe, leap, readOut} from '../src/fresh/rules/hero.js';
 import {accept} from '../src/fresh/rules/cards.js';
 import {chief} from '../src/fresh/rules/chiefs.js';
 import {bite, blow, edge as brink, limit, spawner, stepFoes, toughness} from '../src/fresh/rules/foes.js';
+import {arrive} from '../src/fresh/rules/road.js';
 import {TALS, wear} from '../src/fresh/rules/masks.js';
 import {about as told, freeze, thaw} from '../src/fresh/rules/keep.js';
 import {done, emptyBook, inherit, isOpen, keyOf, LEDGER, known, MET, nearest, settle, terms} from '../src/fresh/rules/ledger.js';
@@ -274,6 +275,13 @@ test('what the rules call on the screen is what the camera shows: running, at th
   assert.ok(near > 500);
   // Lined up on a run it looks ahead, but not as far as it aims, since it is always catching up.
   const run = newRun({hero: 'fox', seed: 4}), h = run.hero, cam = lens(); h.x = 1500; h.y = 2600; centre(cam, run); fit(cam, run, 390, 844); h.vx = h.v = 300; for (let i = 0; i < 180; i++) { h.x += 5; follow(cam, run, 1 / 60); } assert.ok(run.eye.dx > 35 && run.eye.dx < 65, `${run.eye.dx | 0} ahead`);
+});
+
+test('a new village starts with nobody in sight, even straight from the far end of the last one', () => {
+  for (let seed = 1; seed < 13; seed++) {
+    const run = newRun({hero: 'fox', seed}), h = run.hero; h.x = 5000; h.y = 2600; run.surge = 1; run.pace = 96; run.eye = {x: 663, y: 486, dx: -460, dy: 0}; arrive(run, 1);
+    assert.deepEqual([run.eye.dx, run.eye.x], [0, 663]); step(run, still); assert.ok(run.foes.every(f => f.elite || f.hid), `seed ${seed}`);
+  }
 });
 
 test('what is thrown at anyone at all lands on somebody you can see, however few of them there are', () => {
