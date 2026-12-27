@@ -1,6 +1,7 @@
 import {loadArt, loadHero, icon, outlook} from './art.js';
 import {openStage} from './view/stage.js';
 import {paper} from './ui.js';
+import {ripe} from './ui/turns.js';
 import {listen} from './input.js';
 import {hear, mute, rest, scene, wake} from './sound.js';
 import {load, save as write} from './save.js';
@@ -163,6 +164,7 @@ const HABIT = {brute: '줄이 차는 순간 비켜요. 돌에 박으면 어지�
 const MEET = {fox: '구미호가 구슬을 되찾으러 와요', reaper: '명부를 펼치자 저승사자가 와요'}, FRIEND = {toad: '두꺼비가 독을 막아 주기로 했어요', captive: '풀려난 이가 두목 앞에서 돕기로 했어요'};
 function answer(events) {
   let fallen = 0;
+  if (events.some(e => e.t === 'town')) ui.hush(); // nothing said of the last village is true of this one; a chain that caught in the gate still is
   for (const e of events) switch (e.t) {
     case 'hit': hear(e.crit ? 'crit' : 'hit'); break;
     case 'fall': if (e.stone) hear('crack'); else fallen++; break;
@@ -295,7 +297,8 @@ function frame(now) {
     while (acc >= STEP && !run.menu && !run.over) { acc -= STEP; step(run, input.read()); teach(); if (run.menu) skim(); }
     if (run.clock > filed + 20) file(false);
   }
-  if (run.events.length) { const heard = run.events.splice(0); answer(heard); stage.react(heard); }
+  const heard = ripe(run);
+  if (heard.length) { answer(heard); stage.react(heard); }
   if (run.menu && run.menu !== shown) ask();
   // Answered before it is shown and settled before anything is drawn, so that nothing wrong with the picture could ever keep a night from ending.
   if (run.over && (wait -= real) <= 0) {

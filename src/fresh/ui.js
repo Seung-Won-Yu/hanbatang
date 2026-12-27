@@ -10,7 +10,7 @@ import {called} from './rules/run.js';
 
 export function paper(art, onDeal) {
   const menu = $('#menu'), hud = $('#hud'), sheet = $('#sheet'), shout = $('#shout'), cut = cutter(art);
-  const sheets = openSheets(art, sheet, cut), yard = openYard(art, menu, sheet, cut, sheets), strip = openHud(art, hud, cut, onDeal), end = openEnd(sheet, sheets);
+  const sheets = openSheets(art, sheet, cut, on => turn.cover(on)), yard = openYard(art, menu, sheet, cut, sheets), strip = openHud(art, hud, cut, onDeal), end = openEnd(sheet, sheets);
   const turn = turns({clear: () => { shout.innerHTML = ''; hud.classList.remove('loud', 'coming', 'named'); strip.beside(null); }, word: strip.word});
   const cry = (html, ms, how) => turn.cry(() => { shout.innerHTML = html; hud.classList.add(how); if (how === 'named') strip.beside(shout.firstElementChild); }, ms, how === 'loud');
   const strap = (name, line, picture = '', c = '#d8432c') => cry(`<div class="leader${picture && ' grown'}" style="--c:${c}">${picture}<strong>${brush(name)}</strong><p>${line}</p></div>`, 2700, 'named');

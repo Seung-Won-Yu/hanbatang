@@ -135,7 +135,7 @@ function passThrough(run, dt) {
   if (run.town === 1) foretell(run, {shape: 'disc', x, y, r: 104, time: 1.15, dmg, by: '물귀신의 큰물', mark: 'splash'});
   else foretell(run, {shape: 'road', x: x - Math.cos(r.a) * far, y: y - Math.sin(r.a) * far, a: r.a, l: far * 2, w: 96, time: 1.15, dmg, by: '귀신불 행렬', mark: 'march'});
   r.a += run.roll.range(0.7, 1.3); r.wait = 1.35;
-  if (!--r.left) run.rush = null;
+  if (--r.left <= 0) run.rush = null;
 }
 
 // Hats in single file, going somewhere else in a hurry. Stand in their way and they go through you; step aside and they turn round.

@@ -9,7 +9,7 @@ import {raise} from '../src/fresh/rules/land.js';
 import {CHIEFS, STAR, TOWNS, ZONES} from '../src/fresh/rules/towns.js';
 import {foretell, ROOM, within} from '../src/fresh/rules/signs.js';
 import {again as rouse, left, summon} from '../src/fresh/rules/lords.js';
-import {inscribe, leap, readOut} from '../src/fresh/rules/hero.js';
+import {inscribe, leap, readOut, shielded, stoneyard} from '../src/fresh/rules/hero.js';
 import {accept} from '../src/fresh/rules/cards.js';
 import {chief, chiefHp, chills, mourners} from '../src/fresh/rules/chiefs.js';
 import {bite, blow, edge as brink, limit, spawner, stepFoes, toughness} from '../src/fresh/rules/foes.js';
@@ -22,7 +22,7 @@ import {ARMS, awe, brace, BURST, credit, FIRST, FOLDS, links, mending, MOST, NAM
 import {HEROES} from '../src/fresh/rules/heroes.js';
 import {ease} from '../src/fresh/ease.js';
 import {edge} from '../src/fresh/ui/edge.js';
-import {turns} from '../src/fresh/ui/turns.js';
+import {ripe, turns} from '../src/fresh/ui/turns.js';
 import {load, save} from '../src/fresh/save.js';
 import {fit, follow, lens, settle as centre, Y} from '../src/fresh/view/lens.js';
 import {play} from './fresh-bots.mjs';
@@ -94,6 +94,17 @@ test('a charging haetae turns shots away and wears down, and a slow one is hit',
   assert.ok(fast.lost <= 0 && fast.worn > 0.03 && fast.back && !fast.left, JSON.stringify(fast));
   assert.ok(slow.lost > 5 && !slow.back, JSON.stringify(slow));
 });
+test('only a haetae is shielded: young when he runs flat out, grown up when he stands as well', () => {
+  const by = (hero, v, big, body = 1) => { const run = newRun({hero, seed: 8}); run.hero.v = v; run.hero.body = body; run.arms[0].big = big; return shielded(run); };
+  for (const hero of Object.keys(HEROES)) for (const big of [false, true]) for (const v of [0, 100, RUN, 420]) assert.equal(by(hero, v, big), hero === 'haetae' && (v >= RUN || big && v < 60), `${hero} ${big} ${v}`);
+  assert.equal(by('haetae', 420, true, 0.46), false, 'worn down');
+});
+test('running, the grown haetae breaks what he has left behind him, and nobody is turned again at once', () => {
+  const at = (d, v) => { const run = grown('haetae', 0), h = run.hero, sig = run.arms[0], far = stoneyard(run) * d; h.body = 1; const all = [-8, 0, 8].map(y => hatch(run, 'crowd', h.x - far, h.y + y, {hp: 1e6})); for (const f of all) f.stone = 1; h.vx = v; h.v = v; h.safe = 9; h.sinceLand = 9; sig.hold = 0.001; const hp = all[1].hp; step(run, v ? {x: 1, y: 0} : still); return hp - all[1].hp; };
+  assert.ok(at(1.4, RUN) > 0); assert.ok(at(1.4, 0) <= 0); assert.ok(at(0.8, 0) > 0); assert.ok(at(2.2, RUN) <= 0);
+  const turned = stone => { const run = grown('haetae', 0), h = run.hero; const f = hatch(run, 'crowd', h.x + 60, h.y, {hp: 1e6}); f.stone = stone; h.vx = h.v = RUN; h.safe = 9; h.sinceLand = 9; run.arms[0].hold = 9; step(run, {x: 1, y: 0}); return f.stone > 1; };
+  assert.equal(turned(-0.3), false); assert.equal(turned(-0.7), true);
+});
 test('a haetae of full size still turns whoever he runs into on the flat, and grown up he breaks them without standing still', () => {
   const run1 = (big, speed = 1) => {
     const run = newRun({hero: 'haetae', seed: 8}), h = run.hero, sig = run.arms[0]; clear(run); run.spawn = 99; run.waves = 99; run.greet = 9; sig.cd = 1e9; sig.big = big; h.x = h.y = 2600; let rams = 0, breaks = 0, turned = 0, safe = 0;
@@ -115,15 +126,44 @@ test('what lies in the gate, and red ground that is still to come, are kept with
   // Put away with the paper still open, and turned round from only afterwards: the same again.
   back = again(back); assert.deepEqual(back.queue[0].options.map(o => o.id), three); step(back, still); choose(back, -1); back = again(back); assert.deepEqual(look(back), three);
   const red = newRun({hero: 'fox', seed: 12}); red.greet = 7; red.waves = 2; red.t = 61.99; clear(red); step(red, still); step(red, still); assert.equal(red.rush?.left, 2);
+  // What was put away stays as it was, however far the night has gone on since.
+  const away = freeze(red); red.rush.left = 0; assert.equal(away.rush.left, 2); const torn = thaw({...away, rush: {...away.rush, left: 0}}); for (let i = 0; i < 300; i++) { clear(torn); torn.hero.hp = 99; step(torn, still); } assert.equal(torn.rush, null); red.rush.left = 2;
   const open = again(red); let roads = 0; for (let i = 0; i < 300; i++) { clear(open); open.hero.hp = 99; const n = open.signs.length; step(open, still); if (open.signs.length > n) roads++; } assert.equal(roads, 2);
 });
 test('a name waits for a warning, a warning for nobody, and a word that is out of date is never said', () => {
   let t = 0, due = [], shown = '', name = ''; const go = ms => { const end = t + ms; for (;;) { due.sort((a, b) => a.at - b.at); if (!due.length || due[0].at > end) break; const d = due.shift(); t = d.at; d.f(); } t = end; };
-  const {cry, warn, say, hush} = turns({clear: () => { name = ''; }, word: v => { shown = v; }, now: () => t, later: (f, ms) => { const d = {f, at: t + ms}; due.push(d); return d; }, drop: d => { due = due.filter(x => x !== d); }});
+  const {cry, warn, say, hush, cover} = turns({clear: () => { name = ''; }, word: v => { shown = v; }, now: () => t, later: (f, ms) => { const d = {f, at: t + ms}; due.push(d); return d; }, drop: d => { due = due.filter(x => x !== d); }});
   const up = (n, loud) => cry(() => { name = n; }, 2700, loud);
   say('a'); assert.equal(shown, 'a'); up('place'); assert.deepEqual([name, shown], ['place', '']); say('b'); say('c'); assert.equal(shown, ''); go(2700); assert.deepEqual([name, shown], ['', 'c']); go(3000); assert.equal(shown, '');
   up('place'); say('old'); warn('fire'); assert.deepEqual([name, shown], ['', 'fire']); up('leader'); say('later'); assert.deepEqual([name, shown], ['', 'fire']); go(1800); assert.deepEqual([name, shown], ['leader', '']); go(2700); assert.deepEqual([name, shown], ['', 'later']); go(9000); up('x'); go(2700); assert.equal(shown, '');
-  warn('fire'); up('won', true); assert.deepEqual([name, shown], ['won', '']); warn('fire'); up('place'); say('z'); hush(); go(9000); assert.deepEqual([name, shown], ['', '']); assert.equal(due.length, 0);
+  warn('fire'); up('won', true); assert.deepEqual([name, shown], ['won', '']); warn('fire'); up('place'); say('z'); hush(); assert.deepEqual([name, shown, due.length], ['', '', 0], 'nothing is left to come');
+  // Hushed with something of each kind still waiting: what comes next brings none of it back.
+  for (const wait of [() => { up('n'); say('old'); }, () => { warn('fire'); up('old'); }, () => { warn('fire'); say('old'); }, () => { cover(true); warn('old'); up('old'); say('old'); }]) {
+    wait(); hush(); cover(false); assert.deepEqual([name, shown, due.length], ['', '', 0]); up('new'); go(2700); assert.deepEqual([name, shown], ['', '']); hush();
+  }
+  up('place'); say('old'); warn('fire'); go(3100); assert.deepEqual([name, shown], ['', ''], 'what a warning pushed aside is out of date'); hush();
+  say('a'); go(2000); say('b'); go(2000); assert.equal(shown, 'b', 'each word has its own three seconds'); hush();
+  warn('one'); go(1000); warn('two'); go(1000); up('place'); assert.deepEqual([name, shown], ['', 'two']); go(800); assert.equal(name, 'place'); hush();
+});
+test('a chain that catches behind a paper is told when the paper has gone, once, and before the village it led to', () => {
+  const run = {menu: {}, events: [{t: 'coin'}, {t: 'burst', fold: 1}, {t: 'gold'}]}, kinds = () => ripe(run).map(e => e.t);
+  assert.deepEqual(kinds(), ['coin', 'gold']); assert.deepEqual(kinds(), []); run.events.push({t: 'town'}); run.menu = null; assert.deepEqual(kinds(), ['burst', 'town']); assert.deepEqual(kinds(), []); assert.equal(run.events.length, 0);
+});
+test('what a paper covered is said from its start once the paper has gone', () => {
+  let t = 0, due = [], shown = '', name = ''; const go = ms => { const end = t + ms; for (;;) { due.sort((a, b) => a.at - b.at); if (!due.length || due[0].at > end) break; const d = due.shift(); t = d.at; d.f(); } t = end; };
+  const {cry, warn, say, hush, cover} = turns({clear: () => { name = ''; }, word: v => { shown = v; }, now: () => t, later: (f, ms) => { const d = {f, at: t + ms}; due.push(d); return d; }, drop: d => { due = due.filter(x => x !== d); }});
+  const up = (n, loud) => cry(() => { name = n; }, 1900, loud), paper = (ms, f = () => {}) => { cover(true); assert.deepEqual([name, shown, due.length], ['', '', 0]); f(); go(ms); assert.deepEqual([name, shown], ['', '']); cover(false); };
+  up('burst', true); paper(60000); assert.equal(name, 'burst'); go(1800); assert.equal(name, 'burst'); go(100); assert.equal(name, '');
+  up('burst', true); go(1500); paper(500); assert.equal(name, '', 'what had been read is not said twice');
+  warn('fire'); paper(5000); assert.equal(shown, 'fire'); up('place'); assert.equal(name, ''); go(1800); assert.equal(name, 'place'); hush();
+  // What came after a warning outlives it, whether the paper fell on it waiting or it came under the paper.
+  warn('fire'); say('mask'); go(500); paper(5000); assert.equal(shown, 'fire'); go(1800); assert.equal(shown, 'mask'); hush();
+  paper(10, () => { say('old'); warn('fire'); say('mask'); }); assert.equal(shown, 'fire'); go(1800); assert.equal(shown, 'mask'); hush();
+  // A chain that caught in the gate is named first, and then the village.
+  hush(); up('burst', true); up('place'); assert.equal(name, 'burst'); go(1900); assert.equal(name, 'place'); up('leader'); assert.equal(name, 'leader'); up('lord', true); up('won', true); assert.equal(name, 'won'); hush();
+  say('a'); paper(5000); assert.equal(shown, 'a'); hush(); say('a'); go(2500); paper(10); assert.equal(shown, ''); hush();
+  paper(10, () => { up('burst', true); up('leader'); say('x'); }); assert.equal(name, 'burst'); go(1900); assert.deepEqual([name, shown], ['', 'x']); hush();
+  paper(10, () => { up('burst', true); warn('fire'); }); assert.deepEqual([name, shown], ['', 'fire']); go(1800); assert.equal(name, 'burst'); hush();
 });
 test('water falls where the patch filled, and nowhere else', () => {
   const land = (dx, kind = 'dokkaebi') => {
@@ -785,6 +825,14 @@ test('leaving a minute early earns a star each, each star a treasure, and the ne
   assert.equal(run.town, 1); assert.equal(run.t, 0); assert.ok(!run.boss && !run.way2 && run.hero.hp === run.stat.hp); assert.equal(run.stars, 2);
 });
 
+test('a village left with a stake in its well counts, with stars or without', () => {
+  for (const t of [200, 600]) {
+    const run = newRun({hero: 'sangmo', seed: 6}); run.t = t; run.curse = 1; run.way2 = run.land.open(2600, 2600); run.spots.push(run.way2); run.hero.x = 2600; run.hero.y = 2660;
+    run.queue.push({kind: 'road', place: run.way2}); step(run, still); assert.equal(run.menu.left > 0, t < 300); assert.equal(run.tally.wells, 0);
+    for (let i = 0; i < 9 && run.menu; i++) choose(run, run.menu.options ? 0 : null);
+    assert.equal(run.town, 1); assert.equal(run.tally.wells, 1); assert.equal(run.stars, t < 300 ? 3 : 0);
+  }
+});
 test('the last lord wins the night there and then, and you may go home or stay', () => {
   for (const go of [0, 1]) {
     const run = newRun({hero: 'fox', seed: 4, town: 2}); run.t = 300; run.called = 3; summon(run, run.hero.x + 300, run.hero.y);
@@ -1030,6 +1078,10 @@ test('what was hurt, fed, robbed or half chosen is still so when a run is opened
   assert.equal(next.hero.body, 0.5); assert.deepEqual([next.spree, next.root, next.boon, next.hush], [6, 7, 4, 3]); assert.equal(by('yagwang').loot, 120); assert.equal(by('yagwang').state, 'flee');
   assert.equal(by('bulga').ate, 20); assert.ok(Math.abs(by('bulga').hp / by('bulga').max - 0.5) < 1e-6); assert.ok(Math.abs(by('bulga').max / eater.max - 1) < 1e-6);
   assert.deepEqual(next.queue[0].options.map(o => o.id), run.menu.options.map(o => o.id), 'the same cards');
+  // A mask still to be chosen, and the paper that says it is won, come up again too.
+  for (const m of [{kind: 'mask', options: [{id: 'jji'}, {id: 'yang'}]}, {kind: 'win'}]) for (const open of [true, false]) {
+    const r = newRun({hero: 'fox', seed: 4}); if (open) r.menu = {...m}; else r.queue.push({...m}); const b = fold(r); assert.equal(b.queue[0]?.kind, m.kind); if (m.options) assert.deepEqual(b.queue[0].options.map(o => o.id), m.options.map(o => o.id)); step(b, still); assert.equal(b.menu?.kind, m.kind);
+  }
   const lord = newRun({hero: 'rabbit', seed: 6}); lord.town = 1; lord.t = 300; rouse(summon(lord, lord.hero.x + 300, lord.hero.y), 0.4);
   const [, one, two] = lord.boss.parts.filter(p => !p.gone); one.hp *= 0.3; two.off = true; two.back = 5; const had = left(lord.boss);
   const met = fold(lord); assert.ok(Math.abs(left(met.boss) - had) < 1e-9, 'its heads are as hurt as they were'); assert.equal(met.boss.parts.filter(p => p.off && !p.gone).length, 1); assert.ok(Math.abs(met.boss.hp / met.boss.max - 0.4) < 0.01); assert.equal(met.boss.parts.filter(p => p.gone).length, 5);

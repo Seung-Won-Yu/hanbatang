@@ -12,11 +12,11 @@ import {chart} from '../view/map.js';
 
 const FROM = {mortar: '돌절구에서', sotdae: '솟대에서', grave: '무덤 임자에게서', big: '대장에게서', jar: '보물 항아리에서'};
 
-export function openSheets(art, sheet, cut) {
+export function openSheets(art, sheet, cut, cover) {
   let choices = [], onPick = null, picked = -1, going = false, opened = 0;
   sheet.tabIndex = -1; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true');
   // While a paper lies on top, nothing under it can be reached with the tab key or read out.
-  const under = v => { for (const el of document.querySelectorAll('#hud, #menu')) el.inert = v; };
+  const under = v => { for (const el of document.querySelectorAll('#hud, #menu')) el.inert = v; cover(v); };
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const size = () => sheet.classList.toggle('long', sheet.scrollHeight > sheet.clientHeight + 4);
   addEventListener('resize', size);

@@ -59,3 +59,13 @@ test('every leader, mask, weapon and treasure can be drawn', () => {
     chart(canvas(), run, pictures); show(run, 24); accept(run, {kind: 'grow', id: run.arms[0].id}); tune(run); show(run, 8, r => { r.menu = null; r.queue.length = 0; }, {style: 'stand'}); chart(canvas(), run, pictures);
   });
 });
+
+test('a paper says when it covers the game and when it is gone', async () => {
+  const {openSheets} = await import('../src/fresh/ui/sheets.js'), said = [], under = [{}, {}], keep = {...globalThis};
+  const el = pretend({hidden: true, classList: {toggle() {}}, setAttribute() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [], replaceChildren() {}});
+  document.querySelectorAll = () => under; globalThis.matchMedia = () => ({matches: false}); globalThis.addEventListener = () => {};
+  const sheets = openSheets(pictures, el, () => '', on => said.push(on));
+  sheets.open('rest', '', () => {}); assert.deepEqual(said, [true]); assert.ok(!el.hidden && under.every(e => e.inert));
+  sheets.close(); assert.deepEqual(said, [true, false]); assert.ok(el.hidden && under.every(e => !e.inert));
+  delete document.querySelectorAll; for (const k of ['matchMedia', 'addEventListener']) if (k in keep) globalThis[k] = keep[k]; else delete globalThis[k];
+});

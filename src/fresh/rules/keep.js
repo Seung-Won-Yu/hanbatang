@@ -13,8 +13,8 @@ import {again, summon} from './lords.js';
 // Two: the first jar stands further off than it did, so a run put away on the old ground would open on another one.
 const VERSION = 2;
 // Everything about a run that is plain data and cannot be worked out again.
-const PLAIN = ['clock', 't', 'level', 'xp', 'coin', 'curse', 'cursed', 'meal', 'fed', 'stars', 'way', 'burst', 'fold', 'names', 'after', 'stay', 'won', 'nextChief', 'armCap', 'called', 'warned', 'masked', 'risen', 'over8', 'dropAt', 'opened', 'jars', 'cakes', 'waves', 'greet', 'taught', 'rush', 'before', 'was', 'beaten', 'knell', 'grind', 'spree', 'boon', 'hush', 'root'];
-const DEEP = ['skills', 'relics', 'sown', 'vows', 'tals', 'extra', 'banned', 'picks', 'been', 'met', 'done', 'chiefs', 'tally', 'paid', 'unlocked', 'treats', 'aid'];
+const KEPT = ['clock', 't', 'level', 'xp', 'coin', 'curse', 'cursed', 'meal', 'fed', 'stars', 'way', 'burst', 'fold', 'names', 'after', 'stay', 'won', 'nextChief', 'armCap', 'called', 'warned', 'masked', 'risen', 'over8', 'dropAt', 'opened', 'jars', 'cakes', 'waves', 'greet', 'taught', 'rush', 'before', 'was', 'beaten', 'knell', 'grind', 'spree', 'boon', 'hush', 'root',
+  'skills', 'relics', 'sown', 'vows', 'tals', 'extra', 'banned', 'picks', 'been', 'met', 'done', 'chiefs', 'tally', 'paid', 'unlocked', 'treats', 'aid'];
 const copy = v => JSON.parse(JSON.stringify(v ?? null));
 
 // The places the ground came with. The gate that opens where a lord fell is told apart.
@@ -34,8 +34,7 @@ export function freeze(run) {
     alive: run.foes.filter(f => f.chief && !f.dead && !f.quest).map(f => ({kind: f.kind, grave: f.grave || undefined, hp: f.hp, max: f.max, lean: f.lean, dmg: f.dmg, meek: f.meek, ate: f.ate, gulp: f.gulp, loot: f.loot, left: f.kind === 'yagwang' && f.state !== 'walk' ? Math.max(8, f.rest || f.wait) : 0})),
     stock: spots.map((p, i) => p.stock && [i, p.stock]).filter(Boolean), arms: run.arms.map(({grown, up, ...a}) => copy(a)),
   };
-  for (const k of PLAIN) kept[k] = run[k] ?? null;
-  for (const k of DEEP) kept[k] = copy(run[k]);
+  for (const k of KEPT) kept[k] = copy(run[k]); // copies: the night goes on, and what was put away must not change with it
   kept.coin += Math.round(run.coins.reduce((n, c) => n + c.n, 0) * (1 + run.curse * 0.4));
   kept.xp += run.orbs.reduce((n, o) => n + o.n, 0) * run.stat.xp * (1 + run.curse * 0.25);
   return kept;
@@ -45,7 +44,7 @@ export function thaw(kept) {
   try {
     if (kept?.v !== VERSION || !HEROES[kept.hero.kind]) return null;
     const run = newRun({hero: kept.hero.kind, seed: kept.seed, open: kept.open, fresh: kept.fresh, pass: kept.pass, secrets: kept.secrets, town: kept.town}), h = run.hero;
-    for (const k of [...PLAIN, ...DEEP]) if (kept[k] !== null && kept[k] !== undefined) run[k] = copy(kept[k]);
+    for (const k of KEPT) if (kept[k] !== null && kept[k] !== undefined) run[k] = copy(kept[k]);
     run.arms = kept.arms.map((a, i) => ({...(i ? ARMS[a.id] : SIGNATURE[h.kind]), ...a}));
     if (run.burst) run.fold ||= 1; // nights kept before the chain could burst twice
     if (kept.greet == null) run.greet = greeted(run.t); // and before anybody came to meet you
