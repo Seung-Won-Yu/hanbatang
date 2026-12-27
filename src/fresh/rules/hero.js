@@ -127,9 +127,10 @@ function land_(run, ground, top) {
     run.tally.first ??= run.t;
     // Grown up, he hits wider and harder for coming down running than for dropping where he stands.
     const stride = a.big && h.v > 90 ? 1.3 : 1, wide = 150 * a.size * run.stat.size * (1 + run.level * 0.02) * (1 + (stride - 1) * 0.5);
-    // A good crowd under the club puts heart in him: it is the only way he has of getting his breath back.
+    // A good crowd under the club puts heart in him: it is the only way he has of getting his breath back. By his size, not by a set amount:
+    // whatever touches him does it on his way down, so grown up he pays for nearly every blow, and by the last village six was as good as nothing.
     let n = 0; near(run, h.x, h.y, wide, () => n++);
-    h.hp = Math.min(run.stat.hp, h.hp + Math.min(6, n * 0.5));
+    h.hp = Math.min(run.stat.hp, h.hp + run.stat.hp * Math.min(0.06, n * 0.005));
     blast(run, h.x, h.y, wide, (32 + a.dmg * 4) * a.burst * (1 + run.level * 0.01) * stride, 'thump', 0, {src: 'burst', push: 420});
     // Thrown on the way he was going. Grown up he fills by himself, so with the stick let go he goes straight up from where he came down, or he would never come to rest. A thumb between two directions has not let go.
     const rest = a.big && h.loose > 0.13, k = rest ? 0 : Math.max(top * 1.7, v) / v;

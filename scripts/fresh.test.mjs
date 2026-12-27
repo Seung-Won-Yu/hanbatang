@@ -1233,16 +1233,17 @@ test('once everything is ripe a level ties itself on and never stops the night',
   assert.ok(run.menu.options.some(o => o.kind === 'skill'));
 });
 
-test('the goblin gets his breath back from a crowd under the club, and never more than six at a blow', () => {
-  const blow = n => {
+test('the goblin gets his breath back from a crowd under the club, and never more than six in a hundred at a blow, however big he is', () => {
+  const blow = (n, big = 0) => {
     const run = newRun({hero: 'dokkaebi', seed: 3});
     run.greet = 9; run.spawn = 99; run.waves = 99; run.hero.vigor = 1; run.hero.hp = 40;
     for (let i = 0; i < n; i++) hatch(run, 'crowd', run.hero.x + Math.cos(i) * 80, run.hero.y + Math.sin(i) * 80, {hp: 1e6});
+    if (big) run.stat.hp = big;
     leap(run, 0.6);
     for (let i = 0; i < 90 && run.hero.vigor >= 1; i++) { run.hero.safe = 9; step(run, {x: 0, y: 0}); }
     return run.hero.hp - 40;
   };
-  assert.ok(blow(0) < 0.5); assert.ok(blow(6) > 2.5 && blow(6) < 3.6, blow(6)); assert.ok(blow(40) > 5.9 && blow(40) < 6.6, blow(40));
+  assert.ok(blow(0) < 0.5); assert.ok(blow(6) > 2.5 && blow(6) < 3.6, blow(6)); assert.ok(blow(40) > 5.9 && blow(40) < 6.6, blow(40)); assert.ok(blow(40, 300) > 17.5 && blow(40, 300) < 20, blow(40, 300));
 });
 
 // What each of them is paid for moving once he is grown up, on a bare hill with a ring of people who will not die of it.
