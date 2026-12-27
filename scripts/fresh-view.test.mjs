@@ -69,3 +69,21 @@ test('a paper says when it covers the game and when it is gone', async () => {
   sheets.close(); assert.deepEqual(said, [true, false]); assert.ok(el.hidden && under.every(e => !e.inert));
   delete document.querySelectorAll; for (const k of ['matchMedia', 'addEventListener']) if (k in keep) globalThis[k] = keep[k]; else delete globalThis[k];
 });
+test('what is said waits behind a paper on the real page too, and the page asks for it in that order', async () => {
+  const keep = {...globalThis}, made = [];
+  // Every element is the same obliging one; only the middle of the screen writes down what it was told.
+  const node = (own = {}) => { const o = {hidden: true, inert: false, innerHTML: '', textContent: '', dataset: {}, style: pretend({}), classList: pretend({contains: () => false, toggle: () => false}), children: [], isConnected: true, clientWidth: 390, clientHeight: 844, getContext: () => flat, getBoundingClientRect: () => ({left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0}), querySelectorAll: () => []}; Object.defineProperties(o, Object.getOwnPropertyDescriptors(own));
+    return new Proxy(o, {get: (t, k) => k in t ? t[k] : k === 'querySelector' || k === 'closest' || k === 'firstElementChild' || k === 'firstChild' ? k === 'querySelector' || k === 'closest' ? () => node() : node() : typeof k === 'symbol' ? undefined : () => node(), set: (t, k, v) => { t[k] = v; return true; }}); };
+  const shout = node({set innerHTML(v) { made.push(v); }}), sheet = node();
+  Object.assign(document, {querySelector: at => at === '#shout' ? shout : at === '#sheet' ? sheet : node(), querySelectorAll: () => [], createElement: () => node(), body: node(), documentElement: node()});
+  globalThis.matchMedia = () => ({matches: false, addEventListener() {}}); globalThis.addEventListener = () => {}; const beat = globalThis.setInterval; globalThis.setInterval = () => 0;
+  try {
+    const {paper} = await import('../src/fresh/ui.js'), ui = paper(pictures, () => {});
+    ui.open('rest', '', () => {}); made.length = 0;
+    ui.call('두목을 잡았다', '고갯길이 열렸어요'); assert.deepEqual(made.filter(Boolean), [], 'not while the paper lies on top');
+    ui.close(); assert.match(made.at(-1), /고갯길이 열렸어요/); ui.hush(); assert.equal(made.at(-1), '');
+  } finally { globalThis.setInterval = beat; document.createElement = canvas; for (const k of ['querySelector', 'querySelectorAll', 'body', 'documentElement']) delete document[k]; for (const k of ['matchMedia', 'addEventListener']) if (k in keep) globalThis[k] = keep[k]; else delete globalThis[k]; }
+  // The page itself cannot be opened here, so its two promises are read off it: a chain caught behind a paper is held back, and a new village clears what was said of the last before anything is answered.
+  const main = readFileSync(fileURLToPath(new URL('../src/fresh/main.js', import.meta.url)), 'utf8'), body = main.slice(main.indexOf('function answer(events)'));
+  assert.match(main, /const heard = ripe\(run\);\s*if \(heard\.length\) \{ answer\(heard\)/); assert.ok(body.indexOf("e.t === 'town')) ui.hush()") > 0 && body.indexOf("e.t === 'town')) ui.hush()") < body.indexOf('for (const e of events)'));
+});

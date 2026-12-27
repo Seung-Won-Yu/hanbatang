@@ -89,7 +89,7 @@ export function spawner(run, dt) {
   // Between the leaders a ring closes in, or a flight of lights comes over.
   // The very first minute is short of company, so it has one more of these: a file of hats that walks straight through you, then the ring.
   const first = run.town === 0 && !run.pass, wave = Math.floor((t + 22) / 45) + (first && t > 47 ? 1 : 0), n0 = wave - (first && wave > 2 ? 1 : 0);
-  if (wave > run.waves && !run.boss) {
+  if (wave > run.waves && !run.boss && !(run.beaten && t < run.beaten.t + 4)) { // a lord that fell has a moment to himself
     run.waves = wave;
     const [x, y] = edge(run), pack = run.ids;
     if (first && wave === 1) file(run, pack);
