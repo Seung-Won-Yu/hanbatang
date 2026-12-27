@@ -10,7 +10,7 @@ const GOES = {rocket: 4, bolt: 5, rope: 4, tteok: 5, coins: 4, thorn: 6, dokkaeb
 const WIDE = {rocket: 64, bolt: 52, rope: 64, tteok: 66, coins: 58, thorn: 46, dokkaebi: 78, haetae: 63, rabbit: 62, sangmo: 72, fox: 50, reaper: 40};
 // What the hero's own share weighs against all the treasures together, before the first weapon is grown and after.
 export const OWN = [0.5, 1];
-export const FLY = 0.24, PULL = 0.32; // an arrow's way down, and how long a rope draws tight
+const FLY = 0.24, PULL = 0.32; // an arrow's way down, and how long a rope draws tight
 
 export const owing = () => Object.fromEntries(Object.keys(BEAT).map(id => [id, {wait: 0, from: []}]));
 export function link(run, f) {

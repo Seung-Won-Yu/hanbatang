@@ -1,41 +1,69 @@
+<p align="center"><a href="https://seung-won-yu.github.io/hanbatang/"><img src="public/art/fresh/app/card.jpg" width="100%" alt="달밤의 마당에 선 도깨비와 구미호, 해태. 붓글씨로 쓴 한바탕"></a></p>
+
 # 한바탕
 
-한국 요괴 놀이패가 고을 셋을 넘어 가뭄을 부르는 강철이를 잡는 웹 서바이버예요. 처음에는 쫓겨 다녀요. 항아리와 장수에게서 보물을 모으면 귀신 하나가 쓰러질 때 옆 귀신이 따라 쓰러지고, 다 크면 한자리에 서서 떼를 녹여요.
+한국 요괴 놀이패가 고을 셋을 넘어, 가뭄을 부르는 강철이를 잡는 웹 서바이버예요. 처음에는 귀신 떼에 쫓겨 다니고, 다 크면 한자리에 서서 그 떼를 녹여요.
 
-**[브라우저에서 바로 플레이](https://seung-won-yu.github.io/hanbatang/)** · 설치 없음 · PC와 휴대폰 · 한 판 30분 안팎
+**[브라우저에서 바로 놀기](https://seung-won-yu.github.io/hanbatang/)** · 설치 없음 · PC와 휴대폰 · 한 판 30분 안팎
 
-<p><img src="docs/images/hanbatang-lobby.jpg" width="32%" alt="한바탕 첫 화면. 구미호가 마당에 서 있다"> <img src="docs/images/hanbatang-play.jpg" width="32%" alt="저승사자가 갈대나루에서 귀신 떼에 둘러싸여 싸우는 화면"> <img src="docs/images/hanbatang-win.jpg" width="32%" alt="강철이를 쓰러뜨린 뒤 비가 내리는 이긴 화면"></p>
+<p align="center"><img src="docs/images/hanbatang-lobby.jpg" width="32%" alt="첫 화면. 구미호가 마당에 서 있다"> <img src="docs/images/hanbatang-play.jpg" width="32%" alt="저승사자가 갈대나루에서 귀신 떼에 둘러싸여 싸운다"> <img src="docs/images/hanbatang-win.jpg" width="32%" alt="강철이를 쓰러뜨리자 비가 내린다"></p>
 
-- **주인공 여섯이 저마다 다르게 놀아요.** 도깨비는 뛰어들고, 해태는 들이받고, 달토끼는 내려찧고, 상모꾼은 띠로 둘러요. 구미호와 저승사자는 맵에서 직접 찾아야 해요.
-- **두목은 내가 불러요.** 일찍 부르면 덜 자란 채로 다음 고을에 가는 대신 좋은 보물을 골라 받아요.
+## 이렇게 놀아요
+
+- **돌아다니며 커져요.** 항아리를 깨고, 장수에게 사고, 초롱을 켜며 보물을 모아요. 귀신 하나가 쓰러지면 옆 귀신이 따라 쓰러져요.
+- **두목은 내가 불러요.** 일찍 부르면 덜 자란 채로 다음 고을에 가는 대신, 좋은 보물을 골라 받아요.
 - **다 크면 서서 녹여요.** 꼬리물기가 가득 차면 한바탕이 터지고, 보물을 더 모으면 ×2, ×3으로 커져요.
+
+## 놀이패 여섯
+
+<p align="center"><img src="docs/images/hanbatang-heroes.jpg" width="100%" alt="왼쪽부터 도깨비 뚝딱, 해태 으르렁, 달토끼 쿵덕, 상모꾼 빙글, 구미호 살랑, 저승사자 사각"></p>
+
+| 주인공 | 노는 법 | 만나는 법 |
+|---|---|---|
+| **뚝딱** 도깨비 | 달리고 뛰어 신명을 채운 뒤 방망이로 땅을 쳐요 | 처음부터 |
+| **으르렁** 해태 | 빠르게 들이받아 적을 돌로 굳혀요 | 처음부터 |
+| **쿵덕** 달토끼 | 공중에서 잡으면 한 번 더 뛰어요 | 대장 다섯을 잡기 |
+| **빙글** 상모꾼 | 상모 띠로 둘러싸서 한꺼번에 조여요 | 무기를 여덟 번 진화시키기 |
+| **살랑** 구미호 | 스친 귀신을 홀려 내 편으로 데리고 다녀요 | 둘째 고을에서 찾기 |
+| **사각** 저승사자 | 이름을 다 적으면 한꺼번에 데려가요 | 마지막 고을에서 찾기 |
 
 ## 조작
 
-| 기기 | 달리기 | 뛰기 | 쉬기 |
+| | 달리기 | 뛰기 | 쉬기 |
 |---|---|---|---|
-| 휴대폰 | 왼쪽을 끌기 | 오른쪽 뛰기 | 오른쪽 위 지도 |
-| PC | WASD / 방향키 | 스페이스 | ESC |
+| 휴대폰 | 왼쪽을 끌기 | 오른쪽 **뛰기** | 오른쪽 위 지도 |
+| PC | `W` `A` `S` `D` 또는 방향키 | `Space` | `Esc` |
 
-공격은 저절로 나가요. 기록과 진행 중인 판은 **이 브라우저에만** 저장돼요. 브라우저 데이터를 지우면 사라지고, 다른 기기와 맞춰지지 않아요.
+공격은 저절로 나가요.
 
-## 더 보기
+## 앱처럼 쓰기
 
-- [기획서](docs/HANBATANG-DESIGN.md): 한 판의 흐름, 난도, 만드는 순서
-- [요소 사전](docs/HANBATANG-ELEMENTS.md): 주인공, 보물, 귀신, 화면의 규칙과 값
-- [평가 기록](docs/BEST-BEFORE-EVALUATION.md) · [메가봉크 깊게 보기](docs/MEGABONK-DEEP-DIVE.md)
+- **홈 화면에 두기**: 브라우저 메뉴에서 "홈 화면에 추가"를 누르면 주소창 없이 열려요.
+- **인터넷 없이 놀기**: 한 번 열어 둔 뒤에는 끊겨도 열려요. 아직 안 써 본 주인공만 처음 한 번 인터넷이 필요해요.
+- **기록**: 놀이 기록과 하던 판은 이 브라우저에만 저장돼요. 브라우저 데이터를 지우면 사라지고, 다른 기기로 옮겨지지 않아요.
 
-## 개발
+## 만드는 사람에게
+
+의존성이 없어서 Node.js만 있으면 돼요.
 
 ```sh
-npm run dev
-npm test
-npm run build
-npm run test:pages
+npm run dev         # http://127.0.0.1:5200/
+npm test            # 규칙과 그리기 시험
+npm run build       # dist/에 공개할 파일 만들기
+npm run test:pages  # 공개할 파일의 주소, 버전, 오프라인 시험
 ```
 
-의존성은 없어요. 개발 주소는 `http://127.0.0.1:5200/`이에요. 코드는 `src/fresh/`에 있고, 규칙은 `rules/`, 그리기는 `view/`, 화면은 `ui/`예요. 그림과 붓글씨는 `scripts/cook/`의 Blender와 Python 스크립트로 만들어 `public/art/fresh/`에 넣어요. 사람 대신 끝까지 달려 보는 봇은 `scripts/fresh-bots.mjs`에 있어요.
+| 어디에 | 무엇이 |
+|---|---|
+| `src/fresh/rules/` | 놀이 규칙. 화면 없이도 돌아요 |
+| `src/fresh/view/` | WebGL2로 그리기 |
+| `src/fresh/ui/` | 마당, 종이, 전투 정보 |
+| `src/sw.js` | 인터넷 없이 열리게 하는 서비스 워커 |
+| `scripts/cook/` | 그림과 붓글씨를 만드는 Blender, Python 스크립트 |
+| `scripts/fresh-bots.mjs` | 사람 대신 끝까지 달려 보는 봇 |
 
-GitHub Pages에는 Actions의 `Test & deploy Pages`를 `main`에서 실행해 올려요. 테스트, 빌드, 경로 검사를 통과해야 올라가요.
+공개할 때는 Actions의 `Test & deploy Pages`를 `main`에서 실행해요. 시험과 빌드를 통과해야 올라가요.
+
+**문서** · [기획서](docs/HANBATANG-DESIGN.md) · [요소 사전](docs/HANBATANG-ELEMENTS.md) · [평가 기록](docs/HANBATANG-EVALUATION.md) · [메가봉크 깊게 보기](docs/MEGABONK-DEEP-DIVE.md)
 
 이 저장소에 있던 이전 게임 RIFT와 그 전 시제품은 [22bd7fe](https://github.com/Seung-Won-Yu/hanbatang/tree/22bd7fe)까지의 기록에 남아 있어요.

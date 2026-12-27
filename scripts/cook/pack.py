@@ -23,7 +23,7 @@ PROPS = {'mat': (262, 138), 'spring': (110, 140), 'house': (190, 132), 'sotdae':
          'pass': (90, 140), 'toad': (125, 160), 'captive': (130, 160), 'foxbead': (80, 170), 'rollbook': (85, 165), 'rampart': (100, 150), 'banner': (90, 145), 'deadtree': (160, 135), 'beaconfire': (90, 150), 'silvergrass': (90, 145), 'gatehouse': (200, 140), 'ribs': (110, 150), 'reedbed': (110, 140), 'pagoda': (150, 140), 'plinth': (110, 150), 'stonelamp': (80, 150), 'boat': (150, 145), 'willow': (170, 132), 'totem': (100, 150)}
 BITS = ('orb0', 'orb1', 'orb2', 'orb3', 'orb4', 'coin', 'scoop', 'spark', 'chip', 'cake', 'ink', 'flyer', 'drip', 'spit', 'shard', 'kitelet', 'arrow', 'persimmon', 'injeolmi', 'magnet', 'boulder', 'strainer', 'tag')
 BIT_SCALE = {'kitelet': 150, 'arrow': 150, 'injeolmi': 150, 'magnet': 150, 'boulder': 150, 'strainer': 150, 'tag': 150}  # the rest are baked at 90; must match ROOM in bits.py
-ICONS = ('bead', 'roll', 'flint', 'ribbon', 'rocket', 'sandals', 'plank', 'tteok', 'dagger', 'sword', 'coins', 'peach', 'ginseng', 'thorn', 'inkstone', 'feather', 'pearl', 'mask', 'yakgwa', 'mapae', 'ember', 'syrup', 'kite', 'jegi', 'brush', 'drum', 'club', 'scale', 'ricecake', 'streamer', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes',
+ICONS = ('bead', 'roll', 'flint', 'rocket', 'sandals', 'plank', 'tteok', 'dagger', 'sword', 'coins', 'peach', 'ginseng', 'thorn', 'inkstone', 'feather', 'pearl', 'yakgwa', 'mapae', 'ember', 'syrup', 'kite', 'jegi', 'brush', 'drum', 'club', 'scale', 'ricecake', 'streamer', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes',
          'ice', 'soul', 'claw', 'ring', 'bolt', 'ledger', 'book', 'brazier', 'straw', 'quern', 'post', 'rope', 'gamtu', 'lamp', 'bell', 'scroll', 'gourd', 'horn', 'lid', 'cheoyong', 'jamyeong', 'soup', 'vow-dmg', 'vow-rate', 'vow-size', 'vow-hp')
 
 
@@ -159,7 +159,7 @@ for n in MASKS:   # to be laid over a hero's face: 0 looks at the camera, 1 is h
 data['table'] = pack(things, 'table', 3072)
 json.dump(data, open(f'{out}/sheets.json', 'w'), separators=(',', ':'))
 
-for n in ICONS:
+for n in (*ICONS, 'jar'):   # the jar stands about in the hills, and has a button of its own in the yard
     im = Image.open(f'{raw}/{n}/0-0.png').convert('RGBA')
     im = im.crop(trim(im))
     k = 184 / max(im.size)

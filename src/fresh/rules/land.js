@@ -8,14 +8,14 @@ export const SIZE = 5200, CELL = 10, N = SIZE / CELL + 1, EDGE = 240;
 export const LEAVES = 0, MUD = 1, WATER = 2, PATH = 3;
 
 // name: [solid radius, flat radius around it]
-export const SOLID = {
+const SOLID = {
   house: [62, 120], spring: [66, 110], lantern: [44, 80], ginkgo: [78, 118], jangseung: [40, 60], scarecrow: [54, 90], cairn: [44, 70], reed: [0, 40], rock: [26, 44], stall: [54, 84],
   mat: [0, 170], jar: [40, 80], peddler: [54, 100], tavern: [92, 150], shrine: [80, 130], grave: [84, 140], sotdae: [0, 24], mortar: [42, 90], well: [38, 80], dolmen: [122, 210], crocks: [0, 0], bamboo: [0, 0],
   reedbed: [0, 50], pagoda: [50, 86], plinth: [36, 60], stonelamp: [24, 56], boat: [62, 96], willow: [40, 90], totem: [20, 44], rampart: [0, 0], banner: [14, 40], deadtree: [40, 86], beaconfire: [26, 56], silvergrass: [0, 40], gatehouse: [108, 170], ribs: [0, 44],
   pass: [0, 120], toad: [34, 62], captive: [42, 78], foxbead: [0, 54], rollbook: [28, 56],
 };
 // What nobody has told you about: not on the map, and no lamp beside it.
-export const SECRET = {toad: 0, captive: 1, foxbead: 1, rollbook: 2};
+const SECRET = {toad: 0, captive: 1, foxbead: 1, rollbook: 2};
 const CROCKS = 12, TAU = Math.PI * 2, STEP = 160;
 
 const smooth = t => (t = Math.max(0, Math.min(1, t))) * t * (3 - 2 * t);

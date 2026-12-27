@@ -10,7 +10,7 @@ import {chart} from '../view/map.js';
 import {edge} from './edge.js';
 import {face} from '../art.js';
 
-export const PLACE = {jar: '보물 항아리', peddler: '봇짐장수', tavern: '주막', shrine: '서낭나무', grave: '옛 무덤', sotdae: '솟대', mortar: '돌절구', well: '우물', dolmen: '고인돌', pass: '고갯길', toad: '두꺼비', captive: '갇힌 사람', foxbead: '풀숲의 구슬', rollbook: '펼쳐진 명부'};
+const PLACE = {jar: '보물 항아리', peddler: '봇짐장수', tavern: '주막', shrine: '서낭나무', grave: '옛 무덤', sotdae: '솟대', mortar: '돌절구', well: '우물', dolmen: '고인돌', pass: '고갯길', toad: '두꺼비', captive: '갇힌 사람', foxbead: '풀숲의 구슬', rollbook: '펼쳐진 명부'};
 const HIGH = {jar: 74, peddler: 122, tavern: 128, shrine: 190, grave: 92, sotdae: 150, mortar: 92, well: 104, dolmen: 130, crocks: 60, pass: 150, toad: 84, captive: 118};
 const LORD = {mite: '땅에서 지네가 나와요', thief: '땅속 나라 도둑이 나와요', drake: '강철이가 깨어나요'};
 // What a place wants from you, in a line short enough to read at a run.

@@ -594,4 +594,4 @@
 
 새로 열리는 것과 말이 안 되게 세지는 조합이 다시 하게 만든다는 것은 메가봉크 평([Gamereactor](https://www.gamereactor.eu/megabonk-1609343/), [GamesHub](https://www.gameshub.com/?p=2832477)), 두목을 잡아 맵을 넘어가고 이긴 뒤 남아서 기록을 세우는 구조는 [Destructoid](https://www.destructoid.com/how-to-survive-the-final-swarm-for-6-minutes-in-megabonk)를 참고했어요.
 
-메가봉크에서 배운 것은 [메가봉크 깊게 보기](MEGABONK-DEEP-DIVE.md), 지금까지의 평가는 [평가 기록](BEST-BEFORE-EVALUATION.md)에 있어요.
+메가봉크에서 배운 것은 [메가봉크 깊게 보기](MEGABONK-DEEP-DIVE.md), 지금까지의 평가는 [평가 기록](HANBATANG-EVALUATION.md)에 있어요.

@@ -11,7 +11,7 @@ import {SIGNATURE} from '../rules/arms.js';
 const FIRST = {dokkaebi: ['club', '방망이'], haetae: ['scale', '돌비늘'], rabbit: ['ricecake', '찹쌀떡'], sangmo: ['streamer', '상모 띠'], fox: ['bead', '여우 구슬'], reaper: ['roll', '이름표']};
 const TROUPE = Object.keys(HEROES), KIND = {hero: '주인공', arm: '무기', tal: '탈', relic: '보물'};
 // What each further crossing adds to the leaders' habits.
-export const PASSES = ['', '두억시니가 돌진을 두 번 이어서 해요', '어둑시니가 두 배 빨리 커져요', '불가사리가 쇳가루를 더 넓게 뿜어요', '야광귀가 엽전을 절반이나 훔쳐요', '4분의 대장이 둘이 돼요'];
+const PASSES = ['', '두억시니가 돌진을 두 번 이어서 해요', '어둑시니가 두 배 빨리 커져요', '불가사리가 쇳가루를 더 넓게 뿜어요', '야광귀가 엽전을 절반이나 훔쳐요', '4분의 대장이 둘이 돼요'];
 export const NTH = ['', '첫째', '둘째', '셋째', '넷째', '다섯째'];
 export const nameOf = l => l.kind === 'hero' ? HEROES[l.id].kin : l.kind === 'arm' ? ARMS[l.id].name : l.kind === 'tal' ? TALS[l.id].name : RELICS[l.id].name;
 export const pictureOf = l => l.kind === 'hero' ? face(l.id) : l.kind === 'tal' ? icon('tal-' + l.id) : icon(l.id);

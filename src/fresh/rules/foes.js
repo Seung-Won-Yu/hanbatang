@@ -13,7 +13,7 @@ export const FOES = {
   mite: {speed: 0, r: 26, xp: 0, big: true}, thief: {speed: 0, r: 26, xp: 0, big: true}, drake: {speed: 0, r: 30, xp: 0, big: true},
 };
 export const NAMED = {brute: '두억시니', gloom: '어둑시니', bulga: '불가사리', yagwang: '야광귀', wisp: '귀신불', drowned: '물귀신', mite: '지네', thief: '땅속 나라 도둑', drake: '강철이'};
-export const LOOKS = ['달걀귀신', '몽달귀신', '처녀귀신'];
+const LOOKS = ['달걀귀신', '몽달귀신', '처녀귀신'];
 const MOST = 660, SPRINT = 360;
 
 // Every star earned on the way buys this many seconds in the last village: what makes leaving early worth the danger.

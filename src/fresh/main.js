@@ -10,7 +10,7 @@ import {ease} from './ease.js';
 import {banish, choose, deal, finish, late, newRun, redraw, step, sweep, OPENS, STEP} from './rules/run.js';
 import {about, freeze, thaw} from './rules/keep.js';
 import {isOpen, settle, terms} from './rules/ledger.js';
-import {CHIEFS, TOWNS, ZONES} from './rules/towns.js';
+import {TOWNS, ZONES} from './rules/towns.js';
 import {NAMED} from './rules/foes.js';
 import {HEROES} from './rules/heroes.js';
 import {RELICS} from './rules/goods.js';

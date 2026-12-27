@@ -3,7 +3,6 @@ import {TABLE, brush, icon, outline} from '../art.js';
 import {GRADES, RELICS, WAYS} from '../rules/goods.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
-export const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 export const won = n => Math.round(n).toLocaleString('ko-KR');
 export const pct = v => `${Math.round(v * 100)}%`;
 export const time = t => { const s = Math.max(0, Math.floor(t)); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };
