@@ -156,8 +156,4 @@ for n in ICONS:
     save(sq, f'{out}/i/{n}.webp', 88)
 for n in MASKS:   # for the wall of the menu, all at one scale
     save(small(Image.open(f'{raw}/tal-{n}.png').convert('RGBA'), 0.45), f'{out}/i/tal-{n}.webp', 90)
-for h in HEROES:
-    if os.path.exists(f'{raw}/big-{h}.png'):
-        im = unveil(Image.open(f'{raw}/big-{h}.png').convert('RGBA'), 230.0)
-        save(im, f'{out}/big-{h}.webp', 90)
 print(sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(out) for f in fs) // 1024, 'KB in all')

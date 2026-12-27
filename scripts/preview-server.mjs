@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
 
 // Serve the built files under the same project prefix as GitHub Pages, without dev asset aliases.
-export function createPreviewServer({root=resolve('dist'),basePath='/woodland-survivors/'}={}){
+export function createPreviewServer({root=resolve('dist'),basePath='/hanbatang/'}={}){
   if(!/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(basePath))throw new Error('Use a slash-delimited project path.');
   root=resolve(root);
   return http.createServer(async(req,res)=>{
@@ -24,7 +24,7 @@ export function createPreviewServer({root=resolve('dist'),basePath='/woodland-su
 }
 
 if(import.meta.url===pathToFileURL(process.argv[1]||'').href){
-  const port=Number(process.env.WOODLAND_PREVIEW_PORT||5201),basePath=process.env.WOODLAND_BASE_PATH||'/woodland-survivors/';
+  const port=Number(process.env.PREVIEW_PORT||5201),basePath=process.env.PREVIEW_BASE||'/hanbatang/';
   const server=createPreviewServer({basePath});
   server.listen(port,'127.0.0.1',()=>console.log(`Built preview · http://127.0.0.1:${server.address().port}${basePath}`));
 }
