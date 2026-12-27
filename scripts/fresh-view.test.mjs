@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
-const art = name => JSON.parse(readFileSync(fileURLToPath(new URL(`../public/art/fresh/${name}`, import.meta.url)), 'utf8'));
+const file = name => readFileSync(fileURLToPath(new URL(`../public/art/fresh/${name}`, import.meta.url)));
 // Answers to any call, and keeps the corners of whatever is sent to be drawn.
 let corners = 0, broken = 0;
 const pretend = known => new Proxy(known, {get: (o, k) => k in o ? o[k] : typeof k === 'string' && k === k.toUpperCase() ? 1 : () => pretend({})});
@@ -15,13 +15,14 @@ const gl = pretend({
 const flat = pretend({createImageData: (w, h) => ({data: new Uint8ClampedArray(w * h * 4)}), measureText: () => ({width: 10})});
 const canvas = () => ({width: 0, height: 0, clientWidth: 390, clientHeight: 844, style: {}, getContext: kind => kind === '2d' ? flat : gl});
 Object.assign(globalThis, {document: {createElement: canvas}, ImageData: class {}, Path2D: class {}, innerWidth: 390, innerHeight: 844, devicePixelRatio: 2,
-  Image: class { set src(v) { queueMicrotask(() => this.onload()); } }, fetch: async at => ({ok: true, json: async () => art(at.split('/').pop())})});
+  Image: class { set src(v) { queueMicrotask(() => this.onload()); } }, fetch: async at => new Response(file(at.slice('art/fresh/'.length)))});
 
-const {loadArt, loadHero} = await import('../src/fresh/art.js'), {openStage} = await import('../src/fresh/view/stage.js'), {chart} = await import('../src/fresh/view/map.js');
+const {loadArt, loadField, loadHero} = await import('../src/fresh/art.js'), {openStage} = await import('../src/fresh/view/stage.js'), {chart} = await import('../src/fresh/view/map.js');
 const {hurt, newRun, tune} = await import('../src/fresh/rules/run.js'), {summon} = await import('../src/fresh/rules/lords.js'), {chief} = await import('../src/fresh/rules/chiefs.js');
 const {accept} = await import('../src/fresh/rules/cards.js'), {TALS, wear} = await import('../src/fresh/rules/masks.js'), {ARMS, RELICS} = await import('../src/fresh/rules/goods.js'), {HEROES} = await import('../src/fresh/rules/heroes.js'), {play} = await import('./fresh-bots.mjs');
 
-const pictures = await loadArt('dokkaebi'), stage = openStage(canvas(), pictures);
+const pictures = await loadArt(); await loadField(pictures);
+const stage = openStage(canvas(), pictures);
 await Promise.all(Object.keys(HEROES).map(loadHero));
 // Plays on for a while with a frame drawn every few steps, the way the page does it. `each` sees every step first.
 function show(run, seconds, each = () => {}, {style = 'run', every = 4} = {}) {
@@ -86,4 +87,22 @@ test('what is said waits behind a paper on the real page too, and the page asks 
   // The page itself cannot be opened here, so its two promises are read off it: a chain caught behind a paper is held back, and a new village clears what was said of the last before anything is answered.
   const main = readFileSync(fileURLToPath(new URL('../src/fresh/main.js', import.meta.url)), 'utf8'), body = main.slice(main.indexOf('function answer(events)'));
   assert.match(main, /const heard = ripe\(run\);\s*if \(heard\.length\) \{ answer\(heard\)/); assert.ok(body.indexOf("e.t === 'town')) ui.hush()") > 0 && body.indexOf("e.t === 'town')) ui.hush()") < body.indexOf('for (const e of events)'));
+});
+
+test('what is lost on the way is asked for again twice, and only then given up', async t => {
+  const {loadArt, loadHero, share} = await import('../src/fresh/art.js'), was = globalThis.fetch, clock = globalThis.setTimeout, asked = {}, bad = {};
+  t.after(() => { globalThis.fetch = was; globalThis.setTimeout = clock; });
+  globalThis.setTimeout = (f, ms) => ms > 5000 ? clock(f, 60) : setImmediate(f); // a line is quiet after a moment here, not fifteen seconds
+  globalThis.fetch = async (url, {signal}) => {
+    const name = url.split('/').pop(); asked[name] = (asked[name] || 0) + 1;
+    if (bad[name] === 'hang' && asked[name] === 1) return new Promise((_, no) => signal.addEventListener('abort', () => no(new Error('gone quiet'))));
+    if (bad[name] === 'half' && asked[name] === 1) return new Response(new ReadableStream({start(c) { c.enqueue(new Uint8Array(50)); c.error(new Error('cut')); }}), {headers: {'content-length': '100'}});
+    if (asked[name] <= (bad[name] | 0)) return new Response('', {status: 503});
+    return new Response('{"a":[1,"M0 0"]}', {headers: {'content-length': '16'}});
+  };
+  Object.assign(bad, {'sheets.json': 2, 'words.json': 'half'});
+  const art = await loadArt(); assert.deepEqual(art.sheets, {a: [1, 'M0 0']}); assert.deepEqual(asked, {'sheets.json': 3, 'words.json': 2}); assert.equal(share(), 1, 'what was thrown away does not count');
+  Object.assign(bad, {'sheets.json': 'hang', 'words.json': 0}); asked['sheets.json'] = 0; await loadArt(); assert.equal(asked['sheets.json'], 2, 'a line that has gone quiet counts as lost');
+  bad['sheets.json'] = 9; asked['sheets.json'] = 0; await assert.rejects(loadArt(), /sheets\.json 503/); assert.equal(asked['sheets.json'], 3);
+  bad['nobody.webp'] = 9; await assert.rejects(loadHero('nobody')); assert.equal(asked['nobody.webp'], 3); await assert.rejects(loadHero('nobody')); assert.equal(asked['nobody.webp'], 6, 'and asked for afresh when wanted again');
 });

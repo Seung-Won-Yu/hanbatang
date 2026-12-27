@@ -3,7 +3,7 @@ import {HEROES} from './rules/heroes.js';
 import {emptyBook, inherit, isOpen} from './rules/ledger.js';
 import {TOWNS} from './rules/towns.js';
 
-const KEY = 'hanbatang-v1';
+export const KEY = 'hanbatang-v1';
 // `most` is the most ghosts sent home in one night by each hero, `rate` the best second anyone had, `pass` how many ways over the mountains are behind you and `climb` which one you mean to take.
 // `half` is a night put away half way, `news` what the yard has not been told yet.
 const blank = () => ({hero: 'dokkaebi', mute: false, still: null, dim: null, big: false, learned: {}, most: {}, rate: 0, seen: {}, nights: 0, wins: 0, pass: 0, climb: 0, book: null, half: null, news: {ledger: 0, hoard: 0}});

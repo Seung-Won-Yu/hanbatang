@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- The picture that comes with a link to the game. Open /scripts/cook/card.html on the dev server at 1200 x 630 and keep what is there as public/art/fresh/app/card.jpg. -->
+<html lang="ko">
+<meta charset="utf-8">
+<title>한바탕 · 링크 그림</title>
+<style>
+body { margin: 0; width: 1200px; height: 630px; overflow: hidden; position: relative; background: linear-gradient(#1b4552, #123440 40%, #0a1c22); }
+.moon { position: absolute; left: 640px; top: 8px; width: 236px; height: 236px; border-radius: 50%; background: #f8d68e; box-shadow: 0 0 90px 24px #f8d68e55; }
+.hills { position: absolute; inset: 236px 0 auto; height: 130px; background: url(/art/fresh/yard/hills.svg) 0 0 / auto 100% repeat-x; }
+.ground { position: absolute; left: -80px; top: -104px; width: 1360px; height: 765px; background: url(/art/fresh/yard/wide.webp) 0 0 / 100% 100%; }
+.fade { position: absolute; inset: 0; background: linear-gradient(90deg, #07161bf0, #07161bb0 34%, #07161b00 58%); }
+img { position: absolute; }
+h1 { position: absolute; left: 64px; top: 196px; margin: 0; } h1 svg { display: block; height: 172px; fill: #fff4dc; overflow: visible; }
+p { position: absolute; left: 70px; top: 394px; margin: 0; color: #f6e9cd; font: 700 30px/1.45 "Pretendard", "Apple SD Gothic Neo", sans-serif; letter-spacing: -.01em; }
+</style>
+<div class="moon"></div><div class="hills"></div><div class="ground"></div>
+<img src="/art/fresh/yard/fox.webp" style="left:798px;top:104px;height:360px">
+<img src="/art/fresh/yard/haetae.webp" style="left:804px;top:206px;height:430px">
+<img src="/art/fresh/yard/dokkaebi.webp" style="left:476px;top:74px;height:574px">
+<div class="fade"></div>
+<h1></h1><p>고을 셋을 넘어 강철이를 잡는<br>한국 요괴 서바이버</p>
+<script type="module">
+const w = await (await fetch('/art/fresh/words.json')).json(); let x = 0, d = '';
+for (const c of '한바탕') { d += `<path transform="translate(${x})" d="${w[c][1]}"/>`; x += w[c][0]; }
+document.querySelector('h1').innerHTML = `<svg viewBox="0 0 ${x} 500">${d}</svg>`;
+await Promise.all([...document.images].map(i => i.decode())); document.body.className = 'ready';
+</script>
+</html>

@@ -1,10 +1,11 @@
-import {loadArt, loadHero, icon, outlook} from './art.js';
+import {EDITION} from './edition.js';
+import {loadArt, loadField, loadHero, icon, outlook, share} from './art.js';
 import {openStage} from './view/stage.js';
 import {paper} from './ui.js';
 import {ripe} from './ui/turns.js';
 import {listen} from './input.js';
 import {hear, mute, rest, scene, wake} from './sound.js';
-import {load, save as write} from './save.js';
+import {KEY, load, save as write} from './save.js';
 import {ease} from './ease.js';
 import {banish, choose, deal, finish, late, newRun, redraw, step, sweep, OPENS, STEP} from './rules/run.js';
 import {about, freeze, thaw} from './rules/keep.js';
@@ -19,12 +20,29 @@ import {TALS} from './rules/masks.js';
 function sorry(why, what) {
   document.querySelector('#menu').innerHTML = `<div class="sorry"><h1>${why}</h1><p>${what}</p><button class="go">다시 열기</button></div>`;
   document.querySelector('.sorry button').onclick = () => location.reload();
-  document.body.classList.add('ready');
+  gone = true; waiting(''); document.body.classList.add('ready');
+}
+const BLIND = ['이 기기에서는 그림을 그릴 수 없어요', '브라우저를 최신으로 올리거나, 설정에서 하드웨어 가속을 켜 주세요.'];
+let gone = false, tick = 0;
+// The curtain: what is being waited for, and how much of it is here.
+function waiting(what) {
+  const el = document.querySelector('#wait'), bar = el.querySelector('b');
+  clearInterval(tick); el.classList.toggle('up', !what);
+  if (!what) return;
+  el.classList.add('part');
+  let most = 0;
+  const show = () => { most = Math.max(most, share()); bar.style.transform = `scaleX(${most})`; };
+  el.querySelector('p').textContent = what; show(); tick = setInterval(show, 120);
 }
 const kept = load(), canvas = document.querySelector('#stage');
-const art = await loadArt(kept.hero).catch(e => { sorry('그림을 다 받지 못했어요', '인터넷이 이어져 있는지 보고 다시 열어 주세요.'); throw e; });
-let stage;
-try { stage = openStage(canvas, art); } catch (e) { sorry('이 기기에서는 그림을 그릴 수 없어요', '브라우저를 최신으로 올리거나, 설정에서 하드웨어 가속을 켜 주세요.'); throw e; }
+if (!globalThis.WebGL2RenderingContext) { sorry(...BLIND); throw new Error('webgl2'); }
+const art = await loadArt().catch(e => { sorry('그림을 다 받지 못했어요', '인터넷이 이어져 있는지 보고 다시 열어 주세요.'); throw e; });
+// The hills are drawn with far more than the yard is, so all that comes while the yard is being looked at. Whoever is quicker waits behind the curtain.
+let stage = null, coming = null;
+const field = () => coming ??= loadField(art).then(() => {
+  try { stage = openStage(canvas, art); } catch (e) { sorry(...BLIND); throw e; }
+  suit();
+}).catch(e => { coming = null; throw e; });
 const ui = paper(art, () => callCard()), input = listen(document.querySelector('#pad'), ui.jump), smooth = ease(k => { art.quality = k; stage.size(); });
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let run = null, playing = false, held = false, acc = 0, last = 0, freezing = 0, slow = 0, slowTo = 1, wait = 0, filed = 0, seen = null, lost = false, warned = false;
@@ -33,7 +51,7 @@ document.body.classList.toggle('touch', touch);
 const save = v => { if (write(v) || warned) return; warned = true; ui.tell('이 창에서는 기록이 남지 않아요. 닫으면 처음부터예요'); };
 // What the device asks for is where the switches start; after that they are yours.
 kept.still ??= calm; kept.dim ??= calm;
-const suit = () => { mute(kept.mute); stage.still(kept.still, kept.dim); document.body.classList.toggle('big', kept.big); };
+const suit = () => { mute(kept.mute); stage?.still(kept.still, kept.dim); document.body.classList.toggle('big', kept.big); };
 suit();
 
 // ---- the yard
@@ -61,8 +79,10 @@ const climb = d => () => { hear('tick'); kept.climb += d; save(kept); front(); }
 async function leave(half) {
   if (off()) return;
   wake(); hear('jump'); ui.leave();
-  try { await Promise.all([loadHero(kept.hero), new Promise(ok => setTimeout(ok, calm ? 0 : 430))]); }
-  catch { front(); return ui.tell('그림을 받지 못했어요. 잠시 뒤에 다시 눌러 주세요'); }
+  const slowly = setTimeout(() => waiting('고을로 가는 길이에요'), 600);
+  try { await Promise.all([field(), loadHero(kept.hero), new Promise(ok => setTimeout(ok, calm ? 0 : 430))]); }
+  catch { if (gone) return; front(); return ui.tell('그림을 받지 못했어요. 인터넷을 보고 다시 눌러 주세요'); }
+  finally { clearTimeout(slowly); if (!gone) waiting(''); }
   start(half);
 }
 // A new night wipes the one put away, so that is asked first.
@@ -147,9 +167,17 @@ addEventListener('blur', pause);
 // A phone call or another tab can stop the sound for good; the next touch brings it back.
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, {capture: true, passive: true});
 // The picture can be taken away while the rules go on. Wait, then draw everything again; the night itself is safe.
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; pause(); setTimeout(() => { if (!lost) return; if (playing && !run.over) file(false); location.reload(); }, 4000); });
-canvas.addEventListener('webglcontextrestored', () => { stage = openStage(canvas, art); lost = false; suit(); if (run) stage.lay(run); });
-addEventListener('resize', () => stage.size());
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!stage) return; lost = true; pause(); setTimeout(() => { if (!lost) return; if (playing && !run.over) file(false); location.reload(); }, 4000); });
+canvas.addEventListener('webglcontextrestored', () => { if (!stage) return; stage = openStage(canvas, art); lost = false; suit(); if (run) stage.lay(run); });
+addEventListener('resize', () => stage?.size());
+// The same game in two windows: whoever wrote last is right. A night going on in this one was written down when it lost the focus, so it can be taken up again from the yard.
+function reread() {
+  if (gone) return;
+  Object.assign(kept, load()); kept.still ??= calm; kept.dim ??= calm; suit();
+  if (playing && !run.over) { held = false; menu(); ui.tell('다른 창에서 놀고 있어서 이 창은 쉬어요'); } else if (!ui.menu.hidden && !off()) front();
+}
+addEventListener('storage', e => { if (e.key === KEY || e.key === null) reread(); });
+addEventListener('pageshow', e => { if (e.persisted) reread(); });
 document.addEventListener('contextmenu', e => { if (playing) e.preventDefault(); });
 document.addEventListener('gesturestart', e => { if (playing && ui.sheet.hidden) e.preventDefault(); });
 
@@ -282,8 +310,19 @@ function ask() {
   };
   ui.show(run, pick, on);
 }
+// One frame that goes wrong is let go. When they all do the night is over for this window, and what was written down last is still there.
+let trips = 0;
 function frame(now) {
+  if (gone) return;
   requestAnimationFrame(frame);
+  try { turn(now); trips = 0; } catch (e) {
+    if (!trips) console.error(e);
+    if (++trips < 45) return;
+    playing = false; ui.close(); ui.hush(); ui.hud.hidden = true; ui.menu.hidden = false; ui.menu.classList.remove('leave'); ui.menu.inert = false; scene('menu');
+    sorry('놀이가 엉켜서 멈췄어요', kept.half ? '조금 전까지의 판은 적어 두었어요. 다시 열면 이어서 할 수 있어요.' : '모아 둔 것은 그대로예요. 다시 열고 새로 벌여 주세요.');
+  }
+}
+function turn(now) {
   const since = (now - last) / 1000 || 0, real = Math.min(0.05, since);
   last = now;
   if (!run || !playing || lost) return;
@@ -317,7 +356,14 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 menu();
-document.body.classList.add('ready');
-// The first cards should not pop in one picture at a time.
-setTimeout(() => ['ember', 'drum', 'syrup', 'jegi', 'kite', 'brush', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes', 'club', 'scale', 'ricecake', 'streamer', 'bead', 'roll', 'rocket', 'bolt', 'rope', 'tteok', 'coins', 'thorn'].forEach(id => { new Image().src = icon(id); }), 800);
+// The yard is shown whole, not a piece at a time. But a picture that will not come keeps nobody waiting for long.
+const ground = new Image();
+ground.src = getComputedStyle(document.querySelector('.ground')).backgroundImage.slice(5, -2);
+await Promise.race([Promise.allSettled([ground, document.querySelector('.star[data-spot=lead] img')].map(i => i.decode())), new Promise(ok => setTimeout(ok, 5000))]);
+waiting(''); document.body.classList.add('ready');
+// Then everything a night needs, so that setting out is at once; the pictures on the first cards; and last a copy of it all for the next visit, unless the line is to be spared.
+Promise.all([field(), loadHero(kept.hero)]).then(() => {
+  for (const id of ['ember', 'drum', 'syrup', 'jegi', 'kite', 'brush', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes', 'club', 'scale', 'ricecake', 'streamer', 'bead', 'roll', 'rocket', 'bolt', 'rope', 'tteok', 'coins', 'thorn']) new Image().src = icon(id);
+  if (EDITION && !navigator.connection?.saveData) return navigator.serviceWorker?.register('./sw.js', {updateViaCache: 'none'});
+}).catch(() => {}); // asked for again when somebody sets out
 export const yard = {get run() { return run; }, get stage() { return stage; }, start, kept};

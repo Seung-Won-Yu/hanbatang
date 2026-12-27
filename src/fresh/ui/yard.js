@@ -30,7 +30,7 @@ export function openYard(art, menu, sheet, cut, {open}) {
       <div class="faces" role="radiogroup" aria-label="주인공 고르기">${TROUPE.map(k => `<button role="radio" data-hero="${k}"><i><img src="${face(k)}" alt=""></i><span></span></button>`).join('')}</div>
       <div class="passes" hidden><button data-do="easier" aria-label="더 쉬운 고개로"></button><p><b></b><span></span></p><button data-do="harder" aria-label="더 사나운 고개로"></button></div>
       <button class="again" data-do="other" hidden></button>
-      <div class="row3"><button class="tile" data-do="ledger"><img src="${icon('book')}" alt="">장부<em hidden></em></button><button class="go" data-do="go"></button><button class="tile" data-do="hoard">${cut('jar', 40)}보물<em hidden></em></button></div>
+      <div class="row3"><button class="tile" data-do="ledger"><img src="${icon('book')}" alt="">장부<em hidden></em></button><button class="go" data-do="go"></button><button class="tile" data-do="hoard"><img src="${icon('jar')}" alt="">보물<em hidden></em></button></div>
     </section>`;
   let asked = {}, chosen = null, saved = null;
   // Whoever is still locked steps up as a shape against the light, in the place of the one you had: the name under the mat is always whoever stands on it.

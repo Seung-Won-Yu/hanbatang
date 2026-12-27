@@ -1,5 +1,5 @@
 // Small things every paper is made of.
-import {brush, icon, outline} from '../art.js';
+import {TABLE, brush, icon, outline} from '../art.js';
 import {GRADES, RELICS, WAYS} from '../rules/goods.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
@@ -28,7 +28,7 @@ export const relicRow = (run, id, i, price, off, veiled) => {
   return `<button class="row" data-i="${i}" ${off ? 'disabled' : ''} style="--c:${WAYS[f.way].colour}"><span class="pic"><img src="${icon(id)}" alt=""></span><span class="txt"><small>${mark(f.way)}${f.grade ? GRADES[f.grade].name : ''}${n ? `<i class="own">${n}개 있음</i>` : ''}</small><strong>${brush(f.name)}</strong><p>${does(id)}. ${f.now(n + 1)}</p></span>${price ? `<b class="price">${price}</b>` : ''}</button>`;
 };
 // A picture cut from the table sheet, for things that have no icon of their own.
-export const cutter = art => (name, px) => { const s = art.sheets.table, f = s.f[name], k = px / Math.max(f[2], f[3]); return `<i class="cut" style="width:${f[2] * k}px;height:${f[3] * k}px;background:url(art/fresh/table.webp) ${-f[0] * k}px ${-f[1] * k}px/${s.w * k}px ${s.h * k}px"></i>`; };
+export const cutter = art => (name, px) => { const s = art.sheets.table, f = s.f[name], k = px / Math.max(f[2], f[3]); return `<i class="cut" style="width:${f[2] * k}px;height:${f[3] * k}px;background:url(${TABLE}) ${-f[0] * k}px ${-f[1] * k}px/${s.w * k}px ${s.h * k}px"></i>`; };
 
 const glyph = c => { const o = outline(c); return o ? `<svg viewBox="0 0 ${o[0]} 500" style="width:${(o[0] / 500).toFixed(3)}em"><path d="${o[1]}"/></svg>` : c; };
 // Numbers in the same hand as the names. Only the figures that changed are drawn again.
