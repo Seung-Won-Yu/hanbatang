@@ -54,7 +54,7 @@ export const RELICS = {
   ice: {name: '석빙고 얼음', way: 'hit', grade: 1, word: '꽁꽁 얼리는', say: '맞은 귀신이 느려져요', now: n => `${pct(chill(n))} 느려져요`},
   soul: {name: '넋전', way: 'hit', grade: 1, word: '넋을 부리는', say: '보낸 귀신의 넋이 다른 귀신을 쫓아요', now: n => `넋이 나올 확률 ${10 * n}%`},
   rocket: {name: '신기전', way: 'hit', grade: 2, word: '불비 내리는', say: '쓰러진 귀신이 솟았다가 떼 속에 떨어져요', now: link},
-  pearl: {name: '여의주', way: 'hit', grade: 3, word: '여의주 문', say: '불, 얼음, 넋이 더 자주 붙어요', now: n => `불, 얼음, 넋 확률 +${50 * n}%`},
+  pearl: {name: '여의주', way: 'hit', grade: 3, word: '여의주 문', say: '불과 넋이 더 자주 나오고 얼음은 더 느리게 해요', now: n => `불과 넋 확률, 얼음의 힘 +${50 * n}%`},
 
   dagger: {name: '은장도', way: 'crit', grade: 0, word: '날 선', say: '급소를 더 자주 때려요', now: n => `급소 확률 +${8 * n}%`},
   claw: {name: '호랑이 발톱', way: 'crit', grade: 0, word: '발톱 세운', say: '처음 때리는 귀신과 대장의 급소를 노려요', now: n => `그때 급소 확률 +${10 * n}%`},

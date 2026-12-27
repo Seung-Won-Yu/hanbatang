@@ -3,6 +3,7 @@
 // hold runs until STILL seconds and then never moves again; stand never moves at all.
 // CALL is the second of each night it goes to the dolmen; It goes home once it has won; with STAY=1 it stays till it drops.
 // BOOK=new plays with only what an empty ledger has open; WELLS=2 stakes the wells of the first two villages.
+// LAG=0.2 gives it a person's hands: where it steers and stops is that many seconds late, since its own answer to everything is instant. Hops stay on the beat, which people do keep.
 // WAY=stand has the first mask be one of that way, to weigh the ways against each other.
 import {fileURLToPath} from 'node:url';
 import {askPrice, boxPrice, choose, mealPrice, newRun, step} from '../src/fresh/rules/run.js';
@@ -12,8 +13,9 @@ import {RELICS, RIPE} from '../src/fresh/rules/goods.js';
 import {emptyBook, terms} from '../src/fresh/rules/ledger.js';
 import {TALS} from '../src/fresh/rules/masks.js';
 import {within} from '../src/fresh/rules/signs.js';
+import {fit, follow, lens, settle} from '../src/fresh/view/lens.js';
 
-const STILL = +(process.env.STILL || 240), CALL = +(process.env.CALL || 420), HOME = !process.env.STAY, WELLS = +(process.env.WELLS || 0), WAY = process.env.WAY, BOOK = process.env.BOOK === 'new' ? {open: terms(emptyBook()).open} : {};
+const STILL = +(process.env.STILL || 240), CALL = +(process.env.CALL || 420), HOME = !process.env.STAY, WELLS = +(process.env.WELLS || 0), WAY = process.env.WAY, LAG = Math.round((process.env.LAG || 0) * 60), BOOK = process.env.BOOK === 'new' ? {open: terms(emptyBook()).open} : {};
 // Chooses as someone who has understood the cards: raise one weapon, take its skill, keep to one way of treasure.
 export function pickFor(run, home = HOME) {
   const m = run.menu, best = score => { let at = null, top = 0; m.options.forEach((o, i) => { const v = score(o, i); if (v > top) { top = v; at = i; } }); return at; }, worth = id => (RELICS[id].way === run.way ? 2 : 0) + RELICS[id].grade + 0.1;
@@ -29,7 +31,9 @@ export function pickFor(run, home = HOME) {
   return null;
 }
 export function play({hero, seed, style, limit = 3000, call = CALL, home = HOME, from = null, watch = null}) {
-  const run = from || newRun({hero, seed, ...BOOK}), runner = style === 'run' || style === 'hold', out = {x: 0, y: 0, tap: false, hold: false, slide: false}, nights = [];
+  const run = from || newRun({hero, seed, ...BOOK}), runner = style === 'run' || style === 'hold', out = {x: 0, y: 0, tap: false, hold: false, slide: false}, nights = [], hands = [], cam = lens();
+  // It looks through a phone held upright.
+  settle(cam, run); fit(cam, run, 390, 844);
   const MID = SIZE / 2;
   let a = run.land.down, menus = 0, crowd = 0, k90 = 0, k150 = 0, d150 = 0, pace = 0, beats = 0, n = 0, still = -1, k0 = 0, k30 = 0, most = 0, boss = null, went = 0, risen = null, curl = null, camp = 0, rested = 0;
   while (!run.over && run.clock < limit) {
@@ -96,11 +100,15 @@ export function play({hero, seed, style, limit = 3000, call = CALL, home = HOME,
     if (style === 'stand' || style === 'hold' && run.clock > STILL) { if (still < 0) { still = run.clock; k0 = run.tally.kills; } out.x = out.y = 0; out.tap = false; if (run.clock - still < 30) k30 = run.tally.kills - k0; }
     else out.tap = runner && !(crowd > 3 && (hero === 'haetae' || hero === 'sangmo')) && (!h.air ? h.sinceLand > 0.02 && h.sinceLand < 0.1 || h.sinceLand > 0.5 : h.jumps > 0 && h.vz < -120);
     if (camp) out.x = out.y = 0;
+    hands.push([out.x, out.y]); if (hands.length > LAG + 1) hands.shift();
+    [out.x, out.y] = hands[0];
     if (!out.x && !out.y) out.tap = false;
     out.hold = false;
     const town = run.town;
     if (run.boss && run.boss !== boss) { boss = run.boss; went = run.t; }
     step(run, out);
+    if (run.town !== town) settle(cam, run);
+    follow(cam, run, 1 / 60);
     watch?.(run);
     if (run.beaten && risen !== run.beaten) { risen = run.beaten; nights.push({town, call: Math.round(went), fight: Math.round(run.t - went), level: run.level, relics: Object.values(run.relics).reduce((p, q) => p + q, 0), kills: run.tally.kills, chain: +run.chain.all.toFixed(2), tals: run.tals.length, hp: Math.round(run.hero.hp / run.stat.hp * 100)}); }
     most = Math.max(most, run.foes.length);

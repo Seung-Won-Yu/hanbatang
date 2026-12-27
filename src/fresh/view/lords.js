@@ -1,6 +1,7 @@
 // The three lords on screen. A lord is many bodies: two of them are lines of carved joints, the third is nine necks out of one trunk.
 import {rgba} from './gl.js';
-const FLAT = Math.sin(50 * Math.PI / 180), RISE = Math.cos(50 * Math.PI / 180), HEAD = ['thiefbite', 'thiefrock', 'thiefwind'];
+import {FLAT, RISE} from './lens.js';
+const HEAD = ['thiefbite', 'thiefrock', 'thiefwind'];
 // Where each neck leaves the trunk: x, y from its feet, the way the collar points, and whether it comes from behind.
 const COLLAR = [[-64, -106, -.82, -.33], [-53, -133, -.67, -.56, 1], [-38, -114, -.47, -.53], [-20, -140, -.25, -.70, 1], [0, -120, 0, -.61], [20, -140, .25, -.70, 1], [38, -114, .47, -.53], [53, -133, .67, -.56, 1], [64, -106, .82, -.33]];
 // Which of the five baked headings, and whether to mirror it.

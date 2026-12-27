@@ -1,7 +1,7 @@
 // Two shapes of danger that no stamped picture can draw, because they turn and open: breath in a fan, and a ring about to draw shut.
 // They read as the baked ones do: crimson inside a pale rim, filling up until they land.
 import {program} from './gl.js';
-const FLAT = Math.sin(50 * Math.PI / 180);
+import {FLAT} from './lens.js';
 export function dangerous(gl) {
   const {p, at} = program(gl, `
     layout(location=0) in vec2 a; uniform vec4 view; uniform vec3 spot; out vec2 q;

@@ -4,6 +4,7 @@ import {paintDabs} from './dabs.js';
 import {cell, FRAMES, MARK} from './strokes.js';
 import {dangerous} from './danger.js';
 import {lordly} from './lords.js';
+import {fit, FLAT, follow, lens, RISE, settle, Y} from './lens.js';
 import {AIR, LAND_FRAG, LAND_VERT, turf} from './soil.js';
 import {CELL, N, SIZE} from '../rules/land.js';
 import {AURA} from '../rules/chiefs.js';
@@ -12,7 +13,6 @@ import {PAGE, followers, stoneyard} from '../rules/hero.js';
 import {ZONES} from '../rules/towns.js';
 import {RELICS, WAYS} from '../rules/goods.js';
 
-const FLAT = Math.sin(50 * Math.PI / 180), RISE = Math.cos(50 * Math.PI / 180);
 const FIVE = ['#ff5a48', '#ffc93a', '#fffaf0', '#5aa8ff', '#9a86ff'];
 
 export function openStage(canvas, art) {
@@ -24,7 +24,7 @@ export function openStage(canvas, art) {
   const tri = gl.createVertexArray(), tb = gl.createBuffer();
   gl.bindVertexArray(tri); gl.bindBuffer(gl.ARRAY_BUFFER, tb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
   let tHero = null, heroKind = null, ground = null, spillTex = null, run = null, glow = null;
-  const cam = {x: 0, y: 0, zoom: 1, w: 1, h: 1, dpr: 1, shake: 0, sx: 0, sy: 0}, bits = [], marks = [], nums = [], blows = [];
+  const cam = lens(), bits = [], marks = [], nums = [], blows = [];
   let still = false, dim = false, wetness = 0, clock = 0, hurt = 0, stretch = 0, thick = 0, slam = 0;
 
   const danger = dangerous(gl), S = art.sheets, dab = dabs.at;
@@ -39,7 +39,6 @@ export function openStage(canvas, art) {
   const daub = (name, x, y, rx, ry, c, light = 0, turn = 0) => { const d = dab[name]; q.add(2, x, y, -rx, -ry, rx, ry, turn ? Math.cos(turn) : 1, turn ? Math.sin(turn) : 0, d[0], d[1], d[2], d[3], c, 0, light); };
   const cut = (name, frame, x, y, rx, ry, c, turn = 0, flash = 0) => { const d = cell(name, frame); q.add(3, x, y, -rx, -ry, rx, ry, turn ? Math.cos(turn) : 1, turn ? Math.sin(turn) : 0, d[0], d[1], d[2], d[3], c, flash); };
   const fire = (x, y, w, h, seed, c = 0xffffffff) => cut('flame', (clock * 15 + seed * 3.7 | 0) % FRAMES, x, y - h * 1.02, w * 1.35, h * 1.2, c);
-  const Y = (y, z) => y * FLAT - z * RISE;
 
   // A line of soft-edged cloth or flesh through points already on the screen.
   const line = (pts, w, c) => { const d = dab.white; for (let i = 1; i < pts.length; i++) { const [x, y] = pts[i - 1], [u, v] = pts[i], l = Math.hypot(u - x, v - y), t = Math.atan2(v - y, u - x); q.add(2, x, y, -1.2, -w, l + 1.4, w, Math.cos(t), Math.sin(t), d[0], d[1], d[2], d[3], c); } };
@@ -70,7 +69,7 @@ export function openStage(canvas, art) {
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, run.land.spill);
     if (heroKind !== run.hero.kind) { if (tHero) gl.deleteTexture(tHero); heroKind = run.hero.kind; tHero = texture(gl, art.heroes[heroKind], {mip: true}); }
-    cam.x = run.hero.x; cam.y = Y(run.hero.y, run.hero.z); cam.shake = 0; hurt = 0; wetness = run.won ? 1 : 0;
+    settle(cam, run); hurt = 0; wetness = run.won ? 1 : 0;
     size();
   }
 
@@ -81,10 +80,8 @@ export function openStage(canvas, art) {
       if (glow) { gl.deleteTexture(glow.t); gl.deleteFramebuffer(glow.f); }
       glow = target(gl, Math.max(64, w >> 2), Math.max(64, h >> 2));
     }
-    cam.w = w; cam.h = h; cam.dpr = dpr;
-    cam.base = Math.max(0.98, Math.min(1.45, Math.sqrt(w * h) / 700));
-    if (run) run.eye = {x: w / 2 / cam.base, y: h / 2 / cam.base / FLAT};
-    if (run) run.reach = Math.max(500, Math.min(760, Math.max(w / 2 / cam.base, h / 2 / cam.base / FLAT) + 70));
+    cam.dpr = dpr;
+    fit(cam, run, w, h);
   }
 
   // ---- effects
@@ -297,20 +294,14 @@ export function openStage(canvas, art) {
     else { const r = b.name === 'star' ? Math.min(b.r, loud(78, 46)) : b.r; cut(b.name, f, b.x, y, r, r * (b.lie ? FLAT : 1), quiet < 1 ? soften(b.c, quiet) : b.c, b.lie ? 0 : b.turn); }
   }
 
-  // ---- one frame. While a lord is up the camera leans his way, less when that would push you up under the words at the top.
+  // ---- one frame
   const lights = [];
   function draw(dt, calm) {
     clock += dt;
     wetness += ((run.won ? 1 : 0) - wetness) * (1 - Math.exp(-0.7 * dt));
-    const h = run.hero, {land: L} = run, fast = Math.max(0, h.v / RUN - 1);
-    const look = calm ? 0 : 0.34, B = !calm && run.boss && !run.boss.dead ? run.boss : null, lx = cam.w / cam.zoom * 0.17, ly = cam.h / cam.zoom * 0.13, pull = (v, m, up = m) => Math.max(-m, Math.min(up, v * 0.4)),
-      tx = h.x + h.vx * look * (B ? 0.4 : 1) + (B ? pull(B.x - h.x, lx) : 0), ty = Y(h.y + h.vy * look * (B ? 0.4 : 1), L.height(h.x, h.y) + (h.z - L.height(h.x, h.y)) * 0.35) + (B ? pull((B.y - h.y) * FLAT, ly, ly * 0.45) : 0), k = 1 - Math.exp(-5.5 * dt);
-    cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
-    cam.zoom += (cam.base * (1 - Math.min(0.14, fast * 0.09) - (B ? 0.06 : 0)) - cam.zoom) * (1 - Math.exp(-2.2 * dt));
-    if (Math.abs(cam.zoom - cam.base) > 0.6) cam.zoom = cam.base;
-    const hw = cam.w / 2 / cam.zoom, hh = cam.h / 2 / cam.zoom, room = 36;
-    cam.x = hw * 2 > SIZE + room * 2 ? SIZE / 2 : Math.max(hw - room, Math.min(SIZE + room - hw, cam.x));
-    cam.y = hh * 2 > SIZE * FLAT + room * 2 ? SIZE * FLAT / 2 : Math.max(hh - room, Math.min(SIZE * FLAT + room - hh, cam.y));
+    const h = run.hero, {land: L} = run;
+    follow(cam, run, dt, calm);
+    const hw = cam.w / 2 / cam.zoom, hh = cam.h / 2 / cam.zoom;
     cam.shake = Math.max(0, cam.shake - dt * 2.4);
     const sh = still ? 0 : cam.shake * cam.shake * 11;
     cam.sx = cam.x + Math.sin(clock * 71) * sh; cam.sy = cam.y + Math.sin(clock * 93) * sh;

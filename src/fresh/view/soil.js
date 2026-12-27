@@ -1,5 +1,5 @@
 // The ground: one height field, one picture of what lies on it, and a pair of greens (or browns) for every quarter.
-const FLAT = Math.sin(50 * Math.PI / 180), RISE = Math.cos(50 * Math.PI / 180);
+import {FLAT, RISE} from './lens.js';
 const TURF = [
   [.235, .265, .165], [.365, .360, .200], // the market: dry straw
   [.175, .300, .140], [.355, .420, .165], // ginkgo hill: gold in the green

@@ -68,7 +68,7 @@ export function settle(book, run, {last = false, night = 99} = {}) {
   for (const id of run.met) if (MET[id] && !book.open[`hero:${id}`]) open(`hero:${id}`);
   const tasks = () => opened.filter(k => !(k.startsWith('hero:') && MET[k.slice(5)])).length;
   for (const l of LEDGER) if (tasks() < MOST && !book.open[keyOf(l)] && done(book, l) >= l.need) open(keyOf(l));
-  if (last && !opened.length && night <= EARLY) { const l = LEDGER.find(l => !book.open[keyOf(l)]); if (l) open(keyOf(l)); }
+  if (last && !opened.length && night <= EARLY) { const l = LEDGER.find(l => !book.open[keyOf(l)]); if (l) { open(keyOf(l)); run.given = true; } }
   // What was opened tonight has to turn up in the next night, and only in the next.
   if (last) book.fresh = [...opened];
   return news;

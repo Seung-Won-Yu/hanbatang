@@ -108,7 +108,7 @@ export function openSheets(art, sheet, cut) {
       open('won', `<div class="rain" aria-hidden="true"></div><div class="scene" aria-hidden="true"><i class="disc"></i>${cut('drake/4-0', 300)}<img src="${standing(run.hero.kind)}" alt=""></div>
         <header><small>강철이가 쓰러지고, 온 마을에 비가 내려요</small><h2>${brush('한바탕')}</h2></header>
         <dl class="passed"><div><dt>이긴 시간</dt><dd>${number(time(run.won.t))}</dd></div><div><dt>잡은 귀신</dt><dd>${number(won(run.tally.kills))}</dd></div></dl>
-        <div class="stay"><p>이긴 판은 적어 두었어요. 더 남으면 귀신이 점점 단단하고 빠르고 아파져요</p><button class="go" data-i="1">${brush('더 남기')}</button><button class="go plain" data-i="0">돌아가기</button></div>`, pick);
+        <div class="stay"><p>이긴 판은 적어 두었어요. 더 남으면 귀신이 점점 단단하고 빨라지고, 맞으면 더 아파요</p><button class="go" data-i="1">${brush('더 남기')}</button><button class="go plain" data-i="0">돌아가기</button></div>`, pick);
     },
   };
   function evolve(run, o, pick) {

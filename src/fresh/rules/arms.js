@@ -64,11 +64,14 @@ function fire(run, a) {
     default: return true;
   }
 }
+// Anyone at all within reach. Most of the crowd is still on its way in while you run, so whoever is asked first is seldom the one: ask on down the line.
 function someone(run, reach) {
-  const h = run.hero;
-  for (let i = 0; i < 6 && run.foes.length; i++) { const f = run.foes[(run.roll() * run.foes.length) | 0]; if (!f.dead && !f.off && !(f.ally > 0) && Math.hypot(f.x - h.x, f.y - h.y) < reach) return f; }
+  const h = run.hero, n = run.foes.length, from = (run.roll() * n) | 0, stride = STRIDES.find(s => n % s);
+  for (let i = 0; i < n; i++) { const f = run.foes[(from + i * stride) % n]; if (!f.dead && !f.off && !f.hid && !(f.ally > 0) && Math.hypot(f.x - h.x, f.y - h.y) < reach) return f; }
   return null;
 }
+// Steps that share no factor with the length of the line, so that everyone in it is asked once, and nobody next to the last.
+const STRIDES = [97, 101, 103];
 const lob = (run, x, y, s) => run.shots.push({...s, kind: 'syrup', lob: true, sx: s.x, sy: s.y, tx: x, ty: y, age: 0, life: 0.55, spin: 0, seen: []});
 const puddle = (run, x, y, r, life, dps) => run.zones.push({kind: 'syrup', x, y, r, life, max: life, dps, src: 'syrup', tick: 0, slow: 0.4});
 

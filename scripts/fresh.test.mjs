@@ -4,7 +4,7 @@ import {existsSync, readFileSync} from 'node:fs';
 import {Worker} from 'node:worker_threads';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {boxPrice, called, choose, deal, FOES, hatch, hurt, NIGHT, newRun, offers, OPENS, RUN, step, sweep, tune, wound, waiting} from '../src/fresh/rules/run.js';
+import {boxPrice, called, choose, closest, deal, FOES, hatch, hurt, near, seen, NIGHT, newRun, offers, OPENS, RUN, step, sweep, tune, wound, waiting} from '../src/fresh/rules/run.js';
 import {raise} from '../src/fresh/rules/land.js';
 import {CHIEFS, STAR, TOWNS, ZONES} from '../src/fresh/rules/towns.js';
 import {foretell, ROOM} from '../src/fresh/rules/signs.js';
@@ -12,7 +12,7 @@ import {again as rouse, left, summon} from '../src/fresh/rules/lords.js';
 import {inscribe, leap, readOut} from '../src/fresh/rules/hero.js';
 import {accept} from '../src/fresh/rules/cards.js';
 import {chief} from '../src/fresh/rules/chiefs.js';
-import {bite, blow, limit, stepFoes, toughness} from '../src/fresh/rules/foes.js';
+import {bite, blow, edge as brink, limit, spawner, stepFoes, toughness} from '../src/fresh/rules/foes.js';
 import {TALS, wear} from '../src/fresh/rules/masks.js';
 import {about as told, freeze, thaw} from '../src/fresh/rules/keep.js';
 import {done, emptyBook, inherit, isOpen, keyOf, LEDGER, known, MET, nearest, settle, terms} from '../src/fresh/rules/ledger.js';
@@ -21,6 +21,7 @@ import {HEROES} from '../src/fresh/rules/heroes.js';
 import {ease} from '../src/fresh/ease.js';
 import {edge} from '../src/fresh/ui/edge.js';
 import {load, save} from '../src/fresh/save.js';
+import {fit, follow, lens, settle as centre, Y} from '../src/fresh/view/lens.js';
 import {play} from './fresh-bots.mjs';
 
 const still = {x: 0, y: 0}, clear = run => { run.menu = null; run.queue.length = 0; run.foes.length = 0; };
@@ -201,7 +202,7 @@ test('leaders are only struck by a chain, never carried off', () => {
 });
 
 test('the better a night chains, the more ghosts pour in to be melted', () => {
-  const pour = relics => { const run = has(relics); run.t = 200; run.eye = {x: 0, y: 0}; for (let i = 0; i < 300; i++) { run.menu = null; run.queue.length = 0; run.pace = 96; run.hero.hp = 99; run.hero.safe = 9; step(run, still); run.events.length = 0; } return run.foes.length + run.tally.kills; };
+  const pour = relics => { const run = has(relics); run.t = 200; run.eye = {x: 0, y: 0, dx: 0, dy: 0}; for (let i = 0; i < 300; i++) { run.menu = null; run.queue.length = 0; run.pace = 96; run.hero.hp = 99; run.hero.safe = 9; step(run, still); run.events.length = 0; } return run.foes.length + run.tally.kills; };
   const few = pour({}), many = pour({rope: 30});
   assert.ok(many > few * 1.3, `${many} against ${few}`);
 });
@@ -218,7 +219,7 @@ test('what guards or saves stops somewhere, however much of it is piled up', () 
 
 test('the ledger writes a name for every critical fall and grows with each book filled', () => {
   const run = has({ledger: 1, dagger: 30});
-  for (let i = 0; i < NAMES; i++) { hatch(run, 'crowd', run.hero.x + 300, run.hero.y); hurt(run, run.foes.at(-1), 1e6); }
+  for (let i = 0; i < NAMES; i++) { hatch(run, 'crowd', run.hero.x + 150, run.hero.y); hurt(run, run.foes.at(-1), 1e6); }
   assert.ok(run.names >= NAMES);
   clear(run); step(run, still);
   about(run.force, 1.01, 0.002);
@@ -237,6 +238,110 @@ function crowded(hero, grown, seconds = 12) {
   }
   return {run, hurt: Object.values(run.tally.dmg).reduce((a, b) => a + b, 0)};
 }
+
+test('the crowd falls on the screen and nowhere else, and a leader can be fought from anywhere', () => {
+  const run = newRun({hero: 'dokkaebi', seed: 3}), h = run.hero, {eye} = run, at = (kind, dx, dy, more) => { const f = hatch(run, kind, h.x + dx, h.y + dy, {hp: 5, max: 5, ...more}); hurt(run, f, 1e6); return !!f.dead; };
+  assert.deepEqual([at('crowd', eye.x + 30, 0), at('crowd', 0, -eye.y - 200), at('crowd', eye.x - 30, 0), at('crowd', 0, eye.y - 200)], [false, false, true, true]);
+  assert.ok(at('brute', eye.x + 200, 0, {elite: true, chief: true}));
+  // The camera runs ahead of you, and so does what can be hit.
+  eye.dx = 80; assert.deepEqual([at('crowd', eye.x + 50, 0), at('crowd', -eye.x + 50, 0)], [true, false]); eye.dx = 0;
+  // What stands on higher ground is drawn higher up, so it leaves by the top sooner.
+  const {land} = run, up = {x: h.x, y: h.y - eye.y + 60, r: 0}; run.land = {...land, height: (x, y) => (y < h.y - 100 ? 0 : 100)}; assert.ok(seen(run, {...up, y: h.y - eye.y - 60})); run.land = {...land, height: (x, y) => (y < h.y - 100 ? 100 : 0)}; assert.ok(!seen(run, up)); run.land = land;
+});
+
+test('nothing you have finds, ties, aims at or writes down a ghost that is still off the screen', () => {
+  const run = newRun({hero: 'reaper', seed: 3}), h = run.hero, out = hatch(run, 'crowd', h.x + 260, h.y), found = all => { const got = []; near(run, h.x, h.y, 300, f => got.push(f), all); return got; };
+  run.named = []; run.lines = 0; run.foes.length = 0; run.foes.push(out);
+  step(run, still); // files everyone into the grid the search reads
+  assert.ok(!found().includes(out) && found(true).includes(out)); assert.notEqual(closest(run, h.x, h.y, 420), out);
+  inscribe(run, out); assert.equal(run.named.length, 0);
+  // A name written on the screen is called wherever its owner has got to.
+  out.hid = false; out.hp = 1; inscribe(run, out); out.hid = true; readOut(run, run.arms[0]); assert.ok(out.dead);
+});
+
+test('what the rules call on the screen is what the camera shows: running, at the ends of the hill, before a lord, at every size', () => {
+  let near = 0;
+  for (const [w, tall] of [[360, 640], [390, 844], [844, 390], [1920, 1080]]) for (const [x, y, lord] of [[2600, 2600], [2600, 2600, true], [70, 70], [5130, 2600], [2600, 5130]]) {
+    const run = newRun({hero: 'fox', seed: 4, town: 2}), h = run.hero, cam = lens(); h.x = x; h.y = y; h.z = run.land.height(x, y); h.vx = 300; h.vy = 90; h.v = 313;
+    if (lord) { run.t = 300; run.called = 3; summon(run, x + 300, y - 260); }
+    centre(cam, run); fit(cam, run, w, tall); for (let i = 0; i < 120; i++) follow(cam, run, 1 / 60);
+    for (let i = 0; i < 400; i++) {
+      const o = {x: x + (run.roll() - 0.5) * w * 2.4, y: y + (run.roll() - 0.5) * tall * 3, r: 0}, px = (o.x - cam.x) * cam.zoom + w / 2, py = (Y(o.y, run.land.height(o.x, o.y)) - cam.y) * cam.zoom + tall / 2, off = Math.min(px, w - px, py, tall - py);
+      if (Math.abs(off) < 1) continue; if (off > 0) near++;
+      assert.equal(seen(run, o), off > 0, `${w}x${tall} at ${x},${y}: ${px | 0},${py | 0}`);
+    }
+  }
+  assert.ok(near > 500);
+  // Lined up on a run it looks ahead, but not as far as it aims, since it is always catching up.
+  const run = newRun({hero: 'fox', seed: 4}), h = run.hero, cam = lens(); h.x = 1500; h.y = 2600; centre(cam, run); fit(cam, run, 390, 844); h.vx = h.v = 300; for (let i = 0; i < 180; i++) { h.x += 5; follow(cam, run, 1 / 60); } assert.ok(run.eye.dx > 35 && run.eye.dx < 65, `${run.eye.dx | 0} ahead`);
+});
+
+test('what is thrown at anyone at all lands on somebody you can see, however few of them there are', () => {
+  const run = newRun({hero: 'rabbit', seed: 5}), h = run.hero, a = {...ARMS.syrup, id: 'syrup', lv: 5, dmg: 1, n: 4, size: 1, last: 1, rate: 1, burst: 1, cd: 0}; clear(run); run.spawn = 99; run.arms = [a];
+  for (let i = 0; i < 193; i++) hatch(run, 'crowd', h.x + 330, h.y - 40 + i % 9, {hp: 1e9}); const one = hatch(run, 'crowd', h.x - 120, h.y + 90, {hp: 1e9}); run.foes.unshift(run.foes.pop());
+  step(run, still); const cans = run.shots.filter(s => s.lob); assert.ok(cans.length >= 4 && cans.every(s => Math.hypot(s.tx - one.x, s.ty - one.y) < 30), cans.map(s => `${s.tx - h.x | 0},${s.ty - h.y | 0}`).join(' '));
+});
+
+test('the ribbon, the knot and the way out of the coil keep to the same rule', () => {
+  // His ring takes in nobody who is not on the screen.
+  const run = newRun({hero: 'sangmo', seed: 7}); let ringed = 0; run.eye = {x: 8, y: 8, dx: 0, dy: 0};
+  for (let i = 0; i < 600; i++) { run.menu = null; run.queue.length = 0; run.hero.hp = 100; if (i % 60 === 0) hatch(run, 'crowd', run.hero.x + 40, run.hero.y + 60, {hp: 1e9}); step(run, {x: Math.cos(i / 30), y: Math.sin(i / 30)}); for (const e of run.events) if (e.t === 'lasso') ringed += e.n; run.events.length = 0; }
+  assert.equal(ringed, 0);
+  // Tied on the screen and dragged off it, a ghost gets away, and is not counted.
+  const tie = newRun({hero: 'dokkaebi', seed: 3}), h = tie.hero; tie.relics.rope = 6; tune(tie); clear(tie); tie.spawn = 99; const g = hatch(tie, 'crowd', h.x + 90, h.y, {hp: 1e4, max: 1e4, held: 9}); step(tie, still);
+  g.tied = true; tie.fuses.push({id: 'rope', t: 0.03, x: g.x, y: g.y, tied: [g]}); g.x = h.x + 400; const before = tie.tally.linked; for (let i = 0; i < 3; i++) step(tie, still); assert.ok(!g.dead && !tie.fuses.length && tie.tally.linked === before);
+  // The crowd stands aside from the only way out of the coil whether you see it or not.
+  const shut = newRun({hero: 'fox', seed: 4, town: 2}); shut.t = 300; shut.called = 3; const L = summon(shut, shut.hero.x + 300, shut.hero.y); clear(shut); Object.assign(L, {mode: 'shut', wait: 9, exit: 0, cx: shut.hero.x, cy: shut.hero.y}); shut.eye = {x: 60, y: 60, dx: 0, dy: 0};
+  const gate = hatch(shut, 'crowd', L.cx + 165, L.cy + 6, {held: 9, hp: 1e9}); for (let i = 0; i < 20; i++) { shut.menu = null; shut.queue.length = 0; step(shut, still); } assert.ok(gate.hid && Math.abs(gate.y - L.cy) > 40, `${gate.y - L.cy | 0} aside`);
+});
+
+test('coins melt whoever stands about the money, before anybody nearer', () => {
+  const run = newRun({hero: 'dokkaebi', seed: 3}), h = run.hero; run.relics.coins = 9; tune(run); run.foes.length = 0;
+  const rich = [0, 1, 2].map(i => hatch(run, 'crowd', h.x + 130, h.y + i * 14, {hp: 1e4, max: 1e4})), poor = hatch(run, 'crowd', h.x - 90, h.y, {hp: 1e4, max: 1e4});
+  run.coins.length = 0; run.coins.push({x: h.x + 130, y: h.y + 8, n: 1, born: 0});
+  run.spawn = 99; step(run, still); for (const q of Object.values(run.due)) q.from.length = 0;
+  run.due.coins.from.push({x: h.x - 100, y: h.y}); run.due.coins.wait = 0; run.events.length = 0;
+  step(run, still);
+  const first = run.events.find(e => e.t === 'chain'); assert.ok(Math.abs(first.x - run.coins[0].x) < 1 && rich.some(f => f.dead), `went for ${first.x - h.x | 0}, nearest was ${poor.x - h.x | 0}`);
+});
+
+test('they start just past the edge of what you see when you mow them down, and none of them waits out there for good', () => {
+  const run = newRun({hero: 'dokkaebi', seed: 7}), h = run.hero; h.x = h.y = 2600; run.surge = 1;
+  for (const [w, tall, dx] of [[199, 562, 0], [199, 562, 90], [199, 562, -90], [434, 262, 60]]) { run.eye = {x: w, y: tall, dx, dy: 0}; run.reach = Math.max(500, Math.max(w, tall) + 70); for (let i = 0; i < 200; i++) { const [x, y] = brink(run); assert.ok(!seen(run, {x, y, r: -100}) && seen(run, {x, y, r: -200}), `${x - h.x - dx | 0}, ${y - h.y | 0}`); } }
+  run.eye.dx = 0; run.surge = 0;
+  // The ring that closes in is out of sight too when it starts, on a phone lying down as well.
+  run.foes.length = 0; run.town = 1; run.t = 70; run.waves = 1; spawner(run, 1 / 60); const ring = run.foes.filter(f => f.pack === run.foes.at(-1).pack); assert.ok(ring.length >= 20 && ring.every(f => f.hid));
+  // At the end of the hill the camera stays behind, and there is far more of it to see on one side.
+  for (const [x, y, w, tall] of [[80, 2600, 662, 486], [80, 80, 662, 486], [80, 80, 883, 648], [2600, 5120, 199, 562], [2600, 2600, 1186, 648]]) {
+    h.x = x; h.y = y; h.face = Math.PI; run.surge = 1; run.eye = {x: w, y: tall, dx: Math.max(0, w - 36 - x), dy: y < 600 ? Math.max(0, tall - 47 - y) : Math.min(0, 5247 - tall - y)}; run.reach = Math.max(500, Math.min(760, Math.max(w, tall) + 70));
+    for (let i = 0; i < 300; i++) { const [ex, ey] = brink(run, true); assert.ok(!seen(run, {x: ex, y: ey, r: 0}), `in sight ${ex - x | 0},${ey - y | 0} from ${x},${y}`); }
+    run.foes.length = 0; run.t = 70; run.waves = 1; spawner(run, 1 / 60); assert.ok(run.foes.filter(f => f.pack === run.foes.at(-1).pack).every(f => f.hid));
+    const [ex, ey] = brink(run), far = hatch(run, 'crowd', ex, ey); stepFoes(run, 1 / 60); assert.ok(Math.hypot(far.x - ex, far.y - ey) < 20, 'moved again as soon as it was put there');
+  }
+  h.x = h.y = 2600; run.surge = 0; run.eye = {x: 199, y: 562, dx: 0, dy: 0}; run.reach = 632;
+  const pace = surge => { run.foes.length = 0; run.surge = surge; const f = hatch(run, 'crowd', h.x + 400, h.y); stepFoes(run, 1 / 60); return Math.hypot(f.vx, f.vy); };
+  assert.ok(pace(1) > pace(0) * 3);
+  // One in five of the drowned stands off to throw: on the screen, not beside it.
+  run.foes.length = 0; run.surge = 0; const thrower = hatch(run, 'drowned', h.x + 420, h.y, {id: 5, hp: 1e9});
+  for (let i = 0; i < 20 * 60; i++) stepFoes(run, 1 / 60);
+  assert.ok(!thrower.hid, `still ${Math.abs(thrower.x - h.x) | 0} off`);
+});
+
+test('grown well, he stands in the middle of them on a phone held upright, not in an empty field', () => {
+  for (const [x, y] of [[199, 562], [298, 260]]) {
+    const run = newRun({hero: 'dokkaebi', seed: 21}), seen = [], h = run.hero;
+    run.arms[0].lv = RIPE; run.skills.push({id: run.arms[0].mate, add: 0, lv: 1}); tune(run); { const at = offers(run).findIndex(o => o.kind === 'grow'); run.menu = {kind: 'level', options: offers(run)}; choose(run, at); }
+    Object.assign(run.arms[0], {dmg: 9, size: 1.3, burst: 1.5}); run.arms.push({...ARMS.syrup, id: 'syrup', dmg: 19, n: 4, size: 1.3, lv: 5, last: 2, rate: 1, burst: 1, cd: 0, big: true}); run.skills.push({id: 'yard', add: 0.7, lv: 5}); Object.assign(run.relics, {rocket: 6, bolt: 6, coins: 9, thorn: 6}); run.level = 45; run.pace = 90; tune(run); run.t = 230; run.eye = {x, y, dx: 0, dy: 0}; run.reach = 632;
+    for (let i = 0; i < 24 * 60; i++) {
+      run.menu = null; run.queue.length = 0; h.hp = run.stat.hp; run.over = null; run.t = Math.min(run.t, 235);
+      step(run, still); run.events.length = 0;
+      if (i > 12 * 60 && i % 20 === 0) seen.push(run.foes.filter(f => !f.dead && Math.abs(f.x - h.x) < x && Math.abs(f.y - h.y) < y).length);
+    }
+    seen.sort((a, b) => a - b);
+    assert.ok(seen[seen.length >> 1] >= 60, `${seen[seen.length >> 1]} in sight on ${x}x${y}`);
+    assert.ok(run.pace / 3 > 60, `only ${run.pace / 3 | 0} a second`);
+  }
+});
 
 test('a ripe weapon always offers its last form, and an unripe one never does', () => {
   const run = newRun({hero: 'rabbit', seed: 4});
@@ -585,7 +690,7 @@ test('all the harm done tonight is somebody\'s, and the weapon you came with ans
   assert.deepEqual(top.map(t => t.id), [run.arms[0].id, 'jegi', 'bolt']);
   about(top[0].part, 0.6); about(top.reduce((s, t) => s + t.part, 0), 1);
   // A flame belongs to whatever lit it.
-  const lit = (src, more, fire) => { const r = newRun({hero: 'haetae', seed: 5}); Object.assign(r.relics, more); tune(r); for (let i = 0; i < 12; i++) hatch(r, 'crowd', r.hero.x + 300, r.hero.y, {hp: 1e6}); for (const f of [...r.foes]) hurt(r, f, 100, {src, fire}); r.tally.dmg = {}; for (let i = 0; i < 60; i++) stepFoes(r, 1 / 60); return Object.keys(r.tally.dmg); };
+  const lit = (src, more, fire) => { const r = newRun({hero: 'haetae', seed: 5}); Object.assign(r.relics, more); tune(r); for (let i = 0; i < 12; i++) hatch(r, 'crowd', r.hero.x + 150, r.hero.y, {hp: 1e6}); for (const f of [...r.foes]) hurt(r, f, 100, {src, fire}); r.tally.dmg = {}; for (let i = 0; i < 60; i++) stepFoes(r, 1 / 60); return Object.keys(r.tally.dmg); };
   assert.deepEqual(lit('ember', {}, true), ['ember']); assert.deepEqual(lit('jegi', {flint: 20}, false), ['flint']);
   run.tally.dmg = {}; assert.deepEqual(credit(run), []);
 });
@@ -679,7 +784,7 @@ test('counting twice counts once, three lines open in a night at most, and the r
   assert.ok(nearest(book).every(l => !book.open[keyOf(l)]));
 });
 test('nobody goes home empty-handed in the first ten nights, and those you meet do not count against the three', () => {
-  const book = emptyBook(); for (let night = 1; night <= 10; night++) { const run = nightOf({}); settle(book, run, {night, last: true}); assert.equal(run.unlocked.length, 1); }
+  const book = emptyBook(); for (let night = 1; night <= 10; night++) { const run = nightOf({}); settle(book, run, {night, last: true}); assert.equal(run.unlocked.length, 1); assert.ok(run.given, 'and is told so'); }
   const late = nightOf({}); settle(book, late, {night: 11, last: true}); assert.equal(late.unlocked.length, 0);
   const met = nightOf({shrines: 90, graves: 90, mortar: 90, sotdae: 90}); met.met = Object.keys(MET); settle(book, met, {night: 12, last: true}); assert.equal(met.unlocked.length, 5);
   assert.ok(isOpen(book, 'hero', 'fox') && isOpen(book, 'hero', 'reaper')); assert.deepEqual(terms(book).secrets, ['toad', 'captive']);

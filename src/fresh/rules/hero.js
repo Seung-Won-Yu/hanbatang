@@ -209,7 +209,7 @@ function lasso(run, h, sig, dt) {
         loop.forEach((p, j) => { const q = loop[(j + 1) % loop.length]; area += p.x * q.y - q.x * p.y; cx += p.x; cy += p.y; box.x0 = Math.min(box.x0, p.x); box.x1 = Math.max(box.x1, p.x); box.y0 = Math.min(box.y0, p.y); box.y1 = Math.max(box.y1, p.y); });
         if (Math.abs(area) / 2 < 3200) continue;
         cx /= loop.length; cy /= loop.length;
-        const inside = run.foes.filter(f => !f.dead && f.x > box.x0 && f.x < box.x1 && f.y > box.y0 && f.y < box.y1 && within(loop, f.x, f.y));
+        const inside = run.foes.filter(f => !f.dead && !f.hid && f.x > box.x0 && f.x < box.x1 && f.y > box.y0 && f.y < box.y1 && within(loop, f.x, f.y));
         // Whatever is stuck to the thread goes in with whatever is ringed by it.
         const stuck = new Set(inside);
         for (let j = 0; j < loop.length; j += 2) near(run, loop[j].x, loop[j].y, 46, f => { if (!f.dead && !stuck.has(f)) { stuck.add(f); inside.push(f); } });
@@ -265,7 +265,7 @@ function charm(run, f, sig) {
 function burstOne(run, f, sig) {
   f.ally = 0;
   blast(run, f.x, f.y, 62 * run.stat.size, sig.dmg * 2.6 * sig.burst, 'foxfire', 0, {src: 'charm', push: 90});
-  hurt(run, f, 0, {gone: f.hp, src: 'charm', dry: true, quiet: true});
+  hurt(run, f, 0, {gone: f.hp, src: 'charm', dry: true, quiet: true, far: true});
 }
 function beguile(run, h, sig, dt) {
   if (h.v > 60) { let n = 0; near(run, h.x, h.y, 26 * sig.size, f => { if (n < 3 && charm(run, f, sig)) n++; }); if (n) beat(run, n > 1 ? 2 : 1, 1.8); }
@@ -287,7 +287,7 @@ export function bewitch(run, f, dt) {
 // ---- the messenger: he writes names down, and when the page is full he reads them out
 export const PAGE = 12;
 export function inscribe(run, f, n = 1) {
-  if (f.dead || f.off || !run.named) return;
+  if (f.dead || f.off || f.hid || !run.named) return;
   if (f.tags > 0) { if (!f.big) return; f.tags = Math.min(8, f.tags + n); } else { f.tags = n; run.named.push(f); }
   run.lines += n;
 }
@@ -297,12 +297,13 @@ export function readOut(run, sig) {
   const short = Math.min(40, run.lines - list.reduce((n, f) => n + f.tags, 0)), others = [];
   if (short > 0) near(run, h.x, h.y, 280 * run.stat.size, (f, d) => { if (!f.tags && !f.big) others.push([d, f]); });
   others.sort((a, b) => a[0] - b[0]).slice(0, Math.max(0, short)).forEach(([, f]) => { f.tags = 1; list.push(f); });
+  // A name once written is called wherever its owner has got to since.
   // Whoever is out of sight just now is let off the page, or the next time they are written down it would not count.
   for (const f of run.named) if (f.off) f.tags = 0;
   run.named.length = 0; run.lines = 0;
   if (!list.length) return;
   run.tally.bursts++; run.tally.first ??= run.t;
-  for (const f of list) { const n = f.tags; f.tags = 0; all.push({x: f.x, y: f.y, big: f.big}); hurt(run, f, sig.dmg * (f.big ? 2.4 * n : 5) * sig.burst, {src: 'roll', dry: list.length > 24}); }
+  for (const f of list) { const n = f.tags; f.tags = 0; all.push({x: f.x, y: f.y, big: f.big}); hurt(run, f, sig.dmg * (f.big ? 2.4 * n : 5) * sig.burst, {src: 'roll', dry: list.length > 24, far: true}); }
   run.events.push({t: 'readout', x: run.hero.x, y: run.hero.y, all});
   beat(run, 2, 3);
 }

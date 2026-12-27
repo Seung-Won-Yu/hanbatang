@@ -212,7 +212,7 @@ const BODY = {
       } else if (L.mode === 'shut') {
         // Nobody stands about in the way out.
         const c = Math.cos(L.exit), q = Math.sin(L.exit);
-        near(run, L.cx + c * R, L.cy + q * R, 170, f => { if (f.boss || f.chief) return; const x = f.x - L.cx, y = f.y - L.cy, side = x * -q + y * c, off = 74 - Math.abs(side), by = Math.sign(side || 1) * Math.min(off, 420 * dt); if (off > 0 && x * c + y * q > 30) { f.x -= q * by; f.y += c * by; f.held = Math.max(f.held || 0, 0.3); } });
+        near(run, L.cx + c * R, L.cy + q * R, 170, f => { if (f.boss || f.chief) return; const x = f.x - L.cx, y = f.y - L.cy, side = x * -q + y * c, off = 74 - Math.abs(side), by = Math.sign(side || 1) * Math.min(off, 420 * dt); if (off > 0 && x * c + y * q > 30) { f.x -= q * by; f.y += c * by; f.held = Math.max(f.held || 0, 0.3); } }, true);
         if (L.wait < 0) { L.mode = 'spent'; L.wait = 2; for (const p of P) { p.open = false; if (p.look === 2) p.look = 1; p.soft = 2; } }
       } else if (L.mode === 'spent') {
         // Drawn into a knot with its head on top: the time to hit it.

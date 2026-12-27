@@ -35,7 +35,7 @@ export function newRun({hero = 'dokkaebi', seed = 1, open = null, fresh = [], pa
     seed, open, fresh, pass, secrets: secrets || ['toad', 'captive'], roll: dice(seed ^ 0x5bd1e995), clock: 0, town: 0, over: null, won: null, stay: false, menu: null, queue: [], events: [], ids: 1, reach: 620, frame: 0,
     hero: {kind: hero, top: RUN * HEROES[hero].speed, hp: HEROES[hero].hp, vigor: 0, body: 1, spent: 0},
     path: [], heads: new Int32Array(HW * HW), arms: [{...SIGNATURE[hero], sig: true, lv: 1, cd: 0.4, rate: 1, last: 1, burst: 1}], skills: [], relics: {}, sown: [], vows: {}, tals: [], extra: {}, banned: [], armCap: 9, way: null, burst: 0, embers: [],
-    chain: {by: {}, all: 0, extra: 0, kinds: []}, due: owing(), eye: {x: 205, y: 420}, stars: 0,
+    chain: {by: {}, all: 0, extra: 0, kinds: []}, due: owing(), eye: {x: 205, y: 420, dx: 0, dy: 0}, stars: 0,
     heat: 0, surge: 0, pace: 0, still: 0, stood: 0, root: 0, cord: 0, force: 1, brisk: 1, wide: 1, lurk: 0, veil: 0, grind: 1, knell: 0, boon: 0, spree: 0, sure: 0, encore: 0, names: 0, close: 0, waited: 0, dealing: false,
     level: 1, xp: 0, coin: 0, curse: 0, cursed: 0, meal: false, fed: 0, after: 0, met: [], done: {},
     tally: {kills: 0, lamps: 0, places: 0, top: 0, hops: 0, best: 0, air: 0, dist: 0, bursts: 0, linked: 0, fastest: 0, dmg: {}, first: null, chiefs: 0, lords: 0, relics: 0, jumps: 0, peddlers: 0, grown: 0, shrines: 0, graves: 0, clean: 0, mortar: 0, sotdae: 0, dodged: 0, stars: 0, cakes: 0, fed: 0, stood: 0, longest: 0, jars: 0, wells: 0, brides: 0, wounds: 0, crits: 0, burst: 0},
@@ -152,11 +152,20 @@ function sort(run) {
   }
 }
 const cell = v => Math.max(0, Math.min(HW - 1, (v / HASH) | 0));
-export function near(run, x, y, r, each) {
+// What of the hill is on the screen: `eye` is half its width and height on the ground, and how far its middle is from the hero. A hill hides nothing but lifts what stands on it.
+const TILT = Math.tan(40 * Math.PI / 180);
+export function seen(run, o) {
+  const {hero: h, eye, land} = run, r = o.r || 0;
+  return Math.abs(o.x - h.x - eye.dx) < eye.x - r && Math.abs(o.y - h.y - eye.dy - (land.height(o.x, o.y) - land.height(h.x, h.y)) * TILT) < eye.y - r;
+}
+// The crowd falls where you can watch it fall: until it is on the screen it is `hid`, and nothing you have finds it, ties it or touches it. Grown, your reach is wider than a phone held upright, and what died on its way in left you standing in an empty field. Leaders and lords can be fought from anywhere.
+export const hidden = (run, f) => !f.elite && !f.lord && !seen(run, f);
+// Whoever is within r of a spot. The crowd still off the screen is left out unless `all` is asked for: see `hidden`.
+export function near(run, x, y, r, each, all = false) {
   const pad = r + 40, x1 = cell(x + pad), y1 = cell(y + pad);
   for (let cy = cell(y - pad); cy <= y1; cy++) for (let cx = cell(x - pad); cx <= x1; cx++) for (let i = run.heads[cx + cy * HW]; i >= 0; i = run.links[i]) {
     const f = run.foes[i];
-    if (!f || f.dead || f.off || f.ally > 0) continue;
+    if (!f || f.dead || f.off || f.hid && !all || f.ally > 0) continue;
     const dx = f.x - x, dy = f.y - y, q = r + f.r;
     if (dx * dx + dy * dy < q * q) each(f, Math.hypot(dx, dy) || 1, dx, dy);
   }
@@ -164,7 +173,7 @@ export function near(run, x, y, r, each) {
 export function closest(run, x, y, reach, skip) {
   let best = null, at = reach * reach;
   for (const f of run.foes) {
-    if (f.dead || f.off || f.ally > 0 || f.body || skip?.includes(f.id)) continue;
+    if (f.dead || f.off || f.hid || f.ally > 0 || f.body || skip?.includes(f.id)) continue;
     let d = (f.x - x) ** 2 + (f.y - y) ** 2;
     if (d >= reach * reach) continue;
     // Of many heads the one already hurt is finished first, or none would ever come off.
@@ -198,6 +207,7 @@ export function dull(run, b, dmg, full) {
 }
 export function hurt(run, f, base, o = {}) {
   if (f.dead || f.off || f.ally > 0) return;
+  if (f.hid && !o.far) return;
   const {stat, hero: h} = run, n = has(run, 'claw'), m = has(run, 'ring'), c = has(run, 'cheoyong');
   let dmg = base, crit = 0;
   if (o.gone) dmg = o.gone; // sent off outright
@@ -272,7 +282,7 @@ function met(run, f) {
 // The drought ends: the rain goes out from where the last lord fell, and no ghost is left standing where it has been.
 function wash(run) {
   const {x, y} = run.beaten, far = (RAIN - run.after) * 460, {pace} = run;
-  for (const f of run.foes) if (!f.dead && !f.boss && !(f.ally > 0) && Math.hypot(f.x - x, f.y - y) < far) hurt(run, f, 0, {gone: f.hp, dry: true, quiet: true});
+  for (const f of run.foes) if (!f.dead && !f.boss && !(f.ally > 0) && Math.hypot(f.x - x, f.y - y) < far) hurt(run, f, 0, {gone: f.hp, dry: true, quiet: true, far: true});
   run.pace = pace; // that was the rain's doing, and no record of yours
 }
 // What seeps in without a blow: no pause after it, and nothing to block.
@@ -332,7 +342,7 @@ function temper(run, dt) {
   if (has(run, 'jamyeong') && (run.knell -= dt) <= 0) {
     run.knell = knell(has(run, 'jamyeong')); run.boon = 5;
     run.events.push({t: 'knell', x: h.x, y: h.y});
-    for (const f of [...run.foes]) if (Math.abs(f.x - h.x) < run.eye.x && Math.abs(f.y - h.y) < run.eye.y) hurt(run, f, run.swat, {gone: f.chief || f.boss ? 0 : f.hp, src: 'jamyeong', dry: true, quiet: true});
+    for (const f of [...run.foes]) if (seen(run, f)) hurt(run, f, run.swat, {gone: f.chief || f.boss ? 0 : f.hp, src: 'jamyeong', dry: true, quiet: true});
   }
 }
 

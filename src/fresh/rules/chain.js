@@ -2,7 +2,7 @@
 // collects in its own shape: rocket into the thick of them, bolt to the farthest, rope round a knot of neighbours,
 // tteok outward from where you last came down, coins wherever money lies, thorn from the nearest backwards.
 // A share of it is always collected the hero's own way, so that no two of them melt a crowd alike.
-import {hurt, near, often} from './run.js';
+import {hurt, near, often, seen} from './run.js';
 
 const BEAT = {rocket: 0.14, bolt: 0.07, rope: 0.15, tteok: 0.15, coins: 0.12, thorn: 0.09, dokkaebi: 0.19, haetae: 0.12, rabbit: 0.16, sangmo: 0.2, fox: 0.1, reaper: 0.22}; // seconds between goes
 const TAKE = {rocket: 5, bolt: 1, rope: 7, tteok: 6, coins: 4, thorn: 1, dokkaebi: 9, haetae: 6, rabbit: 6, sangmo: 8, fox: 3, reaper: 9};                  // how many one go takes
@@ -21,10 +21,10 @@ export function link(run, f) {
 }
 
 const big = f => f.elite || f.boss;
-const seen = (run, f) => Math.abs(f.x - run.hero.x) < run.eye.x && Math.abs(f.y - run.hero.y) < run.eye.y;
-const free = f => !f.dead && !f.tied && !(f.ally > 0) && !big(f);
+const free = f => !f.dead && !f.hid && !f.tied && !(f.ally > 0) && !big(f);
 // The leaders are not carried off. They take one more blow where they stand.
 function strike(run, id, f) {
+  if (f.hid) { f.spent = false; return; } // tied on the screen and dragged off it before the knot drew tight
   if (big(f)) hurt(run, f, run.swat, {src: id, dry: true});
   else { run.tally.linked++; if (id === 'haetae') f.stone = 1; hurt(run, f, 0, {gone: f.hp, src: id, dry: true, quiet: true}); }
 }
@@ -37,7 +37,7 @@ function sweep(run, id, x, y, r, most, owed = most) {
   got.sort((a, b) => a[0] - b[0]);
   for (let i = 0; i < got.length && i < all; i++) { if (i >= most) got[i][1].spent = true; strike(run, id, got[i][1]); }
 }
-const best = (run, score) => { let top = null, at = -Infinity; for (const f of run.foes) if (free(f) && seen(run, f)) { const v = score(f); if (v > at) { at = v; top = f; } } return top; };
+const best = (run, score) => { let top = null, at = -Infinity; for (const f of run.foes) if (free(f)) { const v = score(f); if (v > at) { at = v; top = f; } } return top; };
 const away = (f, o) => (f.x - o.x) ** 2 + (f.y - o.y) ** 2;
 
 // Look at a dozen and go for whoever has the most company.
@@ -45,7 +45,7 @@ function thick(run, o) {
   let top = null, at = -1;
   for (let i = 0; i < 14; i++) {
     const f = run.foes[(run.roll() * run.foes.length) | 0];
-    if (!f || !free(f) || !seen(run, f)) continue;
+    if (!f || !free(f)) continue;
     let n = 0;
     near(run, f.x, f.y, 50, () => { n++; });
     if (n > at) { at = n; top = f; }
@@ -88,7 +88,7 @@ const SHAPE = {
   },
   reaper(run, o, m) {
     const all = [], n = m + spare(run, m);
-    for (let i = 0; i < n * 5 && all.length < n; i++) { const f = run.foes[(run.roll() * run.foes.length) | 0]; if (f && free(f) && seen(run, f)) { if (all.length >= m) f.spent = true; all.push({x: f.x, y: f.y}); strike(run, 'reaper', f); } }
+    for (let i = 0; i < n * 5 && all.length < n; i++) { const f = run.foes[(run.roll() * run.foes.length) | 0]; if (f && free(f)) { if (all.length >= m) f.spent = true; all.push({x: f.x, y: f.y}); strike(run, 'reaper', f); } }
     if (!all.length) { const f = best(run, f => -away(f, o)); if (!f) return false; all.push({x: f.x, y: f.y}); strike(run, 'reaper', f); }
     for (const f of run.foes) if (big(f) && !f.dead && !f.off && !f.body && seen(run, f)) { strike(run, 'reaper', f); break; }
     return {x: all[0].x, y: all[0].y, all};
