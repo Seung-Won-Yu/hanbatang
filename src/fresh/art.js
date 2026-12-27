@@ -3,16 +3,18 @@ import {PICTURES} from './edition.js';
 
 const to = name => `art/fresh/${name}${PICTURES && `?v=${PICTURES}`}`;
 const heroes = {}, coming = {}, QUIET = 15000;
-let letters = {}, got = 0, all = 0;
-// How much of what was asked for is here, by weight.
-export const share = () => all ? got / all : 0;
+let letters = {}, got = 0, all = 0, blind = 0;
+// How much of what was asked for is here, by weight. Nothing is said while something asked for has not yet told its weight.
+export const share = () => all && !blind ? got / all : 0;
+export const weighed = () => all && !blind ? `${(got / 1e6).toFixed(1)} / ${(all / 1e6).toFixed(1)}MB` : '';
 // A line that has gone quiet counts as lost, and what was lost is asked for again twice, a little later each time.
 async function get(name) {
   for (let again = 0; ; again++) {
     const cut = new AbortController(), parts = [];
     let patience = setTimeout(() => cut.abort(), QUIET), size = 0, mine = 0;
     try {
-      const answer = await fetch(to(name), {signal: cut.signal});
+      blind++;
+      const answer = await fetch(to(name), {signal: cut.signal}).finally(() => { blind--; });
       if (!answer.ok) throw new Error(`${name} ${answer.status}`);
       all += size = answer.headers.get('content-encoding') ? 0 : Number(answer.headers.get('content-length')) || 0; // squeezed on the way, its length says nothing of what comes out
       for (const reader = answer.body.getReader(); ;) {
@@ -39,6 +41,7 @@ const json = async name => JSON.parse(await (await get(name)).text());
 export const icon = id => to(`i/${id}.webp`);
 export const face = id => to(`yard/face-${id}.webp`);
 export const standing = id => to(`yard/${id}.webp`);
+export const sheet = id => to(`${id}.webp`);
 export const TABLE = to('table.webp');
 // The next village seen from the pass, and the one who stands there looking down at it.
 export const outlook = (id, hero) => [to(`yard/${['', 'ford', 'fort'][id]}.webp`), to(`yard/back-${hero}.webp`)];

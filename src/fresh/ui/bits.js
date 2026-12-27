@@ -1,6 +1,6 @@
 // Small things every paper is made of.
 import {TABLE, brush, icon, outline} from '../art.js';
-import {GRADES, RELICS, WAYS} from '../rules/goods.js';
+import {GRADES, MOST, RELICS, WAYS} from '../rules/goods.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const won = n => Math.round(n).toLocaleString('ko-KR');
@@ -40,3 +40,5 @@ export function figures(el, text) {
 }
 export const number = text => `<span class="fig" role="img" aria-label="${text}">${[...String(text)].map(c => `<i>${glyph(c)}</i>`).join('')}</span>`;
 export {brush, icon};
+// How full the chain is, in the same words on the field and on paper.
+export const linked = ({fold, all}) => fold > 1 ? `×${fold}` : all >= MOST - 0.001 ? '가득' : pct(all);

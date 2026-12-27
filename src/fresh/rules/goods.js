@@ -34,14 +34,14 @@ export const SKILLS = {
 // The four cloths tied to a shrine tree.
 export const VOWS = {
   dmg: {name: '흰 천', line: '공격', by: 0.03, show: '+3%', colour: '#efe7d2'},
-  rate: {name: '노란 천', line: '공격 빠르기', by: 0.03, show: '+3%', colour: '#f0b52e'},
+  rate: {name: '노란 천', line: '공격 속도', by: 0.03, show: '+3%', colour: '#f0b52e'},
   size: {name: '파란 천', line: '공격 크기', by: 0.03, show: '+3%', colour: '#3b86d8'},
   hp: {name: '초록 천', line: '최대 기운', by: 10, show: '+10', colour: '#4f9a72'},
 };
 
 export const GRADES = [
   {name: '보통', mul: 1, weight: 100, colour: '#efe4c8'},
-  {name: '상품', mul: 1.35, weight: 34, colour: '#3f8f86'},
+  {name: '고급', mul: 1.35, weight: 34, colour: '#3f8f86'},
   {name: '특품', mul: 1.8, weight: 10, colour: '#c98a12'},
   {name: '명품', mul: 2.6, weight: 2.4, colour: '#c8321f'},
 ];
@@ -51,7 +51,7 @@ export const GRADES = [
 export const RELICS = {
   flint: {name: '부싯돌', way: 'hit', grade: 0, word: '불붙이는', say: '맞히면 가끔 불이 붙어요', now: n => `불붙을 확률 ${12 * n}%`},
   peach: {name: '복숭아 가지', way: 'hit', grade: 0, word: '귀신 쫓는', say: '맞은 귀신이 더 아파해요', now: n => `3초 동안 피해 +${8 * n}%`},
-  ice: {name: '석빙고 얼음', way: 'hit', grade: 1, word: '꽁꽁 얼리는', say: '맞은 귀신이 느려져요', now: n => `${pct(chill(n))} 느려져요`},
+  ice: {name: '석빙고 얼음', way: 'hit', grade: 1, word: '꽁꽁 얼리는', say: '맞은 귀신이 느려져요', now: n => `1.5초 동안 빠르기 -${pct(chill(n))}`},
   soul: {name: '넋전', way: 'hit', grade: 1, word: '넋을 부리는', say: '보낸 귀신의 넋이 다른 귀신을 쫓아요', now: n => `넋이 나올 확률 ${10 * n}%`},
   rocket: {name: '신기전', way: 'hit', grade: 2, word: '불비 내리는', say: '쓰러진 귀신이 솟았다가 떼 속에 떨어져요', now: link},
   pearl: {name: '여의주', way: 'hit', grade: 3, word: '여의주 문', say: '불과 넋이 더 자주 나오고 얼음은 더 느리게 해요', now: n => `불과 넋 확률, 얼음의 힘 +${50 * n}%`},
@@ -63,7 +63,7 @@ export const RELICS = {
   bolt: {name: '벽조목', way: 'crit', grade: 2, word: '벼락 치는', say: '쓰러진 귀신에서 벼락이 튀어요', now: link},
   ledger: {name: '저승 명부', way: 'crit', grade: 3, word: '이름 적는', say: '급소로 보낼수록 끝없이 세져요', now: n => `급소로 보낸 3천 마리마다 공격 +${n}%`},
 
-  brazier: {name: '화로', way: 'stand', grade: 0, word: '불 쬐는', say: '서면 빨라지고, 선 시간의 세 배만큼 남아요', now: n => `공격 빠르기 +${15 * n}%`},
+  brazier: {name: '화로', way: 'stand', grade: 0, word: '불 쬐는', say: '서면 빨라지고, 선 시간의 세 배만큼 남아요', now: n => `공격 속도 +${15 * n}%`},
   straw: {name: '돗자리', way: 'stand', grade: 0, word: '자리 깐', say: '서면 커지고 기운이 돌아와요. 떠나도 남아요', now: n => `공격 크기 +${15 * n}%, 1초에 기운 ${(100 * rest(n)).toFixed(1)}%`},
   quern: {name: '맷돌', way: 'stand', grade: 1, word: '갈아 버리는', say: '서 있으면 둘레를 갈아요', now: n => `1초마다 모든 무기 힘의 ${40 * n}%`},
   post: {name: '장승 조각', way: 'stand', grade: 1, word: '버티고 선', say: '오래 설수록 세지고 덜 아파요', now: n => `10초를 서면 공격 +${20 * n}%, 아픔 -${pct(brace(n))}`},

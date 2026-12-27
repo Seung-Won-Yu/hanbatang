@@ -26,15 +26,6 @@ time, .coin b, .facts b, .facts s, .price, dd { font-variant-numeric: tabular-nu
 /* A seal pressed in red. */
 .stamp { display: inline-block; background: var(--red); color: #fff3dc; font-weight: 800; border-radius: 3px; box-shadow: inset 0 0 0 1.5px var(--red), inset 0 0 0 2.5px rgba(255, 243, 220, .55); }
 
-/* The curtain, there before anything else is: the name of the game, what is being waited for, and how much of it is here. */
-#wait { position: absolute; inset: 0; z-index: 30; display: grid; align-content: center; justify-items: center; gap: 22px; padding: 24px; text-align: center; color: #f6ecd2; background: linear-gradient(#1b4552, #123440 34%, #0a1c22); transition: opacity .3s, visibility .3s; }
-#wait.up { opacity: 0; visibility: hidden; pointer-events: none; }
-#wait svg { width: min(62vw, 260px); fill: #f8d68e; overflow: visible; } #wait p { font-size: 16px; line-height: 1.55; } #wait .go { width: 220px; margin-top: 18px; text-decoration: none; }
-#wait > i { width: min(56vw, 220px); height: 4px; border-radius: 2px; overflow: hidden; background: #ffffff26; } #wait > i b { display: block; height: 100%; border-radius: 2px; background: #f8d68e; transform-origin: 0 50%; animation: sweep 1.6s ease-in-out infinite; }
-#wait.part > i b { animation: none; transition: transform .2s; }
-#wait > div { display: none; } .stuck #wait > div { display: grid; justify-items: center; } .stuck #wait > p, .stuck #wait > i { display: none; }
-@keyframes sweep { 0% { transform: translateX(-100%) scaleX(.5); } 100% { transform: translateX(100%) scaleX(.5); } }
-
 /* When there is no game to show. */
 .sorry { position: absolute; inset: 0; z-index: 20; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; color: var(--paper); background: #12242e; } .sorry h1 { font-size: 24px; } .sorry p { font-size: 16px; line-height: 1.55; max-width: 320px; } .sorry .go { max-width: 260px; margin-top: 10px; }
 
@@ -97,7 +88,7 @@ time, .coin b, .facts b, .facts s, .price, dd { font-variant-numeric: tabular-nu
 .faces [aria-checked=true] i { background: #35707b; transform: scale(1.06); box-shadow: 0 0 0 3px #ffd98a; }
 .passes { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; text-align: center; margin: -4px 0; } .passes p { font-size: 14px; line-height: 19px; color: #f6e9cd; } .passes b { display: block; font-size: 15px; color: #ffd98a; }
 .passes button { position: relative; height: 44px; } .passes button::before { content: ""; position: absolute; left: 50%; top: 50%; width: 11px; height: 11px; margin: -6px; border: solid #fff4dc; border-width: 3px 3px 0 0; transform: rotate(45deg); } .passes button:first-child::before { transform: rotate(225deg); } .passes button:disabled { opacity: .25; cursor: default; }
-.desk .again { justify-self: center; min-height: 40px; padding: 0 16px; margin: -4px 0; font-size: 15px; font-weight: 700; color: #ffe0a0; text-shadow: 0 1px 4px #000; }
+.desk .again { justify-self: center; min-height: 44px; padding: 0 16px; margin: -6px 0; font-size: 15px; font-weight: 700; color: #ffe0a0; text-shadow: 0 1px 4px #000; }
 .label .hush { font-size: 15px; } .label .hush b { color: #ffd98a; margin-left: 4px; font-variant-numeric: tabular-nums; }
 .row3 .go small { display: block; font-size: 13px; font-weight: 600; margin-top: -1px; opacity: .92; } .row3 .go:has(small) { align-content: center; } .row3 .go:has(small) .brush { font-size: 27px; justify-content: center; }
 .row3 { display: grid; grid-template-columns: 62px minmax(0, 1fr) 62px; gap: 10px; }
@@ -411,6 +402,8 @@ body:not(.touch) .stick { display: none; }
 .shelf button { display: block; width: 100%; aspect-ratio: 1; border-radius: 4px; background: #e9dbb6; }
 .shelf .g1 { background: #a9cdc3; } .shelf .g2 { background: #e8bd62; } .shelf .g3 { background: #dd7a5e; }
 .shelf img { width: 100%; height: 100%; }
+/* A thumb gets the gap round a small square too, and never the next square. */
+.shelf button, .faces button { position: relative; } .shelf button::after { content: ""; position: absolute; inset: -2px; } .faces button::after { content: ""; position: absolute; inset: 0 -4px; }
 #sheet .shelf .none { background: #1d2b34; box-shadow: inset 0 0 0 1px rgba(255, 244, 220, .16); max-width: none; }
 .shelf .none img { filter: brightness(0); opacity: .5; }
 #sheet .shelf .none.g2 { box-shadow: inset 0 0 0 2px #e8bd6288; } #sheet .shelf .none.g3 { box-shadow: inset 0 0 0 2px #dd7a5e99; }
@@ -500,6 +493,12 @@ body:has(.chant > b) .enter { visibility: hidden; } /* what the crowd shouts com
 .call strong { font-size: min(58px, 13.5vw); line-height: 1; } .call .brush { flex-wrap: nowrap; justify-content: center; } @media (max-width: 599px) { .call { padding-inline: 14px; } #shout:has(.call) { padding-top: calc(var(--t) + 172px); } }
 .call strong { display: block; margin-bottom: 6px; }
 .call p { font-size: 15px; font-weight: 600; margin-top: 2px; }
+/* On a short screen there is one line's room between the bars and your head, so the chain steps aside; lying down there is none, so it goes along the bottom. */
+@media (max-height: 700px) and (orientation: portrait) {
+  body:has(.leader, .burst, .call) .chain { visibility: hidden; } #shout:has(.leader, .burst, .call) { padding-top: calc(var(--t) + 158px); }
+  .leader { padding: 3px 14px 5px; } .leader strong { font-size: 30px; } .leader p { font-size: 14px; } .call { padding: 0 14px 4px; } .call strong { font-size: 36px; margin-bottom: 0; } .call p { font-size: 14px; }
+}
+@media (max-height: 500px) { #shout:has(.call) { padding: 0 0 calc(var(--b) + 10px); align-items: end; } .call { align-self: end; padding: 4px 40px 6px; } .call strong { font-size: 34px; margin-bottom: 0; } }
 
 /* ---- wide screens */
 @media (min-width: 900px) and (min-height: 560px) {
@@ -544,9 +543,9 @@ body:has(.chant > b) .enter { visibility: hidden; } /* what the crowd shouts com
   /* The map beside its buttons; what you carry comes after them, further down. */
   .hold .half:has(.chart) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto auto; gap: 10px 22px; width: 100%; max-width: 780px; flex: none; } .hold .half:has(.chart) .chart { grid-row: 1 / 4; } .hold .half:has(.chart) .legend { align-self: start; width: 100%; margin: 6px 0 0; } .hold .half:has(.chart) .two { max-width: none; } .hold .last { position: static; order: 0; background: none; } #sheet.hold > h2, .hold h3, .hold .kit, .hold .worn, .hold .ways, .hold .none { max-width: 780px !important; }
   .chart { width: calc(100dvh - 84px); }
-  .found { top: calc(var(--t) + 108px); left: calc(var(--l) + 14px); } .lordly .found { top: calc(var(--t) + 118px); }
+  .found { top: calc(var(--t) + 108px); left: calc(var(--l) + 14px); } .lordly .found { top: calc(var(--t) + 128px); }
   /* The coins step down a line to make room for the lord: a jar still opens in the middle of that. */
-  .lordly .coin { position: absolute; left: 1px; top: 80px; font-size: 15px; } .boss { top: calc(var(--t) + 12px); left: calc(var(--l) + 254px); right: calc(var(--r) + 118px); max-width: 330px; margin-inline: auto; gap: 6px 12px; grid-template-columns: auto minmax(0, 1fr); align-items: center; } .boss strong { font-size: 19px; } .boss .heads { grid-column: 1 / -1; }
+  .lordly .coin { position: absolute; left: 1px; top: 88px; font-size: 15px; } .boss { top: calc(var(--t) + 12px); left: calc(var(--l) + 254px); right: calc(var(--r) + 118px); max-width: 330px; margin-inline: auto; gap: 6px 12px; grid-template-columns: auto minmax(0, 1fr); align-items: center; } .boss strong { font-size: 19px; } .boss .heads { grid-column: 1 / -1; }
   #sheet { padding-block: 10px; gap: 8px; }
   #sheet > h2 { font-size: 30px; }
   .deal .cards { grid-template-columns: repeat(3, 1fr); max-width: 780px; }
@@ -562,7 +561,7 @@ body:has(.chant > b) .enter { visibility: hidden; } /* what the crowd shouts com
   @media (max-width: 684px) { #sheet.list:has(> .go[data-i=x]) { padding-right: calc(var(--r, 0px) + 122px); } }
   .masks .rows { grid-template-columns: repeat(3, 1fr); max-width: 780px; } #sheet.masks > h2, #sheet.masks .foot { max-width: 780px !important; }
   .row.tal { grid-template-columns: 1fr; grid-template-rows: 96px 1fr; min-height: 206px; } .row.tal .pic img { width: 96px; height: 96px; } .row.tal .txt { align-self: start; } .row.tal .txt strong { font-size: 25px; } .row.tal .txt p { font-size: 13px; }
-  .trio { max-width: 780px; gap: 10px; } .trio button { min-height: 38px; } .trio:has(.rest) { grid-template-columns: repeat(4, 1fr); } .trio .rest { grid-column: auto; }
+  .trio { max-width: 780px; gap: 10px; } .trio button { min-height: 44px; } .trio:has(.rest) { grid-template-columns: repeat(4, 1fr); } .trio .rest { grid-column: auto; }
   /* The well stands beside its terms, and the cloths hang two by two: the choice is never below the edge. */
   #sheet.well { display: grid; grid-template-columns: auto minmax(0, 330px); justify-content: center; align-content: safe center; gap: 8px 28px; } #sheet.well > * { grid-column: 2; } #sheet.well > .cut { grid-area: 1 / 1 / 5 / 2; align-self: center; }
   .rows.four { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 780px; } #sheet:has(> .four) > h2 { max-width: 780px !important; }
@@ -572,6 +571,11 @@ body:has(.chant > b) .enter { visibility: hidden; } /* what the crowd shouts com
   .won > header h2 { font-size: min(58px, 15dvh); } .won > header small { font-size: 14px; } .won .named { font-size: 26px; } .kept { --p: 40px; } .won .passed dd { font-size: 24px; line-height: 26px; margin: 0; } #sheet.won:not(.bill) { gap: min(8px, 1.6dvh) 32px; } .won .stay { gap: 7px; grid-template-columns: 1fr 1fr; } .won .stay p { grid-column: 1 / 3; font-size: 13px; line-height: 1.4; }
   .shelf { grid-template-columns: 1fr 1fr; gap: 6px 22px; max-width: 780px; } .list .shelf { max-width: 780px; } #sheet.hoard > h2 { max-width: 780px !important; }
   .hoard .told { max-width: 780px; }
+  /* Too narrow for the names beside the squares: they go above, and the squares keep the size of a thumb. */
+  @media (max-width: 779px) {
+    #sheet.list.hoard:has(> .go[data-i=x]) { padding-right: calc(var(--r, 0px) + 16px); gap: 6px; } .hoard .shelf { gap: 4px 22px; } .hoard .shelf div { grid-template-columns: repeat(6, minmax(0, 44px)); gap: 2px 5px; }
+    .hoard .shelf div > b { grid-column: 1 / -1; padding: 0 0 0 7px; font-size: 13px; line-height: 14px; } .hoard .told { width: calc(100% - 130px); margin-right: 130px; min-height: 0; padding-block: 10px; }
+  }
   /* The paper stops short of the button that lies in the corner. */
   @media (min-width: 685px) { .hoard .told { width: calc(min(100%, 780px) - 150px); max-width: none; margin-right: 150px; } }
   .burst { padding: 3px 12px 5px; border-block-width: 2px; } .burst strong { font-size: 42px; } .burst p { font-size: 14px; margin-top: 0; } #shout:has(.burst) { align-items: start; padding: 50px 0 0; }

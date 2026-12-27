@@ -48,7 +48,7 @@ export function raise(seed, town = 0, secrets = ['toad', 'captive']) {
 
   const hills = [{x: start.x, y: start.y, r: 330, h: 135}];
   const rise = (where, count, lo, hi, k0, k1) => { for (let i = 0; i < count; i++) { const s = apart(where, 330, hills, 14, 520), r = roll.range(lo, hi); hills.push({...s, r, h: r * roll.range(k0, k1), where}); } };
-  for (const where of QUARTERS.toSorted((p, q) => Q[q].lay.hills[0] - Q[p].lay.hills[0])) rise(where, ...Q[where].lay.hills);
+  for (const where of [...QUARTERS].sort((p, q) => Q[q].lay.hills[0] - Q[p].lay.hills[0])) rise(where, ...Q[where].lay.hills);
   // A levee is a long bank that runs down from one end to the other: get up on it and it carries you.
   const levees = [];
   for (const where of QUARTERS) for (let i = 0; i < (Q[where].lay.levees || 0); i++) {

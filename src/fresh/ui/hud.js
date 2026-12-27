@@ -1,5 +1,5 @@
 // What is on the screen while you run. Everything here reads the run and never changes it.
-import {$, brush, does, figures, icon, pct, press, time, won} from './bits.js';
+import {$, brush, does, figures, icon, linked, pct, press, time, won} from './bits.js';
 import {MOST, RELICS, VOWS, WAYS, onward} from '../rules/goods.js';
 import {BOUGHT, OPENS, STAY, affords, askPrice, boxPrice, late, limit, mealPrice, need, starsNow} from '../rules/run.js';
 import {LAST, TOWNS} from '../rules/towns.js';
@@ -79,7 +79,7 @@ export function openHud(art, hud, cut, onDeal) {
       // Once full it starts again from the left, brighter, towards the next time it bursts.
       E.fill.style.width = pct(all / MOST);
       E.over.style.width = pct(onward(sum));
-      E.odds.textContent = fold > 1 ? `×${fold}` : all >= MOST - 0.001 ? '가득' : pct(all);
+      E.odds.textContent = linked(run.chain);
       E.chain.classList.toggle('full', !!fold);
       E.chain.classList.remove('up'); void E.chain.offsetWidth; E.chain.classList.add('up');
     });

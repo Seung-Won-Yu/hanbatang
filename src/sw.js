@@ -3,19 +3,34 @@
 const EDITION = '', FILES = [];
 const OURS = 'hanbatang-', BOX = OURS + EDITION, SCOPE = new URL('./', self.location), PATIENCE = 4000;
 const fresh = {ignoreVary: true};
+// A box that will not open is no reason to keep anybody out: then everything simply comes from the network.
+const had = async what => { try { return await (await caches.open(BOX)).match(what, fresh); } catch { return undefined; } };
+const keep = async (what, answer) => { try { await (await caches.open(BOX)).put(what, answer); } catch { /* full, most likely */ } };
 
 // All of it or nothing: a box with a hole in it would open a broken game. What the last edition already had is moved over, not fetched again.
-async function pack() {
-  const box = await caches.open(BOX), page = await fetch('./', {cache: 'no-cache'});
+async function front() {
+  const page = await fetch('./', {cache: 'no-cache'});
   if (!page.ok || !(await page.clone().text()).includes(EDITION)) throw new Error('the page is from another edition');
+  return page;
+}
+async function pack() {
+  await front();
+  const box = await caches.open(BOX);
   await Promise.all(FILES.map(async file => {
-    const had = await caches.match(file, fresh);
-    if (had) return box.put(file, had);
+    const old = await caches.match(file, fresh);
+    if (old) return box.put(file, old);
     const got = await fetch(file);
     if (!got.ok) throw new Error(`${file} ${got.status}`);
     return box.put(file, got);
   }));
-  await box.put('./', page);
+  // Pages answers to an old address with the newest file. So if an edition came out while this was going on, some of these are not what they say.
+  try { await box.put('./', await front()); } catch (e) { await caches.delete(BOX); throw e; }
+}
+// Asked by the page once a night can begin: a box that was emptied is filled again, and whoever was played before there was a box is put in it.
+async function mend({edition, played = []}) {
+  if (edition !== EDITION) return;
+  if (!await had('./')) await pack();
+  for (const file of played) if (!await had(file)) { const got = await fetch(file); if (got.ok) await keep(file, got); }
 }
 // Other games live at this address too, so only our own boxes are thrown away. A hero's sheet that is still the right one is taken out first.
 async function tidy() {
@@ -27,24 +42,26 @@ async function tidy() {
   }
 }
 
-// The page comes from the network, so a new edition is there on the next visit. With no connection, or a very slow one, the kept one opens.
+// The page comes from the network, so a new edition is there on the next visit. With no connection, or a very slow one, the kept one opens. So it does when it is asked for by name, because the new one would not.
 async function page(request) {
-  const kept = await (await caches.open(BOX)).match('./', fresh);
+  const kept = await had('./');
   if (!kept) return fetch(request);
+  if (new URL(request.url).search === '?kept') return kept;
   const late = new Promise((_, no) => setTimeout(no, PATIENCE));
   try { const got = await Promise.race([fetch(request), late]); return got.ok ? got : kept; } catch { return kept; }
 }
 // Everything else is looked for at home first. The heroes' large sheets are not in the list: each is kept the first time it is played.
 async function thing(request, url) {
-  const box = await caches.open(BOX), had = await box.match(request, fresh);
-  if (had) return had;
+  const mine = await had(request);
+  if (mine) return mine;
   const got = await fetch(request);
-  if (got.ok && got.status === 200 && url.searchParams.has('v')) box.put(request, got.clone()).catch(() => {});
+  if (got.ok && got.status === 200 && url.searchParams.has('v')) keep(request, got.clone());
   return got;
 }
 
 self.addEventListener('install', e => e.waitUntil(pack()));
-self.addEventListener('activate', e => e.waitUntil(tidy()));
+self.addEventListener('activate', e => e.waitUntil(tidy().then(() => self.clients.claim())));
+self.addEventListener('message', e => e.waitUntil(mend(e.data || {}).catch(() => {})));
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url), at = url.href.startsWith(SCOPE.href) && url.pathname.slice(SCOPE.pathname.length);
   if (e.request.method !== 'GET' || at === false) return;

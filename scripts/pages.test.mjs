@@ -101,9 +101,9 @@ async function keeper(source, boxes = new Map(), line = get) {
   const at = r => new URL(typeof r === 'string' ? r : r.url, base).href, heard = {};
   const open = async name => { if (!boxes.has(name)) boxes.set(name, new Map()); const box = boxes.get(name); return {match: async r => box.get(at(r))?.clone(), put: async (r, a) => { box.set(at(r), a); }, keys: async () => [...box.keys()].map(url => ({url}))}; };
   const caches = {open, keys: async () => [...boxes.keys()], delete: async name => boxes.delete(name), match: async r => { for (const box of boxes.values()) if (box.has(at(r))) return box.get(at(r)).clone(); }};
-  vm.runInNewContext(source, {self: {location: new URL('sw.js', base), addEventListener: (name, f) => { heard[name] = f; }}, caches, URL, Set, Promise, Error, setTimeout: f => setTimeout(f, 60), fetch: (r, how) => line(at(r), how)});
+  vm.runInNewContext(source, {self: {location: new URL('sw.js', base), clients: {claim: async () => {}}, addEventListener: (name, f) => { heard[name] = f; }}, caches, URL, Set, Promise, Error, setTimeout: f => setTimeout(f, 60), fetch: (r, how) => line(at(r), how)});
   const tell = async (name, e = {}) => { let left; heard[name]({...e, waitUntil: p => { left = p; }, respondWith: p => { left = p; }}); return left; };
-  return {boxes, install: () => tell('install'), activate: () => tell('activate'), ask: (url, mode = 'cors') => tell('fetch', {request: {url: at(url), method: 'GET', mode}})};
+  return {boxes, install: () => tell('install'), activate: () => tell('activate'), told: data => tell('message', {data}), ask: (url, mode = 'cors') => tell('fetch', {request: {url: at(url), method: 'GET', mode}})};
 }
 
 test('the game that was kept opens with no connection, whole or not at all', async () => {
@@ -122,11 +122,34 @@ test('the game that was kept opens with no connection, whole or not at all', asy
   // The next edition takes over what has not changed, throws the old box away, and leaves other games alone.
   down = false; asked = 0; const next = source.replaceAll(edition, 'next-one'), front = (await built('index.html')).replaceAll(edition, 'next-one');
   const n = await keeper(next, k.boxes, async (url, how) => { asked++; return url === base ? new Response(front) : get(url, how); });
-  await n.install(); assert.equal(asked, files.filter(file => file.endsWith(edition)).length + 1, 'only the code is fetched again');
+  await n.install(); assert.equal(asked, files.filter(file => file.endsWith(edition)).length + 2, 'only the code is fetched again, and the page looked at before and after');
   await n.activate(); assert.deepEqual([...n.boxes.keys()].sort(), ['another-game', 'hanbatang-next-one']); assert.ok(n.boxes.get('hanbatang-next-one').has(new URL(`art/fresh/fox.webp?v=${pictures}`, base).href));
   // One file short, or a page from another edition: nothing is kept.
   const short = await keeper(source, new Map(), async (url, how) => url.includes('words.json') ? new Response('', {status: 503}) : get(url, how)); await assert.rejects(short.install()); assert.ok(!short.boxes.get(name).has(base));
   const mixed = await keeper(source, new Map(), async (url, how) => url === base ? new Response(front) : get(url, how)); await assert.rejects(mixed.install());
+});
+
+test('an edition that comes out half way leaves no mixture behind', async () => {
+  const {edition} = await marks(), source = await built('sw.js'), later = (await built('index.html')).replaceAll(edition, 'next-one'); let looked = 0;
+  const k = await keeper(source, new Map(), async (url, how) => url === base && looked++ ? new Response(later) : get(url, how));
+  await assert.rejects(k.install()); assert.equal(k.boxes.size, 0);
+});
+
+test('a box that was emptied is filled again, and whoever was played before there was one is put in it', async () => {
+  const {edition, pictures} = await marks(), source = await built('sw.js'), name = `hanbatang-${edition}`, fox = `art/fresh/fox.webp?v=${pictures}`; let down = false;
+  const k = await keeper(source, new Map(), async (url, how) => { if (down) throw new TypeError('no line'); return get(url, how); });
+  await k.install(); const whole = k.boxes.get(name).size; k.boxes.clear();
+  await k.told({edition: 'another', played: [fox]}); assert.equal(k.boxes.size, 0, 'a page of another edition has no say');
+  await k.told({edition, played: [fox]}); assert.equal(k.boxes.get(name).size, whole + 1);
+  down = true; assert.equal((await k.ask(fox)).status, 200); assert.equal((await k.ask('./', 'navigate')).status, 200);
+});
+
+test('the kept game can be asked for by name, and boxes that will not open keep nobody out', async () => {
+  const source = await built('sw.js'); let asked = 0;
+  const k = await keeper(source, new Map(), async (url, how) => { asked++; return get(url, how); }); await k.install(); asked = 0;
+  assert.match(await (await k.ask('./?kept', 'navigate')).text(), /<title>한바탕<\/title>/); assert.equal(asked, 0);
+  const shut = await keeper(source, {has: () => { throw new Error('no room'); }, keys: () => []});
+  assert.equal((await shut.ask('./', 'navigate')).status, 200); assert.equal((await shut.ask('sw.js')).status, 200);
 });
 
 test('a line that hangs opens the kept game', async () => {
