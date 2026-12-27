@@ -25,8 +25,7 @@ for h in only or HEROES:
     a[..., 3] = 255 * (al * (1 - dark) + np.clip((al - 0.08) / 0.92, 0, 1) * far * dark)
     im = Image.fromarray(a.clip(0, 255).astype(np.uint8)).crop((0, round(im.height * LEAD[0]), im.width, round(im.height * LEAD[1])))
     save(small(im, 0.80), f'{out}/yard/{h}.webp', 88)
-    big = f'{raw}/big-{h}.png'   # the two late ones have no big picture of their own in the game
-    big = Image.open(big if os.path.exists(big) else f'{out}/big-{h}.webp').convert('RGBA')
+    big = Image.open(f'{raw}/big-{h}.png').convert('RGBA')
     cx, cy, k = FACE[h]
     r = 31 / 0.15 / k
     save(big.crop((round(cx - r), round(cy - r * 33 / 31), round(cx + r), round(cy + r * 29 / 31))).resize((204, 204), Image.LANCZOS), f'{out}/yard/face-{h}.webp', 88)

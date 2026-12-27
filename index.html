@@ -1,5 +1,22 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#18252c"><title>RIFT · 전선 돌파</title><link rel="icon" href="./mission-icon.svg"><link rel="preload" as="font" type="font/woff2" href="./fonts/woodland/Galmuri11-rift.woff2" crossorigin><link rel="preload" as="font" type="font/woff2" href="./fonts/woodland/Galmuri11-Bold-rift.woff2" crossorigin><link rel="stylesheet" href="./src/frontline/kit.css"><link rel="stylesheet" href="./src/frontline/style.css"><link rel="stylesheet" href="./src/frontline/menus.css"></head>
-<body data-scene="lobby"><canvas id="world" aria-label="RIFT 전장"></canvas>
-<div id="danger"></div><div id="hud" hidden></div><div id="controls" hidden></div>
-<div id="toast" class="trim" role="status"></div><main id="ui"></main><script type="module" src="./src/frontline/main.js"></script></body></html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#16202c">
+<title>한바탕</title>
+<meta name="description" content="한국 요괴 놀이패가 고을 셋을 넘으며 쏟아지는 귀신 떼와 한바탕 노는 서바이버">
+<link rel="icon" href="art/fresh/i/drum.webp">
+<link rel="stylesheet" href="./src/fresh/fresh.css">
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+<div id="pad"></div>
+<div id="hud" hidden></div>
+<main id="menu"></main>
+<div id="sheet" hidden></div>
+<div id="shout" aria-live="polite"></div>
+<noscript>이 게임은 자바스크립트가 필요해요.</noscript>
+<script type="module" src="./src/fresh/main.js"></script>
+</body>
+</html>
