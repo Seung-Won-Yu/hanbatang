@@ -53,9 +53,11 @@ export const LAND_FRAG = `
     float wa=smoothstep(.40,.47,q.z+rough*.8), mu=smoothstep(.40,.46,q.y+rough);
     float rimm=smoothstep(.72,.42,q.y+rough);
     vec2 g2=g; g2+=vec2(lx.y,ly.y)*-1.1*mu*rimm - vec2(lx.z,ly.z)*-.5*wa;
-    g2+=(vec2(noise(w*.055+time*.5),noise(w*.055+9.-time*.4))-.5)*(wa*.22+mu*.12);
+    g2+=(vec2(noise(w*.055+time*.5),noise(w*.055+9.-time*.4))-.5)*mu*.12;
+    // Water is drawn as a painter would: long brush strokes lying across it that slide past each other, never patches.
+    float drift=noise(w*.021+vec2(time*.10,0.))*9., s1=noise(vec2(w.x*.017+time*.22,w.y*.115+drift*.32)), s2=noise(vec2(w.x*.031-time*.17+9.,w.y*.21-drift*.4)), crest=smoothstep(.050,.0,abs(s1-.52))*smoothstep(.30,.62,s2)+.6*smoothstep(.040,.0,abs(s2-.60))*smoothstep(.62,.40,s1);
     float lip=smoothstep(.30,.42,q.z+rough*.8)*(1.-wa); col=mix(col,vec3(.42,.43,.38)*(.8+.4*noise(w*.2)),lip*.75);
-    col=mix(col,mix(vec3(.215,.470,.560),vec3(.105,.290,.430),smoothstep(.45,.85,q.z)),wa);
+    col=mix(col,mix(vec3(.215,.470,.560),vec3(.105,.290,.430),smoothstep(.45,.85,q.z))*(.88+.24*s1)+vec3(.20,.34,.38)*crest*(.45+.55*fine),wa);
     col=mix(col,mix(vec3(.225,.150,.105),vec3(.135,.085,.065),smoothstep(.5,.9,q.y)),mu*.96);
     vec3 n=normalize(vec3(-g2*1.7,1.)); float d=max(dot(n,L),0.)/L.z;
     float shade=mix(.38,1.,d); shade=mix(shade,shade*shade,.35);
@@ -64,7 +66,7 @@ export const LAND_FRAG = `
     if(q.x>.06){ float many=smoothstep(.16,.86,q.x+rough*.6+(noise(w*.017+3.)-.5)*.75*(1.-q.x*.4)); col*=1.-.30*many;
       for(int k=0;k<3;k++){ float z=float(k); vec3 l=leaf(w/(13.-z*1.6)+z*17.3,many*(.72+.2*z)); vec3 c=mix(vec3(.93,.60,.07),vec3(1.,.83,.24),l.z)*l.y; col=mix(col,c*(.62+.38*shade),l.x); } }
     vec3 ns=normalize(vec3(-g2*1.35,1.)); float hl=max(dot(ns,H),0.);
-    col+=vec3(.80,.90,1.)*(pow(hl,90.)*wa*.55+pow(hl,18.)*wa*.07+pow(hl,60.)*mu*.40*(1.-dry));
+    col+=vec3(.80,.90,1.)*(pow(hl,90.)*wa*.35+pow(hl,60.)*mu*.40*(1.-dry));
     // The hills end in mist.
     float mist=smoothstep(215.,60.,edge+90.*(noise(w*.007+time*.02)-.5))*.92;
     o=vec4(mix(col*vec3(1.20,1.17,1.12),haze,mist),1.);

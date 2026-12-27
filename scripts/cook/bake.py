@@ -15,8 +15,8 @@ round_ = 'round' in jobs  # and from every side
 jobs = [j for j in jobs if j not in ('quick', 'round')]
 HERO_FRAMES = [('run', i / 6) for i in range(6)] + [('jump', 0), ('slide', 0), ('smash', 0)]
 # width, height, foot, pixels per unit, frames of walking, colour variants
-FOE_SIZE = {'crowd': (190, 230, 48, 140, 2, 3), 'brute': (310, 322, 102, 140, 4, 1), 'drowned': (200, 200, 52, 140, 1, 1), 'wisp': (130, 180, 36, 140, 2, 1), 'gloom': (250, 250, 72, 140, 4, 1),
-            'bulga': (400, 380, 120, 140, 4, 1), 'yagwang': (340, 340, 100, 140, 4, 1)}
+FOE_SIZE = {'crowd': (190, 230, 48, 140, 2, 3), 'brute': (354, 368, 117, 160, 4, 1), 'drowned': (200, 200, 52, 140, 2, 1), 'wisp': (170, 180, 36, 140, 2, 1), 'gloom': (286, 286, 82, 160, 4, 1),
+            'bulga': (458, 434, 137, 160, 4, 1), 'yagwang': (340, 340, 100, 140, 4, 1)}
 
 
 
@@ -103,12 +103,20 @@ for job in jobs:
             K.frame(w, h, foot, scale)
             for f in range(frames if round_ or not quick else 1):
                 if name == 'wisp':
-                    parts[1][0].rotation_euler = (0.12, 0.22 if f else -0.22, 0)
-                    parts[1][0].scale = (1, 1, 1.12 if f else 0.94)
+                    sway, tall = (0.22 if f else -0.22), (1.12 if f else 0.94)
                 else:
-                    pose(parts, 'run', f / frames)
+                    pose(parts, 'run', 0 if name == 'drowned' else f / frames)
+                    if name == 'drowned' and f:   # reaching with the other hand, and leaning after it
+                        for a, (x, z) in zip(parts[1], ((-0.80, -0.35), (0.50, 0.20))):
+                            a.rotation_euler = (a.rotation_euler[0] + x, a.rotation_euler[1], a.rotation_euler[2] + z)
+                        parts[0].rotation_euler = (0.10, 0.16, 0.22)
                 for d in range(5) if round_ or not quick else (0, 2):  # down, down-right, right, up-right, up; the game mirrors the rest
                     K.root.rotation_euler = (0, 0, math.radians(d * 45))
+                    if name == 'wisp':   # it never turns its back: the skull only half follows, and the flame streams off behind
+                        K.root.rotation_euler = (0, 0, math.radians((0, 22, 38, 34, 14)[d]))
+                        parts[1][0].location = (0, 0.05, 0.18)
+                        parts[1][0].rotation_euler = (0.05, sway - (0, 0.30, 0.55, 0.35, 0)[d], 0)
+                        parts[1][0].scale = (1.42, 1.5, tall * (1, 0.95, 0.85, 0.80, 0.78)[d])
                     if getattr(K, 'plume', None):   # a flame that trails toward the camera is a dot; lean it away
                         K.plume.rotation_euler = ((0.0, 0.10, 0.35, 0.75, 0.95)[d], 0, 0)
                     K.shot(f'{out}/{name}/{look * frames + f}-{d}.png')

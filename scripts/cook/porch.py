@@ -1,4 +1,4 @@
-"""Turn what yard.py baked into what the front page loads.   python3 scripts/cook/porch.py <raw> <public/art/fresh> [hero ...]     With names, only those heroes."""
+"""Turn what yard.py baked into what the front page loads.   python3 scripts/cook/porch.py <raw> <public/art/fresh> [hero ...]     With names, only those heroes; with `pass`, only what is seen from the pass."""
 import os
 import sys
 
@@ -15,6 +15,26 @@ os.makedirs(f'{out}/yard', exist_ok=True)
 LEAD = (0.20, 0.785)  # the slice of a hero's frame that has anything in it; fresh.css knows these two numbers
 FACE = {'dokkaebi': (588, 622, 1), 'haetae': (506, 752, 0.947), 'rabbit': (584, 632, 1), 'sangmo': (557, 546, 1), 'fox': (572, 640, 1), 'reaper': (602, 566, 0.92)}
 
+
+def outlook():  # the two villages seen from the pass, and each hero from behind
+    for n in ('ford', 'fort'):
+        save(Image.open(f'{raw}/{n}.png').convert('RGBA'), f'{out}/yard/{n}.webp', 80)
+    for h in HEROES:
+        im = Image.open(f'{raw}/back-{h}.png').convert('RGBA')
+        x0, y0, x1, y1 = im.getchannel('A').point(lambda v: 255 if v > 200 else 0).getbbox()
+        a = np.asarray(im).astype(np.float32).copy()
+        y, x = np.mgrid[0:im.height, 0:im.width]
+        dark = np.clip(1 - a[..., :3].max(axis=2) / 26, 0, 1) * (a[..., 3] < 245)
+        far = np.clip(1.5 - np.hypot((x - (x0 + x1) / 2) / ((x1 - x0) * 0.34), (y - y1 + 10) / ((y1 - y0) * 0.075)), 0, 1)  # as in the yard
+        a[..., 3] *= 1 - dark * (1 - far)
+        im = Image.fromarray(a.clip(0, 255).astype(np.uint8))
+        x0, y0, x1, y1 = max(0, x0 - 8), max(0, y0 - 8), min(im.width, x1 + 8), min(im.height, y1 + round((y1 - y0) * 0.1))
+        save(im.crop((x0, y0, x1, y1)), f'{out}/yard/back-{h}.webp', 86)
+
+
+if only == ['pass']:
+    outlook()
+    sys.exit()
 for h in only or HEROES:
     im = Image.open(f'{raw}/{h}.png').convert('RGBA')
     a = np.asarray(im).astype(np.float32).copy()
@@ -35,6 +55,7 @@ lamp = Image.open(f'{raw}/lamp.png').convert('RGBA')
 b = trim(lamp)
 save(small(lamp.crop(b), 0.62), f'{out}/yard/lamp.webp', 90)
 print('lamp', b)
+outlook()
 for n in ('tall', 'wide'):
     save(Image.open(f'{raw}/{n}.png').convert('RGBA'), f'{out}/yard/{n}.webp', 82)
 for f in sorted(f for f in os.listdir(f'{out}/yard') if f.endswith('.webp')):

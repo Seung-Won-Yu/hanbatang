@@ -32,13 +32,20 @@ export function lordly({put, daub, fire, Y, line}) {
       if (look === 1 || look === 2) look = 1 + (p.seg + (clock * (L.mode === 'dash' ? 16 : 8) | 0) & 1);
       up = L.mode === 'dash' ? 2 : 1.5 * Math.sin(clock * 12 - p.seg);
     }
-    const k = 1, shape = {flip, turn, c: rgba(1, 1, 1, alpha), flash: Math.min(0.5, p.flash * 0.3 + tint(p, L, clock))};
-    put('table', 0, `${id}/${look}-${d}`, p.x - 0.6, y - up * RISE - 1.4, k, {...shape, flash: 1, c: rgba(1, 0.72, 0.42, 0.45 * alpha)});
+    // Of all that length only the head bites, so the rest of him hangs back in the dark, but for the scales that stand open to be hit.
+    const head = id === 'drake' && !p.seg, k = head ? 1.14 : 1, dark = id === 'drake' && !head && !(p.soft > 1) ? 0.62 : 1, shape = {flip, turn, c: rgba(dark, dark, dark, alpha), flash: id === 'drake' ? Math.min(0.2, p.flash * 0.10 + tint(p, L, clock)) : Math.min(0.5, p.flash * 0.3 + tint(p, L, clock))};   // he is struck without a pause: a full blink each time would leave him white
+    put('table', 0, `${id}/${look}-${d}`, p.x - 0.6, y - up * RISE - (id === 'drake' ? 3.2 : 1.4), k, {...shape, flash: 1, c: rgba(1, 0.76, 0.46, (id === 'drake' ? 0.62 * dark : 0.45) * alpha)}); // lit from above, and he, the last of them, the most
     put('table', 0, `${id}/${look}-${d}`, p.x, y - up * RISE, k, shape);
+    // Its breath: fire that comes and goes between the teeth, so that you find the head first however long the body is.
+    if (head && d < 4 && up < 40) {
+      const a = Math.atan2(p.vy, p.vx || 0.001), c = Math.cos(a), s = Math.sin(a) * FLAT, mx = p.x + c * 46, my = y - up * RISE - 22 + s * 34, b = 0.55 + 0.45 * Math.sin(clock * 2.6);
+      daub('core', mx, my, 58 + 26 * b, 46 + 20 * b, rgba(1, 0.46, 0.10, (0.35 + 0.35 * b) * alpha), 1);
+      for (let i = 0; i < 4; i++) { const t = (clock * 1.5 + i / 4) % 1, g = Math.sin(t * 3.14) * (0.5 + 0.7 * b); fire(mx + c * t * 30 + (i % 2 ? 6 : -6), my + s * t * 24 + 10, 10 * g, 15 * g, i + 3, rgba(1, 1, 1, alpha)); }
+    }
   }
   const knot = (L, p) => { const [dx, dy, ax, ay, back] = COLLAR[8 - p.seg]; return {x: L.x + dx, dy, ax, ay, back}; };
   // Where the rules say a head is, it is over that spot: carried high until it strikes, and then it comes down to the ground.
-  const lift = new WeakMap();
+  const lift = new WeakMap(), lit = new WeakMap();
   function jaw(run, p) {
     const low = p.lunge > 0 || p.act > 0 && p.act < 0.34, to = low ? 8 : 78 + (p.seg % 2) * 26, was = lift.get(p) ?? to, now = was + (to - was) * (low ? 0.4 : 0.12);
     lift.set(p, now);
@@ -77,10 +84,12 @@ export function lordly({put, daub, fire, Y, line}) {
     if (p.gone || p.off || L.mode === 'rise') return;
     const at = jaw(run, p), [x, y] = at;
     if (!knot(L, p).back) neck(run, L, p, Y(L.y, run.land.height(L.x, L.y)), at, clock);
-    const open = p.act > 0.3 || p.lunge > 0, s = p.act > 0 && p.act < 1.3 ? 1 + 0.10 * Math.sin(Math.min(1, (1.3 - p.act) * 2.4) * Math.PI) : 1, name = `${HEAD[p.look]}/${open ? 1 : 0}-0`, sway = Math.sin(clock * 1.8 + p.sway) * 0.09, ko = p.max ? p.hp / p.max : 1;
-    put('table', 0, name, x - 0.7, y - 1.3, s, {turn: sway, flash: 1, c: rgba(1, 0.76, 0.5, 0.45)});
-    put('table', 0, name, x, y, s, {turn: sway, flash: p.flash * 0.45});
-    if (ko < 0.999) { daub('white', x, y + 21, 21.5, 3.6, rgba(0.08, 0.02, 0.05, 0.9)); daub('white', x - 20 + 20 * ko, y + 21, 20 * ko, 2, rgba(1, 0.80, 0.24)); }
+    const open = p.act > 0.3 || p.lunge > 0, s = p.act > 0 && p.act < 1.3 ? 1 + 0.10 * Math.sin(Math.min(1, (1.3 - p.act) * 2.4) * Math.PI) : 1, name = `${HEAD[p.look]}/${open ? 1 : 0}-0`, sway = Math.sin(clock * 1.8 + p.sway) * 0.09, ko = p.max ? p.hp / p.max : 1, busy = p.act > 0 || p.lunge > 0;
+    // The ones about to do something are lit, the rest hang back in the dark. Only the three nearest to coming off say how near.
+    const q = lit.get(p) ?? 1, tone = q + ((busy ? 1 : 0.62) - q) * 0.14; lit.set(p, tone);
+    put('table', 0, name, x - 0.7, y - 1.3, s, {turn: sway, flash: 1, c: busy ? rgba(1, 0.42, 0.30, 0.95) : rgba(1, 0.76, 0.5, 0.45)});
+    put('table', 0, name, x, y, s, {turn: sway, c: rgba(tone, tone, tone), flash: p.flash * 0.35 * tone});
+    if (ko < 0.999 && L.parts.filter(h => !h.body && !h.off && !h.gone && h.max && h.hp / h.max < ko).length < 3) { daub('white', x, y + 21, 21.5, 3.6, rgba(0.08, 0.02, 0.05, 0.9)); daub('white', x - 20 + 20 * ko, y + 21, 20 * ko, 2, rgba(1, 0.80, 0.24)); }
     if (p.look === 2 && open) for (let i = 0; i < 5; i++) { const t = (clock * 2 + i * 0.2) % 1; daub('streak', x + p.vx / (Math.hypot(p.vx, p.vy) || 1) * t * 70, y + 4 + p.vy / (Math.hypot(p.vx, p.vy) || 1) * t * 48, 16, 2, rgba(0.85, 0.95, 1, 0.6 * (1 - t)), 0.3, Math.atan2(p.vy, p.vx)); }
   }
   return {

@@ -4,7 +4,7 @@
 //   signs.js what is about to hurt  cards.js what a level gives  village.js the places  masks.js the masks       road.js from village to village
 import {dice} from './dice.js';
 import {EDGE, SIZE} from './land.js';
-import {BURST, MOST, NAMES, RELICS, SKILLS, VOWS, WAYS, brace, knell, links, mending, namesake, rest, veil, ward} from './goods.js';
+import {MOST, NAMES, RELICS, SKILLS, VOWS, WAYS, brace, knell, links, mending, namesake, rest, veil, ward} from './goods.js';
 import {OWN, link, owing, stepLinks} from './chain.js';
 import {HEROES} from './heroes.js';
 import {NIGHT, TOWNS} from './towns.js';
@@ -14,15 +14,15 @@ import {FOES, clampIn, late, spawner, stepFoes} from './foes.js';
 import {bounty} from './chiefs.js';
 import {stepLord, struck, summon} from './lords.js';
 import {stepSigns} from './signs.js';
-import {accept, advise, offers} from './cards.js';
+import {accept, advise, offers, sated, tie} from './cards.js';
 import {mood, offerTals, firm, poise, shape, wear, wears} from './masks.js';
-import {RAIN, arrive, cross, prizes, setOut} from './road.js';
+import {RAIN, arrive, cross, leave, prizes, setOut} from './road.js';
 import {boxPrice, gather, more, take, visit, wares} from './village.js';
 
 export {BOUGHT, FOES, NAMED, hatch, late, limit} from './foes.js';
 export {RUN} from './hero.js';
 export {banish, need, offers, redraw, ripe, waiting} from './cards.js';
-export {STAY, askPrice, boxPrice, mealPrice, poundable} from './village.js';
+export {STAY, affords, askPrice, boxPrice, mealPrice, poundable} from './village.js';
 export {starsNow} from './road.js';
 export {NIGHT, OPENS} from './towns.js';
 export const STEP = 1 / 60;
@@ -35,7 +35,7 @@ export function newRun({hero = 'dokkaebi', seed = 1, open = null, fresh = [], pa
     seed, open, fresh, pass, secrets: secrets || ['toad', 'captive'], roll: dice(seed ^ 0x5bd1e995), clock: 0, town: 0, over: null, won: null, stay: false, menu: null, queue: [], events: [], ids: 1, reach: 620, frame: 0,
     hero: {kind: hero, top: RUN * HEROES[hero].speed, hp: HEROES[hero].hp, vigor: 0, body: 1, spent: 0},
     path: [], heads: new Int32Array(HW * HW), arms: [{...SIGNATURE[hero], sig: true, lv: 1, cd: 0.4, rate: 1, last: 1, burst: 1}], skills: [], relics: {}, sown: [], vows: {}, tals: [], extra: {}, banned: [], armCap: 9, way: null, burst: 0, embers: [],
-    chain: {by: {}, all: 0, extra: 0, kinds: []}, due: owing(), eye: {x: 205, y: 420, dx: 0, dy: 0}, stars: 0,
+    chain: {by: {}, sum: 0, all: 0, fold: 0, kinds: []}, fold: 0, due: owing(), eye: {x: 205, y: 420, dx: 0, dy: 0}, stars: 0,
     heat: 0, surge: 0, pace: 0, still: 0, stood: 0, root: 0, cord: 0, force: 1, brisk: 1, wide: 1, lurk: 0, veil: 0, grind: 1, knell: 0, boon: 0, spree: 0, sure: 0, encore: 0, names: 0, close: 0, waited: 0, dealing: false,
     level: 1, xp: 0, coin: 0, curse: 0, cursed: 0, meal: false, fed: 0, after: 0, met: [], done: {},
     tally: {kills: 0, lamps: 0, places: 0, top: 0, hops: 0, best: 0, air: 0, dist: 0, bursts: 0, linked: 0, fastest: 0, dmg: {}, first: null, chiefs: 0, lords: 0, relics: 0, jumps: 0, peddlers: 0, grown: 0, shrines: 0, graves: 0, clean: 0, mortar: 0, sotdae: 0, dodged: 0, stars: 0, cakes: 0, fed: 0, stood: 0, longest: 0, jars: 0, wells: 0, brides: 0, wounds: 0, crits: 0, burst: 0},
@@ -68,10 +68,14 @@ export function tune(run) {
   run.power = run.swat = 0;
   for (const a of run.arms) { const blow = a.dmg * (a.n + s.n); run.power += blow * a.rate * s.rate / a.every; run.swat = Math.max(run.swat, blow); }
   s.fist = 5 + run.swat * 0.5; // a heel coming down
-  const {by, all, extra} = links(run.relics), sum = Object.values(by).reduce((a, b) => a + b, 0);
-  run.chain = {by, all, extra, kinds: Object.keys(by).map(way => ({id: WAYS[way].chain, v: by[way]}))};
+  const {by, sum, all, fold} = links(run.relics);
+  run.chain = {by, sum, all, fold, kinds: Object.keys(by).map(way => ({id: WAYS[way].chain, v: by[way]}))};
   if (all) run.chain.kinds.push({id: run.hero.kind, v: sum * OWN[run.arms[0].big ? 1 : 0]});
-  if (all >= BURST && !run.burst) { run.burst = run.clock || 0.01; run.tally.burst = 1; run.events.push({t: 'burst', id: namesake(run.relics, true)}); }
+  if (fold > run.fold) {
+    if (!run.burst) { run.burst = run.clock || 0.01; run.tally.burst = 1; }
+    run.fold = fold;
+    run.events.push({t: 'burst', id: namesake(run.relics, true), fold});
+  }
 }
 const has = (run, k) => run.relics[k] || 0;
 // A chance past one happens once for sure, and maybe again.
@@ -100,16 +104,20 @@ export function choose(run, i) {
   } else if (m.kind === 'shrine' && o) { run.vows[o.id] = (run.vows[o.id] || 0) + 1; run.tally.shrines++; if (m.place.hurt === run.tally.wounds) run.tally.clean++; }
   else if (m.kind === 'mask' && o) wear(run, o.id);
   else if (m.kind === 'road') {
+    // Turned round in the gate: it opens again once you have stepped away from it.
+    if (i === -1 && m.back) { run.way2.shut = true; nextMenu(run); return; }
+    if (o || !(m.left > 0)) leave(run, m);
     if (o) { take(run, o.id); run.events.push({t: 'open'}); if (--m.left > 0) { m.options = prizes(run); run.menu = m; return; } m.options = null; run.menu = m; return; }
     if (m.left > 0) { run.menu = m; return; }
     cross(run);
   } else if (m.kind === 'win') { if (i === 1) { run.stay = true; run.events.push({t: 'stay'}); } else { finish(run); return; } }
   else if (m.kind === 'mortar' && o) {
+    const {sum, all, fold} = run.chain; // what the paper compares with: the treasure that went in still counted then
     if (!--run.relics[o.id]) delete run.relics[o.id];
     if (o.id === 'ginseng') run.sown.pop();
     take(run, o.to);
     run.tally.mortar++;
-    run.queue.push({kind: 'box', id: o.to, from: 'mortar'});
+    run.queue.push({kind: 'box', id: o.to, from: 'mortar', was: {sum, all, fold}});
   } else if (m.kind === 'well' && i === 0) { run.curse++; run.events.push({t: 'well'}); }
   if (m.place && (o || m.kind === 'well' && i === 0) && m.kind !== 'peddler' && m.kind !== 'tavern') m.place.used = true;
   if (m.place) m.place.shut = true; // until you have stepped away once
@@ -119,6 +127,8 @@ export function choose(run, i) {
 // Cards wait until you stop of your own accord. Nobody has to wait longer than twenty seconds, and the first few come at once.
 function nextMenu(run) {
   if (run.menu || !run.queue.length || run.over) return;
+  // Cards that could only be more of the same are never dealt.
+  if (run.queue.some(m => m.kind === 'level') && sated(run)) { const n = run.queue.length; run.queue = run.queue.filter(m => m.kind !== 'level'); for (let i = run.queue.length; i < n; i++) tie(run); tune(run); run.dealing = false; run.waited = 0; if (!run.queue.length) return; }
   let i = run.queue.findIndex(m => m.kind !== 'level');
   if (i < 0) {
     if (!run.dealing && !(run.still > STILL || (!run.hero.air || run.hero.sinceLand < 0.05) && run.waited > Math.min(20, run.level * 3))) return;
@@ -225,7 +235,7 @@ export function hurt(run, f, base, o = {}) {
   run.tally.dmg[by] = (run.tally.dmg[by] || 0) + (f.lord ? dmg : Math.min(dmg, dmg + f.hp));
   if (f.body && !dmg) return;
   if (f.lord && !dmg) { if (!(f.rang > run.clock)) { f.rang = run.clock + 0.3; run.events.push({t: 'glance', x: f.x, y: f.y}); } return; }
-  if (!o.quiet && (!o.dot || run.roll() < 0.3)) run.events.push({t: 'hit', x: f.x, y: f.y, n: dmg, crit: crit > 0, dot: o.dot, big: f.big});
+  if (!o.quiet && (!o.dot || run.roll() < 0.3)) run.events.push({t: 'hit', x: f.x, y: f.y, n: dmg, crit: crit > 0, dot: o.dot, big: f.big, lord: !!f.lord});
   if (o.push && !f.boss) { const k = o.push * (f.big ? 0.25 : 1), d = Math.hypot(o.dx, o.dy) || 1; f.kx += o.dx / d * k; f.ky += o.dy / d * k; }
   if (!o.dot && !o.dry) {
     const spark = often(run, has(run, 'flint') * 0.12 * stat.oft), lit = spark + (o.fire && run.roll() < 0.35 ? 0.6 : 0);

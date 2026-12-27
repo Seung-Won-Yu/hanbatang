@@ -1,7 +1,7 @@
 // Things on the ground and places to stop at: orbs, coins, what falls, and the thirty-one places of a village with their prices.
 import {hurt, near, often, tune} from './run.js';
 import {clampIn, hatch, someGhost} from './foes.js';
-import {chief} from './chiefs.js';
+import {chief, mourners} from './chiefs.js';
 import {summon} from './lords.js';
 import {RUN} from './hero.js';
 import {wears} from './masks.js';
@@ -13,8 +13,11 @@ import {OPENS, TOWNS, ZONES} from './towns.js';
 
 const has = (run, k) => run.relics[k] || 0, RARE = [60, 28, 10, 2], ALL = Object.keys(RELICS);
 // Every price in a village follows its next jar's, and starts over in the next one.
-export const boxPrice = run => Math.round(TOWNS[run.town].price * 1.3 ** run.opened * bargain(has(run, 'mapae')));
-export const askPrice = run => Math.round(boxPrice(run) * 1.5), mealPrice = run => Math.round(boxPrice(run) * 0.5);
+const DEARER = 1.3;
+export const boxPrice = (run, on = 0) => Math.round(TOWNS[run.town].price * DEARER ** (run.opened + on) * bargain(has(run, 'mapae')));
+export const askPrice = (run, on = 0) => Math.round(boxPrice(run, on) * 1.5), mealPrice = run => Math.round(boxPrice(run) * 0.5);
+// How many the peddler would sell you for what you carry, each one dearer than the last.
+export function affords(run) { let n = 0; for (let left = run.coin; (left -= askPrice(run, n)) >= 0;) n++; return n; }
 
 export function take(run, id) {
   run.relics[id] = (run.relics[id] || 0) + 1;
@@ -50,7 +53,8 @@ export function gather(run, dt) {
   const h = run.hero, pull = 90 + run.heat * 200 + (h.v < 60 ? Math.max(0, run.root - 4) * 40 : 0), lamp = run.swat * 0.06 * has(run, 'lamp');
   for (let i = run.orbs.length - 1; i >= 0; i--) {
     const s = run.orbs[i], dx = h.x - s.x, dy = h.y - s.y, d = Math.hypot(dx, dy) || 1;
-    if (d < pull || s.v) { s.v = Math.min(900, (s.v || 60) + 1100 * dt); s.x += dx / d * s.v * dt; s.y += dy / d * s.v * dt; }
+    // Until the first card they come from as far as you can see: whoever keeps his distance would leave them all lying.
+    if (d < (run.level < 2 ? 420 : pull) || s.v) { s.v = Math.min(900, (s.v || 60) + 1100 * dt); s.x += dx / d * s.v * dt; s.y += dy / d * s.v * dt; }
     if (lamp && s.v && !(s.hit > run.t)) { let one = null; near(run, s.x, s.y, 8, f => { one ??= f; }); if (one) { s.hit = run.t + 0.12; hurt(run, one, lamp, {src: 'lamp', dry: true}); } }
     if (d < 20 || s.v && d < s.v * dt + 14) {
       run.orbs.splice(i, 1);
@@ -100,14 +104,14 @@ function light(run, p, price) {
 }
 
 // How long you have to stay by each before it opens. A dolmen takes longer, so that nobody calls a lord by mistake.
-export const STAY = {jar: 0.45, peddler: 0.5, tavern: 0.5, mortar: 0.5, grave: 0.8, well: 0.6, dolmen: 2, shrine: 4, pass: 0.6, toad: 0.8, captive: 1.2, foxbead: 1, rollbook: 1};
+export const STAY = {jar: 0.45, peddler: 0.5, tavern: 0.5, mortar: 0.5, grave: 0.8, well: 0.6, dolmen: 2, shrine: 4, pass: 1, toad: 0.8, captive: 1.2, foxbead: 1, rollbook: 1};
 // Most are touched from right beside them. A shrine is a round to hold, and the gate is wide enough for somebody still rolling.
-const REACH = {shrine: 130, pass: 104};
+const REACH = {shrine: 130, pass: 104, jar: 112};
 export function visit(run, dt) {
   const h = run.hero, price = boxPrice(run), zone = run.land.zone(h.x, h.y);
   // Say where you are once you are properly there.
   if (zone !== run.zone) { run.zone = zone; run.inZone = 0; }
-  if ((run.inZone += dt) > 0.8 && !run.been[zone] && Math.hypot(h.x - run.land.start.x, h.y - run.land.start.y) > 480) { run.been[zone] = true; run.events.push({t: 'zone', id: zone}); }
+  if ((run.inZone += dt) > 0.8 && run.clock > 20 && !run.been[zone] && Math.hypot(h.x - run.land.start.x, h.y - run.land.start.y) > 480) { run.been[zone] = true; run.events.push({t: 'zone', id: zone}); }
   run.near = null;
   for (const p of run.spots) {
     const dx = p.x - h.x, dy = p.y - h.y;
@@ -134,7 +138,7 @@ export function visit(run, dt) {
       // Whoever lies here gets up angry, with thirty more behind.
       p.used = true; run.tally.places++;
       chief(run, run.roll.pick(run.town || run.t > 170 ? ['brute', 'gloom', 'bulga'] : ['brute', 'gloom']), p.x, p.y + 10, {grave: true});
-      for (let i = 0; i < 30; i++) { const a = i / 30 * 6.283, r = run.roll.range(170, 250); const {kind, ...g} = someGhost(run); hatch(run, kind, clampIn(p.x + Math.cos(a) * r), clampIn(p.y + Math.sin(a) * r), g); }
+      for (let i = 0, n = mourners(run); i < n; i++) { const a = i / n * 6.283, r = run.roll.range(170, 250); const {kind, ...g} = someGhost(run); hatch(run, kind, clampIn(p.x + Math.cos(a) * r), clampIn(p.y + Math.sin(a) * r), g); }
       run.events.push({t: 'grave', x: p.x, y: p.y});
     }
     else if (p.kind === 'pass') {

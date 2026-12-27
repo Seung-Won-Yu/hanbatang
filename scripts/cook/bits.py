@@ -68,6 +68,31 @@ def ribbon(K):
     K.ball((0, -0.23, 0.06), 0.06, dark, g, (1, 0.5, 1), seg=20)
 
 
+
+def vow(K, colour):  # a strip of cloth tied round a twig of the spirit tree, both ends hanging
+    silk, edge = K.mat('silk', colour, rough=0.62, sheen=0.6), K.mat('hem', 'fff6df' if colour != 'e4eeff' else 'c8962e', rough=0.8)
+    g = tilt(K, (0, 0, 0.74), (-0.5, 0, 0))
+    K.tube([(-0.62, 0.05, 0.20), (-0.25, 0.02, 0.27), (0.18, 0.03, 0.24), (0.62, 0.06, 0.33)], 0.050, WOOD(K, '7a5032'), g)
+    K.tube([(0.22, 0.03, 0.25), (0.36, 0.0, 0.40), (0.44, 0.0, 0.52)], 0.028, WOOD(K, '7a5032'), g)
+    for s, l, w in ((-1, 0.98, 0.150), (1, 1.22, 0.165)):
+        n, v, hem = 30, [], []
+        for i in range(n):
+            t = i / (n - 1)
+            cx, z, y = s * (0.05 + 0.26 * t + 0.050 * math.sin(t * 6.5 + s)), 0.20 - l * t, -0.11 - 0.09 * math.sin(t * 7.5 + s * 1.3)
+            half, turn = w * (0.45 + 0.55 * min(1, t * 3.2)), 0.55 * math.sin(t * 5 + s)
+            row = [(cx + half * q, y + half * q * turn, z + (0.10 * (1 - abs(q)) if i == n - 1 else 0)) for q in (-1, -0.5, 0, 0.5, 1)]
+            v += row
+            hem.append((row[0], row[4]))
+        K.mesh(v, [(5 * i + q, 5 * i + q + 1, 5 * i + q + 6, 5 * i + q + 5) for i in range(n - 1) for q in range(4)], silk, g).modifiers.new('s', 'SOLIDIFY').thickness = 0.022
+        for e in (0, 1):
+            K.tube([(p[e][0], p[e][1] - 0.012, p[e][2]) for p in hem[::3]], 0.010, edge, g)
+    K.ball((0, -0.09, 0.22), 0.145, silk, g, (1.0, 0.85, 1.12), seg=30)
+    K.turned([(0.10, -0.10), (0.125, -0.05), (0.125, 0.05), (0.10, 0.10)], silk, g, (0.0, 0.02, 0.25), seg=30).rotation_euler = (0, math.pi / 2, 0)
+
+
+VOWS = {'dmg': 'e4eeff', 'rate': 'f0b01e', 'size': '2f74cc', 'hp': '3d9a68'}  # as in goods.js
+
+
 def rocket(K):  # singijeon: a paper tube of powder tied to an arrow
     paper, red, steel, fire, core, feather = K.mat('paper', 'f0dfb8', rough=0.8), K.mat('red', 'c8281e', rough=0.6), K.mat('steel', 'b9c2cc', rough=0.25, metal=1.0), K.mat('fire', 'ff4a08', rough=0.5, glow=0.9), K.mat('core', 'ffc83a', rough=0.5, glow=1.4), K.mat('feather', 'fffaf0', rough=0.9)
     g = K.empty(K.root, (0.02, 0, 0.42))
@@ -762,6 +787,7 @@ ICONS = {
     'peach': peach, 'ginseng': ginseng, 'thorn': thorn, 'inkstone': inkstone, 'feather': feather, 'pearl': pearl, 'mask': mask, 'yakgwa': yakgwa, 'mapae': mapae,
     'ember': ember, 'syrup': syrup, 'kite': kite, 'jegi': jegi, 'brush': brush, 'drum': drum, 'club': club, 'scale': scale, 'ricecake': ricecake, 'streamer': streamer,
     'might': might, 'tempo': tempo, 'yard': yard, 'twin': twin, 'letters': letters, 'fortune': fortune, 'tonic': tonic, 'shoes': shoes, 'jaricon': lambda K: jar(K, True),
+    **{f'vow-{k}': (lambda K, c=c: vow(K, c)) for k, c in VOWS.items()},
 }
 BITS = {
     'coin': coin, 'scoop': scoop, 'spark': spark, 'chip': lambda K: scale(K, True), 'cake': cake, 'ink': ink, 'flyer': flyer, 'drip': drip, 'spit': spit, 'shard': shard,

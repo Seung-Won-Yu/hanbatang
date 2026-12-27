@@ -37,7 +37,7 @@ def bulga(K, look=0):
     mug = gouache(K, 'bmug', '1c0a0c', '6e3018', 'cf7c34', 0.10, 1.05, 'ffd08a', '0c0408', rough=0.62, stroke=0.24, line=0.6, art=ironface(), back=0.0)
     pelt = gouache(K, 'pelt', '5a2408', 'd88420', 'ffcf66', 0.0, 0.62, 'fff0b0', '200a04', rough=0.7, stroke=0.25)
     ink = gouache(K, 'bink', '07050a', '1a1218', '40303a', 0.0, 1.0, '8a7078', '030104', rough=0.6)
-    needle = gouache(K, 'needle', '05080f', '1b2638', '6d86a2', 0.10, 1.45, 'd4ecfc', '020308', rough=0.40, spec=0.5, stroke=0.45, lay=(22.0, 22.0, 2.0), line=0.7)
+    needle = gouache(K, 'needle', '0c0606', '4a1a0c', 'ff8024', 0.10, 1.35, 'ffd890', '060203', rough=0.40, spec=0.5, stroke=0.45, lay=(22.0, 22.0, 2.0), line=0.7)
     steel = K.mat('bsteel', '9fb0c2', rough=0.30, metal=1.0, bump=(10, 0.2))
     iron, gold, brass = K.mat('biron', '343a48', rough=0.42, metal=0.9, bump=(12, 0.35)), GOLD(K), K.mat('brass', 'c8862c', rough=0.34, metal=1.0, bump=(9, 0.2))
     bone = gouache(K, 'bbone', 'a88868', 'f4e6cc', 'ffffff', 0.0, 0.9, 'ffffff', '2c1a28', rough=0.4, stroke=0.05)
@@ -58,7 +58,7 @@ def bulga(K, look=0):
         p, n = hide(a, y)
         l = R.uniform(0.19, 0.38) * (1.20 - 0.22 * abs(a)) * (1.15 if -0.05 < y < 0.35 else 0.9)
         d = (n + Vector((0, 0.62, 0.06)) + Vector((R.gauss(0, 0.10), 0, R.gauss(0, 0.08)))).normalized()
-        m = hot if i % 19 == 5 else needle
+        m = hot if i % 5 == 2 else needle
         tongue(K, body, [tuple(p - n * 0.04), tuple(p + d * l * 0.5 + n * 0.02), tuple(p + d * l * 1.05)], R.uniform(0.022, 0.033), m, 0.9, n=9, seg=8, belly=0.15)
     # What he ate and has not finished with.
     for a, y, tip, l, hilt in ((-0.42, 0.02, (-0.30, 0.10, 0.95), 0.62, 0), (0.30, 0.22, (0.38, 0.42, 0.82), 0.54, 1), (0.02, -0.16, (0.10, -0.22, 0.97), 0.50, 2)):

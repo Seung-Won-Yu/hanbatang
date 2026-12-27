@@ -63,6 +63,7 @@ export function chart(canvas, run, art) {
     else dot(x, y, 2.4, ready(run, p) ? '#fff1c8' : '#8a5a34', ready(run, p) ? '#3a2415' : '#fff1c8', 0.9);
   }
   if (run.way2) gate(run.way2.x * k, run.way2.y * k, big ? 2.4 : 1.25);
+  for (const s of run.treats) if (s.kind === 'mask') dot(s.x * k, s.y * k, big ? 9 : 5, '#ffc21f', '#7d1712', 1.8);
   if (run.boss && !run.boss.dead) dot(run.boss.x * k, run.boss.y * k, big ? 8 : 4, '#c8321f', '#fff1c8', 1.5);
   for (const f of run.foes) if (f.grave || f.elite || f.chief) dot(f.x * k, f.y * k, big ? 6 : f.chief ? 3.4 : 2.6, f.chief ? '#c8321f' : '#7a2bd0', '#fff1c8', 1);
   const h = run.hero, r = (big ? 9 : 5.4) * d;

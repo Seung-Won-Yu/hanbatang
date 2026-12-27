@@ -33,7 +33,7 @@ export function stepSigns(run, dt) {
     if (s.follow > 0) { s.follow -= dt; s.x = h.x; s.y = h.y; }
     if (s.left > 0) continue;
     run.signs.splice(i, 1);
-    if (s.mark) run.events.push({t: s.mark, x: s.x, y: s.y, r: s.r, a: s.a});
+    if (s.mark) run.events.push({t: s.mark, x: s.x, y: s.y, r: s.r, a: s.a, l: s.l});
     s.land?.(s);
     if (!s.dmg && !s.push || up > s.high || !within(s, h.x, h.y, 4)) continue;
     if (s.push) { h.vx += Math.cos(s.a) * s.push; h.vy += Math.sin(s.a) * s.push; run.events.push({t: 'gust', x: h.x, y: h.y}); }

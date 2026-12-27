@@ -32,8 +32,8 @@ function breath(type, f, q, to) {
 const let_ = (a, v, slow = 0.4) => { if (a.v !== v) { a.v = v; a.g.setTargetAtTime(v, ac.currentTime, slow); } };
 export function mute(v) { muted = v; if (master) master.gain.setTargetAtTime(v ? 0 : 0.8, ac.currentTime, 0.03); }
 export function rest(v) { if (ac) v ? ac.suspend() : ac.resume(); }
-// `mood` is menu, run, rain, sky or a lord's name; `h` how badly the crowd is losing, 0..1; `caught` once the chain has burst; `chief` while a leader is about; `hold` while a paper is open.
-export function scene(mood, h = 0, {caught = false, chief = false, hold = false} = {}) {
+// `mood` is menu, run, rain, sky or a lord's name; `h` how badly the crowd is losing, 0..1; `caught` how many times the chain has burst; `chief` while a leader is about; `hold` while a paper is open.
+export function scene(mood, h = 0, {caught = 0, chief = false, hold = false} = {}) {
   if (mood !== now.mood) { beat = 0; if (ac) next = Math.max(next, ac.currentTime + 0.08); }
   now = {mood, caught, chief, hold};
   heat += (h - heat) * 0.04;
@@ -99,7 +99,7 @@ function tick() {
   music.gain.setTargetAtTime(now.mood === 'menu' ? LOUD.menu : now.hold ? LOUD.hold : now.chief && now.mood === 'run' ? LOUD.chief : LOUD.run, ac.currentTime, 0.25);
   // Rain has no beat, and neither has the wind.
   if (!PACE[J]) { next = ac.currentTime + 0.1; return; }
-  const stroke = 60 / (PACE[J] + (J === 'run' ? heat * 14 + (now.caught ? 12 : 0) : 0)) / 3;
+  const stroke = 60 / (PACE[J] + (J === 'run' ? heat * 14 + (now.caught ? 6 + now.caught * 6 : 0) : 0)) / 3;
   if (next < ac.currentTime - 0.3) next = ac.currentTime + 0.05;
   while (next < ac.currentTime + 0.24) { play(next, beat, stroke, J); next += stroke; beat++; }
 }
@@ -112,7 +112,7 @@ function play(t, i, len, J) {
   } else if (J !== 'flee') {
     if (s === 0 || s === 6 || h > 0.5 && s === 9) buk(o, t, 0.55 + h * 0.3);
     // The small gong and the reed come in when the chain has caught, and stay.
-    if (now.caught && (s % 3 === 0 || h > 0.6 && (s === 5 || s === 8 || s === 11))) kkwaeng(o, t, (s % 6 ? 0.5 : 0.8) * (0.5 + h * 0.4), s % 6 === 0);
+    if (now.caught && (s % 3 === 0 || h > (now.caught > 1 ? 0.3 : 0.6) && (s === 5 || s === 8 || s === 11))) kkwaeng(o, t, (s % 6 ? 0.5 : 0.8) * (0.5 + h * 0.4), s % 6 === 0);
   }
   if (i % (J === 'menu' ? 96 : 48) === 0) jing(o, t, J === 'menu' || J === 'flee' ? 0.35 : 0.5 + h * 0.4);
   if (lord) { // Two notes that never settle, lower for each lord.
@@ -125,6 +125,7 @@ function play(t, i, len, J) {
   // Strings carry the tune while things are calm; the reed takes it over once the night is yours.
   for (const [at, n, hold] of TUNE) if (at === i % 96) {
     if (now.caught) reed(o, t, n + (h > 0.8 && n <= 78 ? 12 : 0), hold * len * 0.95, 0.75 + h * 0.3);
+    if (now.caught > 2) reed(o, t, n - 5, hold * len * 0.9, 0.35 + h * 0.2); // a second reed under the first
     if (!now.caught || at % 12 === 0) { pluck(o, t, n - 12, hold * len * 1.6, J === 'menu' ? 1 : 0.85); if (at % 12 === 0) pluck(o, t, n - 24, hold * len * 2, 0.8); }
   }
   if (J === 'menu' && s === 9 && i % 24 > 12) pluck(o, t, 64, len * 4, 0.4);
@@ -155,6 +156,7 @@ export function hear(name, v = 0) {
     case 'full': [0, 0.07].forEach((d, i) => kkwaeng(o, t + d, 0.9 + i * 0.3, i > 0)); break;
     case 'thump': kung(o, t, 1.1); buk(o, t, 1); hiss(o, t, 0.5, 0.5, {f: 700, to: 90}); kkwaeng(o, t + 0.02, 1.3); break;
     case 'drum': buk(o, t, 0.8); break;
+    case 'march': hiss(o, t, 0.55, 0.26, {f: 380, to: 2200, a: 0.05}); tone(o, t, 196 * r, 0.5, 0.10, {to: 294, a: 0.04}); break;
     case 'splash': hiss(o, t, 0.22, 0.16, {f: 900 * r, to: 2600}); tone(o, t, 300 * r, 0.14, 0.10, {to: 760}); break;
     case 'gong': jing(o, t, 1.6); [0, 0.09, 0.18, 0.36].forEach(d => kkwaeng(o, t + d, 1.1)); reed(o, t + 0.05, 81, 0.6, 1.1); break;
     case 'ground': buk(o, t, 0.7); deok(o, t + 0.09, 0.8); deok(o, t + 0.18, 0.8); break;

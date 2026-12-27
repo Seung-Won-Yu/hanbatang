@@ -1,4 +1,4 @@
-import {loadArt, loadHero, icon} from './art.js';
+import {loadArt, loadHero, icon, outlook} from './art.js';
 import {openStage} from './view/stage.js';
 import {paper} from './ui.js';
 import {listen} from './input.js';
@@ -44,7 +44,8 @@ function menu() {
   scene('menu');
   front();
 }
-const pickHero = id => { wake(); hear('tick'); kept.hero = id; save(kept); front(); loadHero(id).catch(() => {}); };
+const off = () => ui.menu.classList.contains('leave'); // the bout is picked and he is on his way: nothing on the first screen answers any more
+const pickHero = id => { if (off()) return; wake(); hear('tick'); kept.hero = id; save(kept); front(); loadHero(id).catch(() => {}); };
 const shutPaper = () => { ui.close(); (from?.isConnected ? from : document.querySelector(`[data-hero=${kept.hero}]`)).focus({preventScroll: true}); };
 const unfold = show => { from = document.activeElement?.closest('button'); show(); };
 const FLIPS = ['mute', 'still', 'dim', 'big'];
@@ -57,10 +58,10 @@ const reads = what => () => { hear('tick'); kept.news[what] = 0; save(kept); fro
 const climb = d => () => { hear('tick'); kept.climb += d; save(kept); front(); };
 // Off they run, and the hills are there before the feet have left the screen.
 async function leave(half) {
-  if (ui.menu.classList.contains('leave')) return;
+  if (off()) return;
   wake(); hear('jump'); ui.leave();
   try { await Promise.all([loadHero(kept.hero), new Promise(ok => setTimeout(ok, calm ? 0 : 430))]); }
-  catch { ui.menu.classList.remove('leave'); return ui.tell('그림을 받지 못했어요. 잠시 뒤에 다시 눌러 주세요'); }
+  catch { front(); return ui.tell('그림을 받지 못했어요. 잠시 뒤에 다시 눌러 주세요'); }
   start(half);
 }
 // A new night wipes the one put away, so that is asked first.
@@ -80,10 +81,10 @@ const yardDo = {
   other: () => { if (kept.half?.hero.kind === kept.hero) return anew(); kept.hero = kept.half.hero.kind; save(kept); front(); leave(kept.half); },
 };
 addEventListener('keydown', e => {
-  if (ui.menu.hidden || !ui.sheet.hidden || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (ui.menu.hidden || off() || !ui.sheet.hidden || e.metaKey || e.ctrlKey || e.altKey) return;
   const d = {ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1}[e.code], all = Object.keys(HEROES).filter(k => isOpen(kept.book, 'hero', k));
   if (d) { e.preventDefault(); const id = all[(all.indexOf(kept.hero) + d + all.length) % all.length]; pickHero(id); document.querySelector(`[data-hero=${id}]`).focus({preventScroll: true}); }
-  else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && !document.activeElement?.closest('button')) { e.preventDefault(); yardDo.go(); }
+  else if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && !ui.menu.classList.contains('peek') && !document.activeElement?.closest('button')) { e.preventDefault(); yardDo.go(); }
 });
 
 // ---- a night
@@ -157,7 +158,7 @@ const facing = () => run.boss && !run.boss.dead;
 const buzz = ms => { if (!kept.still) navigator.vibrate?.(ms); };
 const stop = s => { freezing = Math.max(freezing, s); }, drag = (s, to) => { slow = s; slowTo = to; };
 const SIGN = {mite: '붉은 줄이 차기 전에 비켜요', thief: '8초 안에 머리 셋을 베어야 다시 안 붙어요', drake: '똬리가 셋이에요. 하나씩 풀어요'};
-const TURN = {mite: ['붉은 불을 뿜어요. 부채꼴 밖으로 나가요', '붉은 불을 뿜어요. 부채꼴 밖으로 나가요'], drake: ['지나는 자리가 타올라요', '하늘로 날아올라요. 땅에 비친 그늘을 봐요']};
+const TURN = {drake: ['지나는 자리가 타올라요', '하늘로 날아올라요. 땅에 비친 그늘을 봐요']};
 const HABIT = {brute: '줄이 차는 순간 비켜요. 돌에 박으면 어지러워해요', gloom: '올려다볼수록 커져요. 멀어졌다가 작을 때 때려요', bulga: '쇠를 먹고 자라요. 부채꼴 밖으로 나가요', yagwang: '엽전을 훔쳐 달아나요. 쫓아가면 다 돌려받아요'};
 const MEET = {fox: '구미호가 구슬을 되찾으러 와요', reaper: '명부를 펼치자 저승사자가 와요'}, FRIEND = {toad: '두꺼비가 독을 막아 주기로 했어요', captive: '풀려난 이가 두목 앞에서 돕기로 했어요'};
 function answer(events) {
@@ -184,7 +185,10 @@ function answer(events) {
     case 'slam': case 'crash': case 'squeeze': case 'blow': case 'bite': hear(e.t); buzz(40); break;
     // leaders and lords
     case 'aim': hear('warn'); break;
+    case 'rush': hear('omen'); ui.warn(['귀신불 행렬이 두 번 지나가요. 붉은 길에서 비켜요', '큰물이 세 번 떨어져요. 붉은 자리에서 비켜요', '귀신불 행렬이 세 번 지나가요. 붉은 길에서 비켜요'][e.town]); break;
+    case 'march': hear('march'); buzz(20); break;
     case 'omen': hear('omen'); ui.say('대장이 오고 있어요'); break;
+    case 'left': { const [x, y] = stage.screen(e.x, e.y); ui.say(x > 20 && x < innerWidth - 20 && y > 60 && y < innerHeight - 20 ? '탈이 떨어졌어요. 다가가서 골라요' : '탈이 떨어졌어요. 금빛 화살표를 따라가요'); break; }
     case 'chief': hear('chief'); buzz(30); ui.foe(NAMED[e.id], HABIT[e.id]); break;
     case 'daze': hear('daze'); stop(0.06); break;
     case 'steal': hear('steal'); ui.say(`엽전 ${e.n.toLocaleString('ko-KR')}닢을 훔쳤어요. 달아나기 전에 잡아요`); break;
@@ -192,12 +196,15 @@ function answer(events) {
     case 'gold': hear('gold'); ui.say(`${TALS[e.id].name}이 금탈이 됐어요`); break;
     case 'boss': hear('boss'); ui.call(NAMED[e.id], SIGN[e.id]); drag(0.8, 0.4); break;
     case 'tier': hear('slam'); hear('open'); stop(0.13); drag(0.7, 0.35); if (TURN[e.id]) ui.say(TURN[e.id][2 - e.tier]); break;
+    case 'tie': ui.tied(run.level, e.id, e.show); break;
+    case 'inhale': ui.warn('불을 뿜어요. 부채꼴 밖으로 나가요'); break;
     case 'headless': hear('headless'); stop(0.07); buzz(30); break;
     case 'bound': hear('bound'); stop(0.1); buzz(50); ui.say(`머리 ${e.n}개는 이제 다시 안 붙어요`); break;
-    case 'lord': hear('gate'); hear('slam'); buzz(80); stop(0.16); drag(1.1, 0.25); if (!e.last) ui.call('두목을 잡았다', '고갯길이 열렸어요. 일찍 떠나면 별을 얻어요'); break;
+    case 'lord': hear('gate'); hear('slam'); buzz(80); stop(0.16); drag(1.1, 0.25); if (!e.last) for (const src of outlook(run.town + 1, run.hero.kind)) new Image().src = src; if (!e.last) ui.call('두목을 잡았다', '고갯길이 열렸어요. 일찍 떠나면 별을 얻어요'); break;
     case 'win': hear('win'); hear('slam'); buzz(120); kept.wins++; kept.pass = Math.min(6, Math.max(kept.pass, run.pass + 1)); file(false); break;
     case 'town': stage.lay(run); hear('town'); ui.enter(TOWNS[e.id].name, ['', '갈대밭과 돌탑 사이로 물길이 흘러요', '무너진 성벽 안에 강철이가 잠들어 있어요'][e.id], true); file(false); break;
-    case 'midnight': hear('midnight'); ui.call('축시', run.town < 2 ? '귀신이 가장 센 때예요. 여기 더 머물기 어려워요' : '귀신이 가장 센 때예요'); break;
+    case 'midnight': hear('midnight'); if (!run.boss || run.boss.dead) ui.call('축시', // with a lord just come, his name and how to beat him stay; the clock turning red says the rest
+      run.town < 2 ? '귀신이 가장 센 때예요. 여기 더 머물기 어려워요' : '귀신이 가장 센 때예요'); break;
     case 'stay': hear('ground'); ui.say('이제부터는 버티는 만큼 기록이에요'); break;
     // those you meet
     case 'asked': hear('asked'); buzz(30); ui.call(NAMED[e.id] || HEROES[e.id].kin, MEET[e.id]); break;
@@ -205,7 +212,7 @@ function answer(events) {
     case 'friend': hear('friend'); ui.say(FRIEND[e.id]); break;
     // the chain and the weapons
     case 'chain': hear(e.kind, Math.min(1, run.pace / 240)); seen.chain++; break;
-    case 'burst': hear('burst'); buzz(60); ui.burst(run, e.id); drag(0.3, 0.25); break;
+    case 'burst': hear('burst'); buzz(60); ui.burst(run, e); drag(0.3, 0.25); break;
     case 'twin': hear('coin'); ui.say(`화수분이 ${RELICS[e.id].name} 하나를 더 내놓았어요`); break;
     case 'veil': hear('fold'); break;
     case 'knell': case 'readout': hear(e.t); buzz(50); stop(0.06); break;
@@ -220,10 +227,12 @@ function answer(events) {
 }
 const LESSONS = [
   ['move', L => !L.move, touch ? '왼쪽 화면을 끌어서 달려요' : 'WASD나 방향키로 달려요'],
+  // The goblin is nothing without this one, so it comes the moment it can be done and stays until it is.
+  ['now', L => !L.own?.dokkaebi && run.hero.kind === 'dokkaebi' && run.tally.first === null && run.hero.vigor >= 1 && !run.hero.air, touch ? '지금 뛰어요! 내려앉으며 땅을 쳐요' : '지금 스페이스! 내려앉으며 땅을 쳐요', 60],
+  ['jar', () => run.t < 90 && run.land.places.some(p => p.first && !p.used), '노란 화살표 끝에 공짜 항아리가 있어요'],
   ['own', L => !L.own?.[run.hero.kind] && run.clock < 120, () => HEROES[run.hero.kind].teach],
   ['road', L => !L.road && run.beaten && run.way2, '홍살문을 지나면 다음 고을이에요'],
   ['stone', L => !L.stone && run.t > OPENS && !run.boss && !run.beaten && !run.foes.some(f => f.chief), '준비됐으면 고인돌 곁에 서서 두목을 불러내요'],
-  ['jar', () => run.t < 90 && run.land.places.some(p => p.first && !p.used), '노란 화살표 끝에 공짜 항아리가 있어요'],
   ['hop', L => !L.hop, touch ? '뛰었다 내려앉는 순간 또 뛰면 빨라져요' : '스페이스로 뛰고, 내려앉는 순간 또 뛰면 빨라지고 세져요'],
   ['slide', L => !L.slide && run.clock > 14, `${touch ? '뛰기를' : '스페이스를'} 누르고 있으면 미끄러져요`],
   ['fast', L => !L.fast && run.tally.lamps > 1 && run.tally.lamps < 8, '빨리 달려서 초롱을 켜면 엽전이 더 나와요'],
@@ -245,10 +254,10 @@ function teach() {
   if (lift > seen.heat && run.clock > seen.chant && !facing()) { ui.chant(['얼씨구', '지화자', '좋다'][lift - 1]); hear('chant', lift); seen.chant = run.clock + 5; }
   seen.heat = lift;
   // One at a time, the one that matters most first, for seven seconds and never again tonight. They keep quiet while a place is telling you what it is.
-  const now = ui.busy() ? null : LESSONS.find(([id, on]) => on(L) && (seen.told[id] ??= 7) > 0);
+  const now = ui.busy() ? null : LESSONS.find(([id, on, , most = 7]) => on(L) && (seen.told[id] ??= most) > 0);
   if (now && now[0] !== 'move') seen.told[now[0]] -= STEP;
   // The first time the hero's own trick comes off, the crowd says so.
-  if (!L.own?.[h.kind] && run.tally.first !== null && seen.told.own < 4) { if (!facing()) { ui.chant('좋다'); hear('chant', 2); } (L.own ??= {})[h.kind] = 1; save(kept); }
+  if (!L.own?.[h.kind] && run.tally.first !== null && (h.kind === 'dokkaebi' || seen.told.own < 4)) { if (!facing()) { ui.chant('좋다'); hear('chant', 2); } (L.own ??= {})[h.kind] = 1; save(kept); }
   ui.hint(now ? typeof now[2] === 'string' ? now[2] : now[2]() : '');
 }
 
@@ -299,7 +308,7 @@ function frame(now) {
     return;
   }
   const lord = run.boss && !run.boss.dead ? run.boss : null;
-  scene(run.won ? 'rain' : lord ? lord.sky ? 'sky' : lord.id : 'run', Math.min(1, run.heat * 0.75 + run.foes.length / 900 + (late(run) ? 0.2 : 0)), {caught: !!run.burst, chief: run.foes.some(f => f.chief), hold: !!stopped});
+  scene(run.won ? 'rain' : lord ? lord.sky ? 'sky' : lord.id : 'run', Math.min(1, run.heat * 0.75 + run.foes.length / 900 + (late(run) ? 0.2 : 0)), {caught: run.fold, chief: run.foes.some(f => f.chief), hold: !!stopped});
   stage.draw(stopped ? 0 : run.over ? real * 0.35 : real * (slow > 0 ? slowTo : 1) * (freezing > 0 ? 0.15 : 1), !!run.menu);
   ui.label(run, stage, input.stick, kept);
 }

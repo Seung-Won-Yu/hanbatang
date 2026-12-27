@@ -4,11 +4,11 @@
 
 **[브라우저에서 바로 플레이](https://seung-won-yu.github.io/hanbatang/)** · 설치 없음 · PC와 휴대폰 · 한 판 30분 안팎
 
-<p><img src="docs/images/hanbatang-lobby.jpg" width="32%" alt="한바탕 첫 화면. 도깨비가 마당에 서 있다"> <img src="docs/images/hanbatang-play.jpg" width="32%" alt="저승사자가 갈대나루에서 귀신 떼에 둘러싸여 싸우는 화면"> <img src="docs/images/hanbatang-win.jpg" width="32%" alt="강철이를 쓰러뜨린 뒤 비가 내리는 이긴 화면"></p>
+<p><img src="docs/images/hanbatang-lobby.jpg" width="32%" alt="한바탕 첫 화면. 구미호가 마당에 서 있다"> <img src="docs/images/hanbatang-play.jpg" width="32%" alt="저승사자가 갈대나루에서 귀신 떼에 둘러싸여 싸우는 화면"> <img src="docs/images/hanbatang-win.jpg" width="32%" alt="강철이를 쓰러뜨린 뒤 비가 내리는 이긴 화면"></p>
 
 - **주인공 여섯이 저마다 다르게 놀아요.** 도깨비는 뛰어들고, 해태는 들이받고, 달토끼는 내려찧고, 상모꾼은 띠로 둘러요. 구미호와 저승사자는 맵에서 직접 찾아야 해요.
 - **두목은 내가 불러요.** 일찍 부르면 덜 자란 채로 다음 고을에 가는 대신 좋은 보물을 골라 받아요.
-- **다 크면 서서 녹여요.** 꼬리물기가 가득 차면 한바탕이 터져요.
+- **다 크면 서서 녹여요.** 꼬리물기가 가득 차면 한바탕이 터지고, 보물을 더 모으면 ×2, ×3으로 커져요.
 
 ## 조작
 

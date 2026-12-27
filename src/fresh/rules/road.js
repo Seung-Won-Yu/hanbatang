@@ -11,10 +11,10 @@ import {RELICS} from './goods.js';
 // Everything that belongs to one village and not to the one who walks through it.
 export function arrive(run, town) {
   const land = run.land = raise((run.seed ^ town * 0x9e3779b1) >>> 0, town, run.secrets), s = land.start, h = run.hero;
-  Object.assign(h, {x: s.x, y: s.y, z: land.height(s.x, s.y), vx: Math.cos(land.down) * 60, vy: Math.sin(land.down) * 60, vz: 0, v: 60, air: false, face: land.down, safe: 1.2, chain: 0, steps: 0, keep: 0, sinceLand: 9, sinceTap: 9, airT: 0, jumps: 0, slide: false, trail: []});
+  Object.assign(h, {x: s.x, y: s.y, z: land.height(s.x, s.y), vx: Math.cos(land.down) * 60, vy: Math.sin(land.down) * 60, vz: 0, v: 60, air: false, face: land.down, safe: 1.2, tied: 0, chain: 0, steps: 0, keep: 0, sinceLand: 9, sinceTap: 9, airT: 0, jumps: 0, slide: false, trail: []});
   Object.assign(run, {
     town, t: 0, risen: false, over8: false, spots: [...land.places, ...land.hidden], foes: [], shots: [], signs: [], zones: [], blasts: [], orbs: [], coins: [], treats: [], links: [], fuses: [], due: owing(), named: [], lines: 0,
-    fell: {x: s.x, y: s.y}, swell: 0, row: null, boss: null, beaten: null, way2: null, opened: 0, jars: 0, spawn: 0, waves: 0, called: 0, warned: false, masked: false, dropAt: 0, zone: null, inZone: 0, been: {}, hush: 0, aid: null, cakes: 0, near: null,
+    fell: {x: s.x, y: s.y}, swell: 0, row: null, boss: null, beaten: null, rush: null, way2: null, opened: 0, jars: 0, spawn: 0, waves: 0, greet: 0, called: 0, warned: false, masked: false, dropAt: 0, zone: null, inZone: 0, been: {}, hush: 0, aid: null, cakes: 0, near: null,
     picks: {again: 1, pass: 1, ban: 1}, before: run.tally.kills,
     eye: {...run.eye, dx: 0, dy: 0}, // the camera is set down on him anew, but not until the first step is over
   });
@@ -35,15 +35,21 @@ export function fellLord(run, L) {
   // It is won here and now, whatever happens after.
   else { run.won = {t: run.clock, kills: run.tally.kills}; run.nextChief = run.t + 60; run.after = RAIN; run.events.push({t: 'win'}); }
 }
-// Standing in the gate. What you made of this village, then a treasure for every star.
+// Standing in the gate. What you made of this village, then a treasure for every star. Until the first of them is taken you may still turn `back`.
 export function setOut(run, menu) {
-  run.gained = starsNow(run);
-  run.stars += run.gained;
-  run.tally.stars += run.gained;
+  const stars = starsNow(run);
+  Object.assign(menu, {back: true, left: stars, stars, kills: run.tally.kills - run.before, t: run.t, gold: run.tals.find(t => t.town === run.town && t.gold)?.id, to: run.town + 1});
+  // The gate lays out the same three however often you look in.
+  if (stars) menu.options = run.way2.offer ??= prizes(run);
+}
+// From here there is no turning back, and the stars are yours.
+export function leave(run, menu) {
+  if (!menu.back) return;
+  menu.back = false;
+  run.stars += menu.stars;
+  run.tally.stars += menu.stars;
   if (run.curse > (run.cursed || 0)) run.tally.wells++;
   run.cursed = run.curse;
-  Object.assign(menu, {left: run.gained, stars: run.gained, kills: run.tally.kills - run.before, t: run.t, gold: run.tals.find(t => t.town === run.town && t.gold)?.id, to: run.town + 1});
-  if (menu.left) menu.options = prizes(run);
 }
 export function prizes(run) {
   const known = Object.keys(RELICS).filter(k => RELICS[k].grade > 1 && (!run.open || run.open.relics.includes(k))), list = [];

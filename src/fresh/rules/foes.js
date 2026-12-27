@@ -74,15 +74,18 @@ export function spawner(run, dt) {
   run.spawn -= dt;
   if (run.spawn <= 0 && foes.length < want) {
     run.spawn = Math.max(0.12, 0.22 - late(run) * 0.012);
-    // The faster they fall, the more sides they come from at once.
+    // The faster they fall, the more sides they come from at once, and two more for every time the chain has doubled.
     // Every well you looked into makes each of those sides fuller still: more to be killed by, and more to kill.
     const batch = Math.ceil(Math.min(run.heat > 0.6 ? 26 : 14, 2 + Math.ceil((want - foes.length) * 0.16)) * (1 + run.curse * 0.25));
-    for (let side = 1 + Math.round(run.surge * 2); side > 0; side--) {
+    for (let side = 1 + Math.round(run.surge * 2 * Math.max(1, run.chain.fold)); side > 0; side--) {
       const [x, y] = edge(run, true), pack = run.ids;
-      for (let i = 0; i < batch; i++) { const {kind, ...g} = someGhost(run); hatch(run, kind, x + run.roll.range(-70, 70), y + run.roll.range(-70, 70), {...g, pack}); }
+      for (let i = 0; i < batch && foes.length < MOST; i++) { const {kind, ...g} = someGhost(run); hatch(run, kind, x + run.roll.range(-70, 70), y + run.roll.range(-70, 70), {...g, pack}); }
     }
   }
+  welcome(run);
+  teach(run);
   callChiefs(run);
+  passThrough(run, dt);
   // Between the leaders a ring closes in, or a flight of lights comes over.
   // The very first minute is short of company, so it has one more of these: a file of hats that walks straight through you, then the ring.
   const first = run.town === 0 && !run.pass, wave = Math.floor((t + 22) / 45) + (first && t > 47 ? 1 : 0), n0 = wave - (first && wave > 2 ? 1 : 0);
@@ -90,7 +93,10 @@ export function spawner(run, dt) {
     run.waves = wave;
     const [x, y] = edge(run), pack = run.ids;
     if (first && wave === 1) file(run, pack);
-    else if (wave % 2) for (let i = 0; i < Math.min(60, 12 + n0 * 6); i++) hatch(run, 'wisp', x + run.roll.range(-90, 90), y + run.roll.range(-90, 90), {old: older(run)});
+    else if (wave % 2) {
+      for (let i = 0; i < Math.min(60, 12 + n0 * 6); i++) hatch(run, 'wisp', x + run.roll.range(-90, 90), y + run.roll.range(-90, 90), {old: older(run)});
+      if (run.town && t > 80) { run.rush = {left: 3, wait: 1, a: run.roll() * 6.283}; run.events.push({t: 'rush', town: run.town}); }
+    }
     else for (let i = 0, n = Math.min(80, (first && wave === 2 ? 10 : 22) + n0 * 5); i < n; i++) {
       // Where the hill ends on that side they join the ring from another.
       const a = i / n * 6.283, r = Math.max(run.reach * 0.86, brink(run, a)), g = someGhost(run), spot = {x: clampIn(run.hero.x + Math.cos(a) * r), y: clampIn(run.hero.y + Math.sin(a) * r), r: -60}, [x, y] = seen(run, spot) ? edge(run) : [spot.x, spot.y];
@@ -98,6 +104,38 @@ export function spawner(run, dt) {
     }
     run.events.push({t: 'wave', n: wave});
   }
+}
+
+// Whoever sets out is met on the road: tight clumps right in his way, one after another through the first minute, soft enough to go at one blow of whatever he does best.
+const MET = [1.6, 6, 11, 17, 30, 38, 54]; // the file of hats comes at 23, the ring at 47
+// And before the first leader is due the ground turns red twice, for little: whoever has stood still so far learns here to step out of a red road, not from the leader's own.
+const TAUGHT = 62;
+export const greeted = t => MET.filter(m => m <= t).length;
+function welcome(run) {
+  if (run.town || run.t > 60 || !(run.t >= MET[run.greet])) return;
+  const h = run.hero, a = h.v > 40 ? Math.atan2(h.vy, h.vx) : h.face, r = Math.max(400, brink(run, a) + 30), spot = {x: clampIn(h.x + Math.cos(a) * r), y: clampIn(h.y + Math.sin(a) * r), r: -60}, [x, y] = seen(run, spot) ? edge(run) : [spot.x, spot.y], pack = run.ids; // where the hill ends on that side they come from another
+  for (let i = 0, n = Math.min(18, 12 + run.greet * 3); i < n; i++) { const b = i * 2.4, d = 13 * Math.sqrt(i); hatch(run, 'crowd', x + Math.cos(b) * d, y + Math.sin(b) * d, {pack, hp: toughness(run) * 0.6}); }
+  run.greet++;
+}
+function teach(run) {
+  if (run.town || run.pass || run.called || run.taught || run.t < TAUGHT) return;
+  run.taught = true;
+  run.rush = {left: 2, wait: 0.8, a: run.roll() * 6.283};
+  run.events.push({t: 'rush', town: 0});
+}
+
+// From the second village on, every other wave goes through you as well: three times over, wherever you are by then, and the ground says so first.
+// However well you mow, that one spot has to be given up for a breath. In the reeds it is water coming down, in the fort a file of lights.
+function passThrough(run, dt) {
+  const r = run.rush, h = run.hero;
+  if (!r) return;
+  if (run.boss && !run.boss.dead) { run.rush = null; return; }
+  if (run.hush > 0 || (r.wait -= dt) > 0) return; // a charm that stops them stops this too
+  const x = h.x + h.vx * 0.3, y = h.y + h.vy * 0.3, dmg = blow(run) * (run.town ? 0.65 : 0.35), far = 430;
+  if (run.town === 1) foretell(run, {shape: 'disc', x, y, r: 104, time: 1.15, dmg, by: '물귀신의 큰물', mark: 'splash'});
+  else foretell(run, {shape: 'road', x: x - Math.cos(r.a) * far, y: y - Math.sin(r.a) * far, a: r.a, l: far * 2, w: 96, time: 1.15, dmg, by: '귀신불 행렬', mark: 'march'});
+  r.a += run.roll.range(0.7, 1.3); r.wait = 1.35;
+  if (!--r.left) run.rush = null;
 }
 
 // Hats in single file, going somewhere else in a hurry. Stand in their way and they go through you; step aside and they turn round.
@@ -138,6 +176,8 @@ const WALK = {
     if (f.wait < 0 && !(run.cord > CORD / 2) && d < 380 && run.clock > (run.thrown || 0) && foretell(run, {shape: 'disc', x: h.x + h.vx * 0.45, y: h.y + h.vy * 0.45, r: 50, time: 1.05, dmg: f.dmg, by: '물귀신의 물벼락', mark: 'splash', water: true, thrown: {x: f.x, y: f.y}})) { f.wait = 2.7; f.puff = 1; run.thrown = run.clock + TURN; }
   },
 };
+// How much room the crowd leaves round a leader.
+const BERTH = 8;
 export function stepFoes(run, dt) {
   const {foes, hero: h, land} = run, hz = h.z - land.height(h.x, h.y), cold = chill((run.relics.ice || 0) * run.stat.oft), body = h.kind === 'haetae' ? 9 + 7 * h.body : 15, stray = Math.max(run.reach * 1.75, rim(run) + 400), fear = awe(run.relics.cheoyong || 0);
   run.close = 0;
@@ -177,6 +217,8 @@ export function stepFoes(run, dt) {
       f.vx = go.x * go.v; f.vy = go.y * go.v;
       f.x += (f.vx + f.kx) * dt; f.y += (f.vy + f.ky) * dt;
       const k = Math.exp(-7 * dt); f.kx *= k; f.ky *= k;
+      // The small ones keep out of a leader's way, so that you can always see which one it is.
+      if (f.chief && run.frame % 3 === 0) near(run, f.x, f.y, f.r + BERTH, (g, q, gx, gy) => { if (g.big || g.boss || g.stone > 0) return; const w = (f.r + BERTH + g.r - q) * 0.12; g.x += gx / q * w; g.y += gy / q * w; }, true);
       let px = 0, py = 0, met = 0;
       near(run, f.x, f.y, f.r * 0.25, (g, q, gx, gy) => {
         if (g === f || met > 6) return;
