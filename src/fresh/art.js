@@ -36,9 +36,14 @@ async function get(name) {
 }
 async function picture(name) {
   const i = new Image(), src = URL.createObjectURL(await get(name));
-  try { await new Promise((ok, no) => { i.onload = ok; i.onerror = () => no(new Error(name)); i.src = src; }); } finally { URL.revokeObjectURL(src); }
+  try { await new Promise((ok, no) => { i.onload = ok; i.onerror = () => no(new Error(name)); i.src = src; }); } catch (e) { URL.revokeObjectURL(src); throw e; }
+  if (name === 'table.webp') cloth('table', src); else URL.revokeObjectURL(src);
   return i;
 }
+// Small pictures on the page are cut from the table sheet as well, and out of what is here already: a line that breaks leaves no empty ring.
+// What was put on the page before the sheet came turns to it by itself.
+const cloth = (id, src) => document.documentElement.style.setProperty(`--${id}`, `url(${src})`);
+export const swatch = id => `var(--${id}, url(${sheet(id)}))`;
 const json = async name => JSON.parse(await (await get(name)).text());
 
 export const icon = id => to(`i/${id}.webp`);
@@ -59,7 +64,7 @@ export async function loadArt() {
 export async function loadField(art) { [art.table, art.fx] = await Promise.all([art.table || picture('table.webp'), art.fx || picture('fx.webp')]); }
 // The rest of the table. A first night can begin without it, and it comes in the middle of one: unpacked off to the side, or the hills would stand still for a tenth of a second.
 let more = null;
-export const loadRest = art => more ??= get('later.webp').then(b => createImageBitmap(b, {premultiplyAlpha: 'premultiply'})).then(i => { art.later = i; }, e => { more = null; throw e; });
+export const loadRest = art => more ??= get('later.webp').then(b => { cloth('later', URL.createObjectURL(b)); return createImageBitmap(b, {premultiplyAlpha: 'premultiply'}); }).then(i => { art.later = i; }, e => { more = null; throw e; });
 export const loadHero = id => coming[id] ??= picture(`${id}.webp`).then(i => { heroes[id] = i; }, e => { delete coming[id]; throw e; });
 
 // Brush lettering, a letter at a time. A word with a letter that was never written comes out as ordinary heavy type.

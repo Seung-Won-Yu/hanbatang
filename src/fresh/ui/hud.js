@@ -196,7 +196,7 @@ export function openHud(art, hud, cut, onDeal) {
   function note(pic, colour, name, line) {
     const el = document.createElement('p');
     el.style.setProperty('--c', colour);
-    el.innerHTML = `<img src="${icon(pic)}" alt=""><span><b>${name}</b>${line}</span>`;
+    el.innerHTML = `<img src="${icon(pic)}" alt=""><span><b>${name}</b><i>${line}</i></span>`;
     while (E.found.children.length > (innerWidth > 700 ? 2 : 1)) E.found.firstChild.remove();
     // It waits its turn while the name of a place or a lord is up, so its time is counted by its own slide.
     el.onanimationend = () => el.remove();

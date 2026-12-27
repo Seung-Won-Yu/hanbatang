@@ -14,7 +14,7 @@ const gl = pretend({
 });
 const flat = pretend({createImageData: (w, h) => ({data: new Uint8ClampedArray(w * h * 4)}), measureText: () => ({width: 10})});
 const canvas = () => ({width: 0, height: 0, clientWidth: 390, clientHeight: 844, style: {}, getContext: kind => kind === '2d' ? flat : gl});
-Object.assign(globalThis, {document: {createElement: canvas}, ImageData: class {}, Path2D: class {}, innerWidth: 390, innerHeight: 844, devicePixelRatio: 2,
+Object.assign(globalThis, {document: {createElement: canvas, documentElement: {style: {setProperty() {}}}}, ImageData: class {}, Path2D: class {}, innerWidth: 390, innerHeight: 844, devicePixelRatio: 2,
   Image: class { set src(v) { queueMicrotask(() => this.onload()); } }, fetch: async at => new Response(file(at.slice('art/fresh/'.length)))});
 
 const {loadArt, loadField, loadHero} = await import('../src/fresh/art.js'), {openStage} = await import('../src/fresh/view/stage.js'), {chart} = await import('../src/fresh/view/map.js');

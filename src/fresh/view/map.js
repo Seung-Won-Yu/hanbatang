@@ -7,25 +7,28 @@ const WASH = {
   market: [226, 186, 128], ridge: [236, 200, 88], grove: [138, 180, 146],
   marsh: [150, 184, 170], temple: [206, 196, 172], bank: [222, 204, 140],
   ruin: [198, 178, 158], paddy: [212, 170, 112], silver: [226, 220, 206],
-}, DOTS = 130, papers = new WeakMap();
-function paper(land) {
-  if (papers.has(land)) return papers.get(land);
-  const c = document.createElement('canvas'), k = SIZE / DOTS;
-  c.width = c.height = DOTS;
-  const g = c.getContext('2d'), im = g.createImageData(DOTS, DOTS);
-  for (let j = 0; j < DOTS; j++) for (let i = 0; i < DOTS; i++) {
-    const x = (i + 0.5) * k, y = (j + 0.5) * k, [sx, sy] = land.slope(x, y), at = (Math.round(y / CELL) * N + Math.round(x / CELL)) * 4, s = land.spill, shade = 1 - Math.max(-0.12, Math.min(0.22, (sx + sy) * 0.55)), rim = Math.min(x, y, SIZE - x, SIZE - y);
-    let ink = WASH[land.zone(x, y)];
-    if (s[at + PATH] > 110) ink = [168, 118, 78]; else if (s[at + WATER] > 110) ink = [96, 140, 160]; else if (s[at + MUD] > 110) ink = [150, 112, 84];
+}, DOTS = 130, FINE = 390, papers = {[DOTS]: new WeakMap(), [FINE]: new WeakMap()};
+// The corner makes do with a coarse one, which is ready at once. The large one is drawn the first time you rest, with the roads and the banks as smooth as the ground they were taken from.
+function paper(land, dots) {
+  if (papers[dots].has(land)) return papers[dots].get(land);
+  const c = document.createElement('canvas'), k = SIZE / dots, s = land.spill;
+  // How much of something there is between the four nearest places it was noted down.
+  const much = (x, y, v) => { const fx = Math.max(0, Math.min(N - 1.001, x / CELL)), fy = Math.max(0, Math.min(N - 1.001, y / CELL)), a = fx | 0, b = fy | 0, u = fx - a, w = fy - b, q = (b * N + a) * 4 + v; return (s[q] * (1 - u) + s[q + 4] * u) * (1 - w) + (s[q + N * 4] * (1 - u) + s[q + N * 4 + 4] * u) * w; };
+  const over = (ink, on, of) => { const t = Math.max(0, Math.min(1, (of - 110) / 34 + 0.5)); return t ? ink.map((v, q) => v + (on[q] - v) * t) : ink; };
+  c.width = c.height = dots;
+  const g = c.getContext('2d'), im = g.createImageData(dots, dots);
+  for (let j = 0; j < dots; j++) for (let i = 0; i < dots; i++) {
+    const x = (i + 0.5) * k, y = (j + 0.5) * k, [sx, sy] = land.slope(x, y), shade = 1 - Math.max(-0.12, Math.min(0.22, (sx + sy) * 0.55)), rim = Math.min(x, y, SIZE - x, SIZE - y);
+    const ink = over(over(over(WASH[land.zone(x, y)], [150, 112, 84], much(x, y, MUD)), [96, 140, 160], much(x, y, WATER)), [168, 118, 78], much(x, y, PATH));
     const mist = Math.max(0, Math.min(1, (EDGE + 20 - rim) / 90));
-    for (let q = 0; q < 3; q++) im.data[(j * DOTS + i) * 4 + q] = (ink[q] * shade) * (1 - mist) + [92, 88, 92][q] * mist;
-    im.data[(j * DOTS + i) * 4 + 3] = 255;
+    for (let q = 0; q < 3; q++) im.data[(j * dots + i) * 4 + q] = (ink[q] * shade) * (1 - mist) + [92, 88, 92][q] * mist;
+    im.data[(j * dots + i) * 4 + 3] = 255;
   }
   // Bamboo as short pulls of a brush, ramparts as heavier ones
   g.putImageData(im, 0, 0);
   g.lineCap = 'round';
-  for (const w of land.walls) { const stone = w.kind === 'rampart'; g.strokeStyle = stone ? '#5d5048' : '#3f7258'; g.lineWidth = stone ? 2.4 : 1.5; g.beginPath(); g.moveTo(w.x / k, w.y / k); g.lineTo(w.x2 / k, w.y2 / k); g.stroke(); }
-  papers.set(land, c);
+  for (const w of land.walls) { const stone = w.kind === 'rampart'; g.strokeStyle = stone ? '#5d5048' : '#3f7258'; g.lineWidth = (stone ? 2.4 : 1.5) * dots / DOTS; g.beginPath(); g.moveTo(w.x / k, w.y / k); g.lineTo(w.x2 / k, w.y2 / k); g.stroke(); }
+  papers[dots].set(land, c);
   return c;
 }
 // Whether stopping there would get you something this minute.
@@ -45,7 +48,7 @@ export function chart(canvas, run, art) {
   // The red gate that leads on: two posts and two rails, in gold paper so it is found first.
   const gate = (x, y, s) => { const u = s * d; dot(x, y, 7 * s, '#ffe9a8', '#b98a1f', 1); g.fillStyle = '#c22f1b'; g.fillRect(x - 3.6 * u, y - 3.4 * u, 7.2 * u, 1.2 * u); g.fillRect(x - 3 * u, y - 1.2 * u, 6 * u, 1 * u); g.fillRect(x - 2.6 * u, y - 3.4 * u, 1.3 * u, 7 * u); g.fillRect(x + 1.3 * u, y - 3.4 * u, 1.3 * u, 7 * u); };
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-  g.drawImage(paper(run.land), 0, 0, size, size);
+  g.drawImage(paper(run.land, big ? FINE : DOTS), 0, 0, size, size);
   for (const p of run.land.places) {
     if (p.secret && !p.lit) continue;
     const x = p.x * k, y = p.y * k, done = p.used || p.gone;

@@ -76,7 +76,7 @@ export function openYard(art, menu, sheet, cut, {open}) {
     if (!row.hidden) { const most = Math.min(PASSES.length - 1, save.pass), n = Math.min(save.climb, most); $('b', row).textContent = n ? `${NTH[n]} 고개` : '처음 고개'; $('span', row).textContent = n ? PASSES[n] : '처음 넘었던 그대로예요'; row.children[0].disabled = !n; row.children[2].disabled = n >= most; }
     for (const [what, n] of [['ledger', save.news.ledger], ['hoard', save.news.hoard]]) { const el = $(`[data-do=${what}] em`, menu); el.hidden = !n; el.textContent = n; }
   }
-  const stats = (id, most) => `<dl class="facts"><div><dt>기운</dt><dd><b>${HEROES[id].hp}</b></dd></div><div><dt>빠르기</dt><dd><b>${Math.round(HEROES[id].speed * 100)}%</b></dd></div><div><dt>첫 무기</dt><dd><img src="${icon(FIRST[id][0])}" alt=""><b>${FIRST[id][1]}</b></dd></div><div><dt>잘 맞는 갈래</dt><dd>${mark(HEROES[id].way)}</dd></div><div><dt>가장 많이 잡은 판</dt><dd><b>${most ? won(most) + '마리' : '아직'}</b></dd></div></dl>`;
+  const stats = (id, most) => `<dl class="facts"><div><dt>기운</dt><dd><b>${HEROES[id].hp}</b></dd></div><div><dt>달리는 속도</dt><dd><b>${Math.round(HEROES[id].speed * 100)}%</b></dd></div><div><dt>첫 무기</dt><dd><img src="${icon(FIRST[id][0])}" alt=""><b>${FIRST[id][1]}</b></dd></div><div><dt>잘 맞는 갈래</dt><dd>${mark(HEROES[id].way)}</dd></div><div><dt>가장 많이 잡은 판</dt><dd><b>${most ? won(most) + '마리' : '아직'}</b></dd></div></dl>`;
   const leave = () => { clearTimeout(locked.t); back(); menu.classList.add('leave'); menu.inert = true; };
 
   const shut = '<button class="go" data-i="x">닫기</button>';
@@ -103,20 +103,20 @@ export function openYard(art, menu, sheet, cut, {open}) {
   }
   // Only one night can be put away at a time, so starting another has to be meant.
   function sure(save, half, pick) {
-    open('list ask', `<h2>${brush('판 벌이기')}</h2><article><img src="${face(half.hero)}" alt=""><strong>접어 둔 판이 있어요</strong><p>${HEROES[half.hero].name}, ${TOWNS[half.town].name} ${time(half.t)}까지 갔어요.<br>새로 벌이면 그 판은 사라져요.</p></article><button class="go" data-i="0">${brush('이어 하기')}</button><div class="two"><button class="go plain" data-i="1">새로 벌이기</button><button class="go plain" data-i="x">돌아가기</button></div>`, pick);
+    open('list ask', `<h2>${brush('판 벌이기')}</h2><article><img src="${face(half.hero)}" alt=""><strong>접어 둔 판이 있어요</strong><p>${HEROES[half.hero].name}, ${TOWNS[half.town].name} ${time(half.t)}까지 갔어요.<br>새로 벌이면 그 판은 사라져요</p></article><button class="go" data-i="0">${brush('이어 하기')}</button><div class="two"><button class="go plain" data-i="1">새로 벌이기</button><button class="go plain" data-i="x">돌아가기</button></div>`, pick);
   }
   function knobs(save, pick) {
     const line = (i, name, on, say) => `<button class="row knob" data-i="${i}" role="switch" aria-checked="${on}"><span class="txt"><strong>${name}</strong><p>${say}</p></span><i></i></button>`;
-    open('list', `<h2>${brush('설정')}</h2><div class="rows">${line(0, '소리', !save.mute, '장단과 효과음')}${line(1, '흔들림', !save.still, '화면 흔들림과 진동')}${line(2, '번쩍임', !save.dim, '벼락과 폭발의 밝은 빛')}${line(3, '큰 글자', !!save.big, '읽는 글자를 조금 키워요')}</div>${shut}`, pick);
+    open('list knobbed', `<h2>${brush('설정')}</h2><div class="rows">${line(0, '소리', !save.mute, '장단과 효과음')}${line(1, '흔들림', !save.still, '화면 흔들림과 진동')}${line(2, '번쩍임', !save.dim, '벼락과 폭발의 밝은 빛')}${line(3, '큰 글자', !!save.big, '읽는 글자를 조금 키워요')}</div>${shut}`, pick);
   }
   // The three nearest are drawn large, because one of them is what tonight could be for.
   function ledger(save, close) {
     const {book} = save, all = nearest(book), full = l => done(book, l) >= l.need, due = all.filter(full), near = all.filter(l => !full(l)), top = near.slice(0, 3), open_ = LEDGER.filter(l => book.open[keyOf(l)]), rest = near.slice(3);
     const picture = l => `<span class="pic ${l.kind}"><img src="${pictureOf(l)}" alt=""></span>`;
     open('list ledger', `<h2>${brush('장부')}<span>${LEDGER.length}줄 가운데 ${open_.length}줄을 채웠어요</span></h2>
-      ${top.length ? `<h3>가장 가까운 과제</h3><div class="rows">${top.map(l => `<div class="row task">${picture(l)}<span class="txt"><small>${KIND[l.kind]} ${nameOf(l)}</small><strong>${l.say}</strong><i class="fillup"><u style="width:${pct(done(book, l) / l.need)}"></u></i></span><b class="price">${won(done(book, l))}<small>/${won(l.need)}</small></b></div>`).join('')}</div>` : due.length ? '' : '<p class="foot">장부를 다 채웠어요. 이제 고개를 넘을 차례예요.</p>'}
+      ${top.length ? `<h3>가장 가까운 과제</h3><div class="rows">${top.map(l => `<div class="row task">${picture(l)}<span class="txt"><small>${KIND[l.kind]} ${nameOf(l)}</small><strong>${l.say}</strong><i class="fillup"><u style="width:${pct(done(book, l) / l.need)}"></u></i></span><b class="price">${won(done(book, l))}<small>/${won(l.need)}</small></b></div>`).join('')}</div>` : due.length ? '' : '<p class="foot">장부를 다 채웠어요. 이제 고개를 넘을 차례예요</p>'}
       ${due.length ? `<h3>채워 둔 과제<small>다음 판에 셋까지 열려요</small></h3><ul class="lines filled">${due.map(l => `<li><img src="${pictureOf(l)}" alt=""><b>${nameOf(l)}</b><span>${l.say}</span></li>`).join('')}</ul>` : ''}
-      ${rest.length ? `<h3>남은 과제</h3><ul class="lines">${rest.map(l => `<li><b>${l.say}</b><span>${nameOf(l)}</span><em>${won(done(book, l))}/${won(l.need)}</em></li>`).join('')}</ul>` : ''}
+      ${rest.length ? `<h3>남은 과제<small>채우면 다음 판부터 나와요</small></h3><ul class="lines">${rest.map(l => `<li><b>${l.say}</b><span>${KIND[l.kind]} ${nameOf(l)}</span><em>${won(done(book, l))}/${won(l.need)}</em></li>`).join('')}</ul>` : ''}
       ${open_.length ? `<h3>채운 과제</h3><ul class="lines filled">${open_.map(l => `<li><img src="${pictureOf(l)}" alt=""><b>${nameOf(l)}</b><span>${l.say}</span></li>`).join('')}</ul>` : ''}
       <h3>길에서 만나는 이</h3><ul class="lines">${Object.entries(MET).map(([id, say]) => `<li>${isOpen(book, 'hero', id) ? `<b>${HEROES[id].kin} ${HEROES[id].name}</b><span>함께 놀고 있어요</span>` : `<b>?</b><span>${say}</span>`}</li>`).join('')}</ul>${shut}`, close);
     sheet.scrollTop = 0;
@@ -126,7 +126,7 @@ export function openYard(art, menu, sheet, cut, {open}) {
     const all = Object.keys(RELICS), have = all.filter(k => save.seen[k]);
     const state = k => save.seen[k] ? '' : isOpen(save.book, 'relic', k) ? ' none' : ' none shut';
     open('list hoard', `<h2>${brush('보물')}<span>${have.length}/${all.length} 찾았어요</span></h2>
-      <div class="shelf">${Object.entries(WAYS).map(([way, w]) => `<div style="--c:${w.colour}"><b>${w.name}</b>${all.filter(k => RELICS[k].way === way).map(k => `<button data-k="${k}" class="g${RELICS[k].grade}${state(k)}" aria-label="${save.seen[k] ? RELICS[k].name : '아직 못 찾은 보물'}"><img src="${icon(k)}" alt=""></button>`).join('')}</div>`).join('')}</div>
+      <div class="shelf">${Object.entries(WAYS).map(([way, w]) => `<div style="--c:${w.colour}"><b>${w.name}</b>${all.filter(k => RELICS[k].way === way).map(k => `<button data-k="${k}" class="g${RELICS[k].grade}${state(k)}" aria-label="${w.name} ${GRADES[RELICS[k].grade].name}, ${save.seen[k] ? RELICS[k].name : '아직 못 찾았어요'}"><img src="${icon(k)}" alt=""></button>`).join('')}</div>`).join('')}</div>
       <div class="told" aria-live="polite"></div>${shut}`, close);
     const tell = k => {
       const f = RELICS[k], n = save.seen[k], l = LEDGER.find(l => l.kind === 'relic' && l.id === k && !save.book.open[keyOf(l)]);
