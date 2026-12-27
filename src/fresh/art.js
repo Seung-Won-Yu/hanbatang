@@ -9,14 +9,16 @@ export const share = () => all && !blind ? got / all : 0;
 export const weighed = () => all && !blind ? `${(got / 1e6).toFixed(1)} / ${(all / 1e6).toFixed(1)}MB` : '';
 // A line that has gone quiet counts as lost, and what was lost is asked for again twice, a little later each time.
 async function get(name) {
+  let told = false;
+  const weigh = is => { if (told !== is) { told = is; blind += is ? -1 : 1; } };
+  blind++;
   for (let again = 0; ; again++) {
     const cut = new AbortController(), parts = [];
     let patience = setTimeout(() => cut.abort(), QUIET), size = 0, mine = 0;
     try {
-      blind++;
-      const answer = await fetch(to(name), {signal: cut.signal}).finally(() => { blind--; });
-      if (!answer.ok) throw new Error(`${name} ${answer.status}`);
-      all += size = answer.headers.get('content-encoding') ? 0 : Number(answer.headers.get('content-length')) || 0; // squeezed on the way, its length says nothing of what comes out
+      const answer = await fetch(to(name), {signal: cut.signal});
+      if (!answer.ok) throw Object.assign(new Error(`${name} ${answer.status}`), {newer: answer.status === 409}); // sw.js: the site has moved on to another edition
+      all += size = answer.headers.get('content-encoding') ? 0 : Number(answer.headers.get('content-length')) || 0; weigh(true); // squeezed on the way, its length says nothing of what comes out
       for (const reader = answer.body.getReader(); ;) {
         const {done, value} = await reader.read();
         if (done) break;
@@ -26,7 +28,8 @@ async function get(name) {
       return new Blob(parts, {type: answer.headers.get('content-type') || ''});
     } catch (e) {
       got -= mine; all -= size;
-      if (again > 1) throw e;
+      if (e.newer || again > 1) { weigh(true); throw e; }
+      weigh(false);
       await new Promise(ok => setTimeout(ok, 900 * (again + 1)));
     } finally { clearTimeout(patience); }
   }

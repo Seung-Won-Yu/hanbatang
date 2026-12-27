@@ -101,7 +101,7 @@ async function keeper(source, boxes = new Map(), line = get) {
   const at = r => new URL(typeof r === 'string' ? r : r.url, base).href, heard = {};
   const open = async name => { if (!boxes.has(name)) boxes.set(name, new Map()); const box = boxes.get(name); return {match: async r => box.get(at(r))?.clone(), put: async (r, a) => { box.set(at(r), a); }, keys: async () => [...box.keys()].map(url => ({url}))}; };
   const caches = {open, keys: async () => [...boxes.keys()], delete: async name => boxes.delete(name), match: async r => { for (const box of boxes.values()) if (box.has(at(r))) return box.get(at(r)).clone(); }};
-  vm.runInNewContext(source, {self: {location: new URL('sw.js', base), clients: {claim: async () => {}}, addEventListener: (name, f) => { heard[name] = f; }}, caches, URL, Set, Promise, Error, setTimeout: f => setTimeout(f, 60), fetch: (r, how) => line(at(r), how)});
+  vm.runInNewContext(source, {self: {location: new URL('sw.js', base), clients: {claim: async () => {}}, addEventListener: (name, f) => { heard[name] = f; }}, caches, URL, Set, Promise, Error, Response, setTimeout: f => setTimeout(f, 60), fetch: (r, how) => line(at(r), how)});
   const tell = async (name, e = {}) => { let left; heard[name]({...e, waitUntil: p => { left = p; }, respondWith: p => { left = p; }}); return left; };
   return {boxes, install: () => tell('install'), activate: () => tell('activate'), told: data => tell('message', {data}), ask: (url, mode = 'cors') => tell('fetch', {request: {url: at(url), method: 'GET', mode}})};
 }
@@ -142,6 +142,15 @@ test('a box that was emptied is filled again, and whoever was played before ther
   await k.told({edition: 'another', played: [fox]}); assert.equal(k.boxes.size, 0, 'a page of another edition has no say');
   await k.told({edition, played: [fox]}); assert.equal(k.boxes.get(name).size, whole + 1);
   down = true; assert.equal((await k.ask(fox)).status, 200); assert.equal((await k.ask('./', 'navigate')).status, 200);
+});
+
+test('a window left open through a new edition is told so, and never handed a picture of the new one under the old name', async () => {
+  const {edition, pictures} = await marks(), source = await built('sw.js'), name = `hanbatang-${edition}`, fox = `art/fresh/fox.webp?v=${pictures}`, page = await built('index.html'); let now = page;
+  const k = await keeper(source, new Map(), async (url, how) => url === base ? new Response(now) : get(url, how)); await k.install(); const whole = k.boxes.get(name).size;
+  now = page.replaceAll(edition, 'next-one').replaceAll(pictures, 'other-pics');
+  assert.equal((await k.ask(fox)).status, 409); await k.told({edition, played: [fox]}); assert.equal(k.boxes.get(name).size, whole, 'nor is it kept');
+  now = page.replaceAll(edition, 'next-one'); // new code, the same pictures
+  assert.equal((await k.ask(fox)).status, 200); await new Promise(ok => setTimeout(ok, 20)); assert.equal(k.boxes.get(name).size, whole + 1);
 });
 
 test('the kept game can be asked for by name, and boxes that will not open keep nobody out', async () => {

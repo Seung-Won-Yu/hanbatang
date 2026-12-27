@@ -40,7 +40,7 @@ export function wares(run) {
   while (ids.length < 3) { const id = anyRelic(run); if (!ids.includes(id)) ids.push(id); }
   return ids.map(id => ({id, price: askPrice(run)}));
 }
-export function gift(run, from, fine) {
+function gift(run, from, fine) {
   const id = anyRelic(run, fine), twin = more(run);
   take(run, id);
   if (twin) take(run, id);

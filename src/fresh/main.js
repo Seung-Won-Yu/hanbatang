@@ -23,12 +23,14 @@ function sorry(why, what, how = () => location.reload()) {
   gone = true; waiting(''); document.body.classList.add('ready');
 }
 const BLIND = ['이 기기에서는 그림을 그릴 수 없어요', '브라우저를 최신으로 올리거나, 설정에서 하드웨어 가속을 켜 주세요.'];
-let gone = false, ready = false, tick = 0;
+let gone = false, ready = false, tick = 0, slack = 0;
 // The curtain: what is being waited for, and how much of it is here.
 function waiting(what) {
   const el = document.querySelector('#wait'), bar = el.querySelector('b'), much = el.querySelector('small');
-  clearInterval(tick); el.classList.toggle('up', !what);
+  clearInterval(tick); clearTimeout(slack); el.classList.toggle('up', !what);
+  if (ready) document.body.classList.remove('long');
   if (!what) return;
+  if (ready) slack = setTimeout(() => document.body.classList.add('long'), 25000); // before that the page itself keeps the time
   el.classList.add('part');
   let most = 0;
   const show = () => { most = Math.max(most, share()); bar.style.transform = `scaleX(${most})`; much.textContent = weighed(); };
@@ -56,6 +58,13 @@ const field = () => coming ??= loadField(art).then(() => {
   try { stage = openStage(canvas, art); } catch (e) { sorry(...BLIND); throw e; }
   suit();
 }).catch(e => { coming = null; throw e; });
+// Then everything a night needs, so that setting out is at once; the pictures on the first cards; and last a copy of it all for the next visit, unless the line is to be spared. What does not come is asked for again a little later, when a night begins, and when the line is back.
+let stocked = null, retry = 0;
+const stock = () => stocked ??= Promise.all([field(), loadHero(kept.hero)]).then(() => loadRest(art)).then(() => {
+  for (const id of ['ember', 'drum', 'syrup', 'jegi', 'kite', 'brush', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes', 'club', 'scale', 'ricecake', 'streamer', 'bead', 'roll', 'rocket', 'bolt', 'rope', 'tteok', 'coins', 'thorn']) new Image().src = icon(id);
+  if (EDITION && !navigator.connection?.saveData) return keep();
+}).catch(e => { stocked = null; clearTimeout(retry); if (!e.newer && !gone) retry = setTimeout(stock, 20000); });
+addEventListener('online', () => { if (ready) stock(); });
 const ui = paper(art, () => callCard()), input = listen(document.querySelector('#pad'), ui.jump), smooth = ease(k => { art.quality = k; stage.size(); });
 const touch = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let run = null, playing = false, held = false, acc = 0, last = 0, freezing = 0, slow = 0, slowTo = 1, wait = 0, filed = 0, seen = null, lost = false, warned = false;
@@ -72,6 +81,7 @@ const front = () => ui.front(kept, yardDo, about(kept.half));
 let from = null; // the button a paper in the yard was opened with
 function menu() {
   playing = false; input.on = false; input.clear();
+  if (filling) { filling = null; waiting(''); }
   ui.close(); ui.hush(); ui.hud.hidden = true;
   scene('menu');
   front();
@@ -99,7 +109,7 @@ async function leave(half) {
   wake(); hear('jump'); ui.leave();
   const slowly = setTimeout(() => waiting('고을로 가는 길이에요'), 600);
   try { await Promise.all([field(), bring(hero), half && loadRest(art), new Promise(ok => setTimeout(ok, calm ? 0 : 430))]); }
-  catch { if (!gone && mine === going) { front(); ui.tell('그림을 받지 못했어요. 인터넷을 보고 다시 눌러 주세요'); } return; }
+  catch (e) { if (gone || mine !== going) return; if (e.newer) return renew(); front(); ui.tell('그림을 받지 못했어요. 인터넷을 보고 다시 눌러 주세요'); return; }
   finally { clearTimeout(slowly); if (!gone && mine === going) waiting(''); }
   if (!gone && mine === going) start(half, hero);
 }
@@ -145,9 +155,11 @@ function begin(half) {
   playing = true; held = false; freezing = slow = acc = wait = 0; shown = null;
   input.clear(); input.on = true; smooth.fresh();
   document.activeElement?.blur();
+  stock();
   if (same) return pause();
   ui.enter(TOWNS[0].name, '고을 셋을 넘어 강철이를 잡아요', true);
   if (half) ui.say('접어 둔 판을 열지 못해 새로 벌였어요');
+  if (away || document.hidden) pause(); // looked elsewhere while the pictures were on their way
 }
 // Everything worth keeping goes into the book as the night goes, so a phone that dies loses a few seconds and nothing else.
 function file(done) {
@@ -177,14 +189,17 @@ function pause(why = '') {
 }
 ui.onPause(() => pause());
 // The first village is all a new night needs. The rest of the pictures is nearly always here long before its first leader; on a very slow line the night stands still for it.
-let filling = false;
+let filling = null; // the night that stands still
 const short = () => !art.later && (run.t > 72 || run.foes.some(f => f.chief));
 async function fill() {
-  filling = true; input.on = false; input.clear(); waiting('그림을 마저 받고 있어요');
-  try { await loadRest(art); if (playing && !held) input.on = true; } catch { pause('그림을 받지 못했어요. 인터넷을 보고 이어 해 주세요'); }
-  filling = false; if (!gone) waiting('');
+  const mine = filling = run; let lack = null;
+  input.on = false; input.clear(); waiting('그림을 마저 받고 있어요');
+  try { await loadRest(art); } catch (e) { lack = e; }
+  if (gone || filling !== mine) return; // gone home in the meantime
+  filling = null; waiting('');
+  if (lack?.newer) renew(); else if (lack) pause('그림을 받지 못했어요. 인터넷을 보고 이어 해 주세요'); else if (!held) input.on = true;
 }
-function callCard() { if (playing && !held && !run.menu && !run.over) deal(run); }
+function callCard() { if (playing && !held && !filling && !run.menu && !run.over) deal(run); }
 addEventListener('keydown', e => {
   if (e.code === 'KeyE' && !e.repeat) return callCard();
   if (e.code !== 'Escape' && e.code !== 'KeyP' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -192,9 +207,11 @@ addEventListener('keydown', e => {
 });
 document.addEventListener('visibilitychange', () => { rest(document.hidden); if (document.hidden) pause(); else reread(); });
 addEventListener('pagehide', () => { if (playing && !run.over) file(false); });
-addEventListener('blur', () => pause());
+let away = false;
+addEventListener('blur', () => { away = true; pause(); });
+addEventListener('focus', () => { away = false; });
 // A phone call or another tab can stop the sound for good; the next touch brings it back.
-for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake, {capture: true, passive: true});
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { away = false; wake(); }, {capture: true, passive: true});
 // The picture can be taken away while the rules go on. Wait, then draw everything again; the night itself is safe.
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!stage) return; lost = true; pause(); setTimeout(() => { if (!lost) return; if (playing && !run.over) file(false); location.reload(); }, 4000); });
 canvas.addEventListener('webglcontextrestored', () => { if (!stage) return; stage = openStage(canvas, art); lost = false; suit(); if (run) stage.lay(run); });
@@ -344,9 +361,17 @@ function ask() {
   if (now.kind === 'box') hear('prize', RELICS[now.id].grade);
 }
 // When the game has tied itself in a knot the night is over for this window, and what was written down last is still there.
-function tangled() {
+function shut(why, what) {
   playing = false; ui.close(); ui.hush(); ui.hud.hidden = true; ui.menu.hidden = false; ui.menu.classList.remove('leave'); scene('menu');
-  sorry('놀이가 엉켜서 멈췄어요', kept.half ? '조금 전까지의 판은 적어 두었어요. 다시 열면 이어서 할 수 있어요.' : '모아 둔 것은 그대로예요. 다시 열고 새로 벌여 주세요.');
+  sorry(why, what);
+}
+// A window left open for days, and the site has a new edition: its pictures do not fit the old one.
+function renew() {
+  if (playing && !run.over) file(false);
+  shut('새 판이 나왔어요', kept.half ? '하던 판은 적어 두었어요. 다시 열면 이어서 할 수 있어요.' : '모아 둔 것은 그대로예요. 다시 열어 주세요.');
+}
+function tangled() {
+  shut('놀이가 엉켜서 멈췄어요', kept.half ? '조금 전까지의 판은 적어 두었어요. 다시 열면 이어서 할 수 있어요.' : '모아 둔 것은 그대로예요. 다시 열고 새로 벌여 주세요.');
 }
 // One frame that goes wrong is let go; when they all do it is a knot.
 let trips = 0;
@@ -408,11 +433,7 @@ const ground = new Image();
 ground.src = getComputedStyle(document.querySelector('.ground')).backgroundImage.slice(5, -2);
 await Promise.race([Promise.allSettled([ground, document.querySelector('.star[data-spot=lead] img')].map(i => i.decode())), new Promise(ok => setTimeout(ok, 5000))]);
 if (!gone) { ready = true; waiting(''); document.body.classList.add('ready'); document.body.classList.remove('stuck', 'long'); }
-// Then everything a night needs, so that setting out is at once; the pictures on the first cards; and last a copy of it all for the next visit, unless the line is to be spared.
-Promise.all([field(), loadHero(kept.hero)]).then(() => loadRest(art)).then(() => {
-  for (const id of ['ember', 'drum', 'syrup', 'jegi', 'kite', 'brush', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes', 'club', 'scale', 'ricecake', 'streamer', 'bead', 'roll', 'rocket', 'bolt', 'rope', 'tteok', 'coins', 'thorn']) new Image().src = icon(id);
-  if (EDITION && !navigator.connection?.saveData) return keep();
-}).catch(() => {}); // asked for again when somebody sets out
+stock();
 // The first visit began before there was anyone to keep things, so the keeper is told who is here already, and again whenever somebody new has come. It also sees then whether its box has been emptied.
 async function keep() {
   if (!navigator.serviceWorker) return;

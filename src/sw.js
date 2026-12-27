@@ -13,6 +13,13 @@ async function front() {
   if (!page.ok || !(await page.clone().text()).includes(EDITION)) throw new Error('the page is from another edition');
   return page;
 }
+// An address of this edition that is only now asked for, days later perhaps: is the site still the one it was written for? Pictures keep their mark through editions that leave them alone.
+const MARKS = new Set(FILES.map(file => file.split('?v=')[1]));
+async function stale(mark) {
+  if (!MARKS.has(mark)) return false;
+  const page = await fetch('./', {cache: 'no-cache'});
+  return page.ok && !(await page.text()).includes(mark);
+}
 async function pack() {
   await front();
   const box = await caches.open(BOX);
@@ -30,14 +37,14 @@ async function pack() {
 async function mend({edition, played = []}) {
   if (edition !== EDITION) return;
   if (!await had('./')) await pack();
-  for (const file of played) if (!await had(file)) { const got = await fetch(file); if (got.ok) await keep(file, got); }
+  for (const file of played) if (!await had(file)) { const got = await fetch(file); if (got.ok && !await stale(file.split('?v=')[1])) await keep(file, got); }
 }
 // Other games live at this address too, so only our own boxes are thrown away. A hero's sheet that is still the right one is taken out first.
 async function tidy() {
-  const box = await caches.open(BOX), marks = new Set(FILES.map(file => file.split('?v=')[1]));
+  const box = await caches.open(BOX);
   for (const name of (await caches.keys()).filter(k => k.startsWith(OURS) && k !== BOX)) {
     const old = await caches.open(name);
-    for (const request of await old.keys()) if (marks.has(new URL(request.url).searchParams.get('v')) && !await box.match(request, fresh)) await box.put(request, await old.match(request, fresh));
+    for (const request of await old.keys()) if (MARKS.has(new URL(request.url).searchParams.get('v')) && !await box.match(request, fresh)) await box.put(request, await old.match(request, fresh));
     await caches.delete(name);
   }
 }
@@ -54,8 +61,11 @@ async function page(request) {
 async function thing(request, url) {
   const mine = await had(request);
   if (mine) return mine;
-  const got = await fetch(request);
-  if (got.ok && got.status === 200 && url.searchParams.has('v')) keep(request, got.clone());
+  const got = await fetch(request), mark = url.searchParams.get('v');
+  if (!got.ok || got.status !== 200 || !mark) return got;
+  // Drawn from the wrong sheet a hero falls to pieces, so the page is told instead.
+  try { if (await stale(mark)) return new Response('', {status: 409}); } catch { return got; }
+  keep(request, got.clone());
   return got;
 }
 
