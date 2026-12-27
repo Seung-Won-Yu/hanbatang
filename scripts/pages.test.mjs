@@ -8,7 +8,7 @@ before(async () => {
   await access('dist/index.html');
   server = createPreviewServer();
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
-  base = `http://127.0.0.1:${server.address().port}/woodland-survivors/`;
+  base = `http://127.0.0.1:${server.address().port}/hanbatang/`;
 });
 after(async () => { if (server) await new Promise(resolve => server.close(resolve)); });
 
