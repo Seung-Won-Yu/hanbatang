@@ -13,7 +13,7 @@ before(async()=>{
 after(async()=>{if(server)await new Promise(resolve=>server.close(resolve));});
 
 test('RIFT entrypoints resolve their dependencies under a project Pages prefix',async()=>{
-  const pending=[new URL('index.html',base),new URL('training.html',base),new URL('reboot.html',base)],seen=new Set();
+  const pending=[new URL('index.html',base),new URL('training.html',base),new URL('reboot.html',base),new URL('fresh.html',base)],seen=new Set();
   while(pending.length){
     const url=pending.shift();if(seen.has(url.href))continue;seen.add(url.href);
     assert.ok(url.href.startsWith(base),`dependency escaped project path: ${url}`);
@@ -24,7 +24,7 @@ test('RIFT entrypoints resolve their dependencies under a project Pages prefix',
       for(const match of text.matchAll(/\bfrom\s*["']([^"']+)["']/g))refs.push(match[1]);
     }
     if(url.pathname.endsWith('.js'))for(const match of text.matchAll(/\b(?:from\s*|import\s*)["']([^"']+)["']/g))refs.push(match[1]);
-    if(url.pathname.endsWith('.css')||url.pathname.endsWith('.html'))for(const match of text.matchAll(/url\(['"]?([^'"\)]+)['"]?\)/g))refs.push(match[1]);
+    if(url.pathname.endsWith('.css')||url.pathname.endsWith('.html'))for(const match of text.matchAll(/url\((?:'([^']*)'|"([^"]*)"|([^'")]+))\)/g))refs.push(match[1]??match[2]??match[3]);
     for(const ref of refs)if(!/^(?:data:|blob:|#|https?:)/.test(ref))pending.push(new URL(ref,url));
   }
   assert.ok(seen.size>=15,`only ${seen.size} dependencies were checked`);
@@ -46,6 +46,13 @@ test('runtime illustrations and font files are served as actual binary assets',a
   }
   assert.ok((await readdir('dist/art/mission')).every(name=>name.endsWith('.webp')));
   await access('dist/.nojekyll');await access('dist/fonts/woodland/LICENSE.txt');
+});
+
+test('Hanbatang finds its sheets, icons and hero pictures under the project prefix',async()=>{
+  const sheets=await (await fetch(new URL('art/fresh/sheets.json',base))).json();
+  const names=[...Object.keys(sheets),...['dokkaebi','haetae','rabbit','sangmo','fox','reaper'].flatMap(id=>[`yard/${id}`,`yard/face-${id}`]),...(await readdir('public/art/fresh/i')).filter(name=>name.endsWith('.webp')).map(name=>`i/${name.slice(0,-5)}`)];
+  assert.ok(names.length>=40);
+  for(const name of names){const response=await fetch(new URL(`art/fresh/${name}.webp`,base)),bytes=Buffer.from(await response.arrayBuffer());assert.equal(response.status,200,name);assert.equal(bytes.toString('ascii',8,12),'WEBP',name);}
 });
 
 test('the published bundle excludes development records and does not rely on domain-root paths',async()=>{

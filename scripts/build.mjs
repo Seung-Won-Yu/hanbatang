@@ -1,12 +1,13 @@
 import {mkdir,cp,rm,readdir,writeFile,readFile} from 'node:fs/promises';
 await rm('dist',{recursive:true,force:true});
 await mkdir('dist',{recursive:true});
-for(const name of ['index.html','training.html','reboot.html','favicon.svg','mission-icon.svg','src'])await cp(name,`dist/${name}`,{recursive:true});
+for(const name of ['index.html','training.html','reboot.html','fresh.html','favicon.svg','mission-icon.svg','src'])await cp(name,`dist/${name}`,{recursive:true});
 for(const folder of ['v2','mission','ui']){
  await mkdir(`dist/art/${folder}`,{recursive:true});
  const extension=folder==='mission'?'.webp':'.png';
  for(const name of await readdir(`public/art/${folder}`))if(name.endsWith(extension))await cp(`public/art/${folder}/${name}`,`dist/art/${folder}/${name}`);
 }
+await cp('public/art/fresh','dist/art/fresh',{recursive:true});
 await cp('public/fonts','dist/fonts',{recursive:true});
 await mkdir('dist/docs',{recursive:true});
 // Version every module edge as well as the entrypoint: Pages can cache children

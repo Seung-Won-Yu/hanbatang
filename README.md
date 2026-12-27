@@ -4,6 +4,8 @@
 
 **[브라우저에서 바로 플레이](https://seung-won-yu.github.io/woodland-survivors/)** · 설치 없음 · PC와 휴대폰
 
+새 게임 **[한바탕](https://seung-won-yu.github.io/woodland-survivors/fresh.html)**도 바로 할 수 있어요. 어떤 게임인지는 [아래](#한바탕)에 있어요.
+
 ![격납고에서 출격을 기다리는 하진과 오늘의 세 전선](docs/verification/frontline-0215/lobby.webp)
 
 ## 첫 판은 이렇게
@@ -43,6 +45,20 @@
 
 기록과 진행 중인 판은 **이 브라우저에만** 저장돼요. 브라우저 데이터를 지우면 사라지고, 다른 기기와 맞춰지지 않아요. 예전 버전에서 하던 판은 이어서 할 수 있어요.
 
+## 한바탕
+
+**[바로 플레이](https://seung-won-yu.github.io/woodland-survivors/fresh.html)** · 한 판 30분 안팎 · 진행 중인 판은 이어서 할 수 있어요
+
+한국 요괴 놀이패가 고을 셋을 넘어 가뭄을 부르는 강철이를 잡는 서바이버예요. 처음에는 쫓겨 다녀요. 항아리와 장수에게서 보물을 모으면 귀신 하나가 쓰러질 때 옆 귀신이 따라 쓰러지고, 다 크면 한자리에 서서 떼를 녹여요.
+
+<p><img src="docs/images/hanbatang-lobby.jpg" width="32%" alt="한바탕 첫 화면. 도깨비가 마당에 서 있다"> <img src="docs/images/hanbatang-play.jpg" width="32%" alt="저승사자가 갈대나루에서 귀신 떼에 둘러싸여 싸우는 화면"> <img src="docs/images/hanbatang-win.jpg" width="32%" alt="강철이를 쓰러뜨린 뒤 비가 내리는 이긴 화면"></p>
+
+- **주인공 여섯이 저마다 다르게 놀아요.** 도깨비는 뛰어들고, 해태는 들이받고, 달토끼는 내려찧고, 상모꾼은 띠로 둘러요. 구미호와 저승사자는 맵에서 직접 찾아야 해요.
+- **두목은 내가 불러요.** 일찍 부르면 덜 자란 채로 다음 고을에 가는 대신 좋은 보물을 골라 받아요.
+- **조작은 둘이에요.** 왼쪽을 끌어 달리고 오른쪽으로 뛰어요. PC에서는 WASD나 방향키와 스페이스예요. 공격은 저절로 나가요.
+
+저장은 RIFT와 따로 해요. [기획서](docs/HANBATANG-DESIGN.md)와 [요소 사전](docs/HANBATANG-ELEMENTS.md)에 규칙과 값이 있어요.
+
 ## 더 보기
 
 - [버전 소식](docs/CHANGELOG.md): 0.202부터 지금까지 달라진 것
@@ -60,5 +76,7 @@ npm run test:pages
 ```
 
 개발 주소는 `http://127.0.0.1:5200/`이에요. 공개되는 게임은 `src/frontline/`이고 `index.html`과 `reboot.html`이 같은 게임을 열어요. 규칙의 입구는 `model.js`, 자세한 규칙은 `rules/`, 대원과 등급 같은 자료는 `data.js`, 전투 정보는 `hud.js`, 메뉴는 `screens.js`, 선택 카드는 `cards.js`, 지령은 `orders.js`, 오늘의 작전은 `daily.js`에 있어요. 원본 그림을 바꾸면 `python3 scripts/pack-art.py`, 새 글자를 쓰면 `python3 scripts/pack-fonts.py`를 실행해요. `src/reboot/`와 동물 원정 코드는 이력과 회귀 검사용으로 남겨 두었어요. 예전 저장 키는 덮어쓰지 않고, 기존 크레딧과 효과음 설정만 새 기록으로 한 번 가져와요.
+
+한바탕은 `src/fresh/`에 따로 있고 `fresh.html`이 열어요. 규칙은 `rules/`, 그리기는 `view/`, 화면은 `ui/`에 있어요. `npm run test:fresh`로 이 게임만 시험할 수 있어요.
 
 `main`에 병합하면 GitHub Actions가 테스트와 빌드, 경로 검사를 거쳐 GitHub Pages에 배포해요.
