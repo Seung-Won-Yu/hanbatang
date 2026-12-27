@@ -133,7 +133,7 @@ test('what lies in the gate, and red ground that is still to come, are kept with
 test('a name waits for a warning, a warning for nobody, and a word that is out of date is never said', () => {
   let t = 0, due = [], shown = '', name = ''; const go = ms => { const end = t + ms; for (;;) { due.sort((a, b) => a.at - b.at); if (!due.length || due[0].at > end) break; const d = due.shift(); t = d.at; d.f(); } t = end; };
   const {cry, warn, say, hush, cover} = turns({clear: () => { name = ''; }, word: v => { shown = v; }, now: () => t, later: (f, ms) => { const d = {f, at: t + ms}; due.push(d); return d; }, drop: d => { due = due.filter(x => x !== d); }});
-  const up = (n, loud) => cry(() => { name = n; }, 2700, loud);
+  const up = (n, loud, lasts) => cry(() => { name = n; }, 2700, {loud, lasts});
   say('a'); assert.equal(shown, 'a'); up('place'); assert.deepEqual([name, shown], ['place', '']); say('b'); say('c'); assert.equal(shown, ''); go(2700); assert.deepEqual([name, shown], ['', 'c']); go(3000); assert.equal(shown, '');
   up('place'); say('old'); warn('fire'); assert.deepEqual([name, shown], ['', 'fire']); up('leader'); say('later'); assert.deepEqual([name, shown], ['', 'fire']); go(1800); assert.deepEqual([name, shown], ['leader', '']); go(2700); assert.deepEqual([name, shown], ['', 'later']); go(9000); up('x'); go(2700); assert.equal(shown, '');
   warn('fire'); up('won', true); assert.deepEqual([name, shown], ['won', '']); warn('fire'); up('place'); say('z'); hush(); assert.deepEqual([name, shown, due.length], ['', '', 0], 'nothing is left to come');
@@ -144,6 +144,18 @@ test('a name waits for a warning, a warning for nobody, and a word that is out o
   up('place'); say('old'); warn('fire'); go(3100); assert.deepEqual([name, shown], ['', ''], 'what a warning pushed aside is out of date'); hush();
   say('a'); go(2000); say('b'); go(2000); assert.equal(shown, 'b', 'each word has its own three seconds'); hush();
   warn('one'); go(1000); warn('two'); go(1000); up('place'); assert.deepEqual([name, shown], ['', 'two']); go(800); assert.equal(name, 'place'); hush();
+  // A lord falls and in the same breath the water comes: the warning first, and then that he fell. A place run through meanwhile is not worth going back to.
+  up('won', true); warn('water'); assert.deepEqual([name, shown], ['', 'water']); go(1800); assert.deepEqual([name, shown], ['won', '']); go(2700); assert.equal(name, ''); up('won', true); go(2000); warn('water'); go(1800); assert.equal(name, '', 'he had been read'); hush();
+  up('place'); warn('fire'); go(1800); assert.equal(name, ''); up('leader', false, true); warn('fire'); go(1800); assert.equal(name, 'leader'); hush();
+  // Two leaders at once, and a chain that catches over the name of a village: both are heard, the louder one first.
+  up('one', false, true); up('two', false, true); assert.equal(name, 'two'); go(2700); assert.equal(name, 'one'); go(2700); assert.equal(name, ''); up('village', false, true); up('burst', true); assert.equal(name, 'burst'); go(2700); assert.equal(name, 'village'); hush();
+  up('burst', true); up('leader', false, true); up('place'); up('lord', true); assert.equal(name, 'lord'); go(2700); assert.equal(name, 'burst'); go(2700); assert.equal(name, 'leader', 'a place does not take his seat'); hush();
+  for (const n of ['a', 'b', 'c']) up(n, true); assert.equal(name, 'c'); go(2700); assert.equal(name, 'b'); go(2700); assert.equal(name, '', 'of those pushed aside only the last comes back'); hush();
+});
+test('the water waits until a fallen lord has had his moment', () => {
+  const run = newRun({hero: 'fox', seed: 7, town: 1}); run.t = 300; run.waves = 6; run.beaten = {t: 299.9, x: run.hero.x, y: run.hero.y}; run.after = 0;
+  const seen = []; for (let i = 0; i < 60 * 6; i++) { run.hero.hp = run.stat.hp; run.menu = null; run.queue.length = 0; step(run, still); for (const e of run.events) if (e.t === 'rush') seen.push(run.t); run.events.length = 0; }
+  assert.equal(seen.length, 1); assert.ok(seen[0] > 303.8, `came at ${seen[0]}`);
 });
 test('a chain that catches behind a paper is told when the paper has gone, once, and before the village it led to', () => {
   const run = {menu: {}, events: [{t: 'coin'}, {t: 'burst', fold: 1}, {t: 'gold'}]}, kinds = () => ripe(run).map(e => e.t);
@@ -152,7 +164,7 @@ test('a chain that catches behind a paper is told when the paper has gone, once,
 test('what a paper covered is said from its start once the paper has gone', () => {
   let t = 0, due = [], shown = '', name = ''; const go = ms => { const end = t + ms; for (;;) { due.sort((a, b) => a.at - b.at); if (!due.length || due[0].at > end) break; const d = due.shift(); t = d.at; d.f(); } t = end; };
   const {cry, warn, say, hush, cover} = turns({clear: () => { name = ''; }, word: v => { shown = v; }, now: () => t, later: (f, ms) => { const d = {f, at: t + ms}; due.push(d); return d; }, drop: d => { due = due.filter(x => x !== d); }});
-  const up = (n, loud) => cry(() => { name = n; }, 1900, loud), paper = (ms, f = () => {}) => { cover(true); assert.deepEqual([name, shown, due.length], ['', '', 0]); f(); go(ms); assert.deepEqual([name, shown], ['', '']); cover(false); };
+  const up = (n, loud, lasts) => cry(() => { name = n; }, 1900, {loud, lasts}), paper = (ms, f = () => {}) => { cover(true); assert.deepEqual([name, shown, due.length], ['', '', 0]); f(); go(ms); assert.deepEqual([name, shown], ['', '']); cover(false); };
   up('burst', true); paper(60000); assert.equal(name, 'burst'); go(1800); assert.equal(name, 'burst'); go(100); assert.equal(name, '');
   up('burst', true); go(1500); paper(500); assert.equal(name, '', 'what had been read is not said twice');
   warn('fire'); paper(5000); assert.equal(shown, 'fire'); up('place'); assert.equal(name, ''); go(1800); assert.equal(name, 'place'); hush();
@@ -161,8 +173,13 @@ test('what a paper covered is said from its start once the paper has gone', () =
   paper(10, () => { say('old'); warn('fire'); say('mask'); }); assert.equal(shown, 'fire'); go(1800); assert.equal(shown, 'mask'); hush();
   // A chain that caught in the gate is named first, and then the village.
   hush(); up('burst', true); up('place'); assert.equal(name, 'burst'); go(1900); assert.equal(name, 'place'); up('leader'); assert.equal(name, 'leader'); up('lord', true); up('won', true); assert.equal(name, 'won'); hush();
+  up('burst', true); up('village', false, true); go(300); paper(900); assert.equal(name, 'burst'); go(1900); assert.equal(name, 'village', 'one does not push the other out'); hush();
+  // A warning that has had its time is not raised again by the next paper, and neither is one a name took over from.
+  warn('fire'); go(1800); paper(100); assert.deepEqual([name, shown, due.length], ['', '', 0]); warn('fire'); up('won', true); go(1900); paper(100); assert.deepEqual([name, shown], ['', '']);
+  warn('fire'); up('won', true); go(100); paper(100); assert.deepEqual([name, shown], ['won', '']); hush();
+  warn('fire'); go(900); cover(true); cover(false); up('place'); assert.equal(name, ''); hush(); warn('fire'); go(100); cover(true); hush(); cover(false); up('place'); assert.equal(name, 'place', 'nothing keeps a name waiting once a warning is gone'); hush();
   say('a'); paper(5000); assert.equal(shown, 'a'); hush(); say('a'); go(2500); paper(10); assert.equal(shown, ''); hush();
-  paper(10, () => { up('burst', true); up('leader'); say('x'); }); assert.equal(name, 'burst'); go(1900); assert.deepEqual([name, shown], ['', 'x']); hush();
+  paper(10, () => { up('burst', true); up('leader'); say('x'); }); assert.equal(name, 'burst'); go(1900); assert.equal(name, 'leader'); go(1900); assert.deepEqual([name, shown], ['', 'x']); hush();
   paper(10, () => { up('burst', true); warn('fire'); }); assert.deepEqual([name, shown], ['', 'fire']); go(1800); assert.equal(name, 'burst'); hush();
 });
 test('water falls where the patch filled, and nowhere else', () => {

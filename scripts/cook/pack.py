@@ -21,9 +21,12 @@ SKIP = {f'drake/4-{d}' for d in range(1, 5)}  # it only comes down one way
 PROPS = {'mat': (262, 138), 'spring': (110, 140), 'house': (190, 132), 'sotdae': (70, 130), 'lantern': (100, 140), 'ginkgo': (210, 132), 'jangseung': (100, 140), 'scarecrow': (90, 140), 'cairn': (100, 140), 'reed': (70, 140), 'rock': (75, 140), 'jar': (90, 150), 'jar-open': (95, 150), 'peddler': (140, 150), 'shrine': (200, 132), 'mortar': (95, 150), 'well': (110, 150), 'dolmen': (220, 145), 'dolmen-open': (220, 145),
          'beacon': (60, 140), 'beacon-lit': (60, 140), 'tavern': (230, 132), 'grave': (190, 138), 'grave-open': (190, 138), 'bamboo': (90, 132), 'crocks': (80, 150), 'stall': (140, 145),
          'pass': (90, 140), 'toad': (125, 160), 'captive': (130, 160), 'foxbead': (80, 170), 'rollbook': (85, 165), 'rampart': (100, 150), 'banner': (90, 145), 'deadtree': (160, 135), 'beaconfire': (90, 150), 'silvergrass': (90, 145), 'gatehouse': (200, 140), 'ribs': (110, 150), 'reedbed': (110, 140), 'pagoda': (150, 140), 'plinth': (110, 150), 'stonelamp': (80, 150), 'boat': (150, 145), 'willow': (170, 132), 'totem': (100, 150)}
+# What the first village shows from its first moment. Leaders, lords, masks and what stands only in the other villages can come after; scripts/fresh-view.test.mjs watches that nothing is on the wrong side.
+FIRST = {'crowd', 'drowned', 'wisp', 'b', 'bamboo', 'beacon', 'beacon-lit', 'cairn', 'crocks', 'dolmen', 'dolmen-open', 'ginkgo', 'grave', 'grave-open', 'house', 'jangseung', 'jar', 'jar-open', 'lantern', 'mat', 'mortar', 'peddler', 'reed', 'rock',
+         'scarecrow', 'shrine', 'sotdae', 'spring', 'stall', 'tavern', 'toad', 'well'}
 BITS = ('orb0', 'orb1', 'orb2', 'orb3', 'orb4', 'coin', 'scoop', 'spark', 'chip', 'cake', 'ink', 'flyer', 'drip', 'spit', 'shard', 'kitelet', 'arrow', 'persimmon', 'injeolmi', 'magnet', 'boulder', 'strainer', 'tag')
 BIT_SCALE = {'kitelet': 150, 'arrow': 150, 'injeolmi': 150, 'magnet': 150, 'boulder': 150, 'strainer': 150, 'tag': 150}  # the rest are baked at 90; must match ROOM in bits.py
-ICONS = ('bead', 'roll', 'flint', 'ribbon', 'rocket', 'sandals', 'plank', 'tteok', 'dagger', 'sword', 'coins', 'peach', 'ginseng', 'thorn', 'inkstone', 'feather', 'pearl', 'mask', 'yakgwa', 'mapae', 'ember', 'syrup', 'kite', 'jegi', 'brush', 'drum', 'club', 'scale', 'ricecake', 'streamer', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes',
+ICONS = ('bead', 'roll', 'flint', 'rocket', 'sandals', 'plank', 'tteok', 'dagger', 'sword', 'coins', 'peach', 'ginseng', 'thorn', 'inkstone', 'feather', 'pearl', 'yakgwa', 'mapae', 'ember', 'syrup', 'kite', 'jegi', 'brush', 'drum', 'club', 'scale', 'ricecake', 'streamer', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes',
          'ice', 'soul', 'claw', 'ring', 'bolt', 'ledger', 'book', 'brazier', 'straw', 'quern', 'post', 'rope', 'gamtu', 'lamp', 'bell', 'scroll', 'gourd', 'horn', 'lid', 'cheoyong', 'jamyeong', 'soup', 'vow-dmg', 'vow-rate', 'vow-size', 'vow-hp')
 
 
@@ -81,23 +84,34 @@ def load(path, foot, scale, veil=False, centre=False):
     return im, ax * SHRINK, ay * SHRINK, 64 / scale / SHRINK
 
 
-def pack(items, name, width):
-    order = sorted(items, key=lambda k: -items[k][0].height)
-    x = y = row = 0
+def shelve(items, keys, name, width, top=0):
+    x, y, row = 0, top, 0
     place = {}
-    for k in order:
+    for k in sorted(keys, key=lambda k: -items[k][0].height):
         im = items[k][0]
         if x + im.width + 2 > width:
             x, y, row = 0, y + row + 2, 0
         place[k] = (x, y)
         x, row = x + im.width + 2, max(row, im.height)
-    h = (y + row + 3) // 4 * 4
-    sheet = Image.new('RGBA', (width, h))
+    end = (y + row + 15) // 16 * 16
+    sheet = Image.new('RGBA', (width, end - top))
     for k, (x, y) in place.items():
-        sheet.paste(items[k][0], (x, y))
+        sheet.paste(items[k][0], (x, y - top))
     save(sheet, f'{out}/{name}.webp', 86)
-    print(name, width, h, os.path.getsize(f'{out}/{name}.webp') // 1024, 'KB')
-    return {'w': width, 'h': h, 'f': {k: [*place[k], items[k][0].width, items[k][0].height, round(items[k][1], 1), round(items[k][2], 1), round(items[k][3], 4)] for k in items}}
+    print(name, width, end - top, os.path.getsize(f'{out}/{name}.webp') // 1024, 'KB')
+    return place, end
+
+
+def pack(items, name, width, later=None):
+    """One sheet. What `later` picks goes at the foot of it and into a file of its own, later.webp, so that a night can begin without it."""
+    last = [k for k in items if later and later(k)]
+    place, h = shelve(items, [k for k in items if k not in last], name, width)
+    how = {'w': width, 'h': h}
+    if last:
+        more, end = shelve(items, last, 'later', width, h)
+        place |= more
+        how |= {'h': end, 'cut': h}
+    return how | {'f': {k: [*place[k], items[k][0].width, items[k][0].height, round(items[k][1], 1), round(items[k][2], 1), round(items[k][3], 4)] for k in items}}
 
 
 def save(im, path, q):
@@ -156,10 +170,10 @@ things['b/bead'] = load(f'{raw}/flybead/0-0.png', 75, 150)   # held by the middl
 for n in MASKS:   # to be laid over a hero's face: 0 looks at the camera, 1 is half turned, 2 is from the side
     for d in range(3):
         things[f'm/{n}-{d}'] = load(f'{raw}/{n}/0-{d}.png', 100, 256)
-data['table'] = pack(things, 'table', 3072)
+data['table'] = pack(things, 'table', 3072, lambda k: k.split('/')[0] not in FIRST)
 json.dump(data, open(f'{out}/sheets.json', 'w'), separators=(',', ':'))
 
-for n in ICONS:
+for n in (*ICONS, 'jar'):   # the jar stands about in the hills, and has a button of its own in the yard
     im = Image.open(f'{raw}/{n}/0-0.png').convert('RGBA')
     im = im.crop(trim(im))
     k = 184 / max(im.size)

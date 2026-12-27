@@ -14,11 +14,12 @@ export function program(gl, vert, frag) {
   for (let i = 0; i < n; i++) { const {name} = gl.getActiveUniform(p, i); at[name] = gl.getUniformLocation(p, name); }
   return {p, at};
 }
-export function texture(gl, source, {mip = false, repeat = false, ready = false} = {}) {
+export function texture(gl, source, {mip = false, repeat = false, ready = false, w, h} = {}) { // `w` and `h`: room for more than `source`, which lies at the top; `refill` puts in the rest
   const t = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, t);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !ready); // `ready`: the colour is already multiplied
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  if (h) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, source); }
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   if (mip) gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
@@ -27,6 +28,11 @@ export function texture(gl, source, {mip = false, repeat = false, ready = false}
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
   return t;
+}
+export function refill(gl, t, source, top) { // `source`: a bitmap, its colour already multiplied
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, top, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  gl.generateMipmap(gl.TEXTURE_2D);
 }
 export function target(gl, w, h) {
   const t = texture(gl, new ImageData(4, 4)), f = gl.createFramebuffer();

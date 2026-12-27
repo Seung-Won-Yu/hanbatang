@@ -1,10 +1,10 @@
 // The picture, drawn for real in a browser that is only pretending: every shape a fight can take goes through the drawing code, so nothing in it can be missing or not a number.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
-const art = name => JSON.parse(readFileSync(fileURLToPath(new URL(`../public/art/fresh/${name}`, import.meta.url)), 'utf8'));
+const file = name => readFileSync(fileURLToPath(new URL(`../public/art/fresh/${name}`, import.meta.url)));
 // Answers to any call, and keeps the corners of whatever is sent to be drawn.
 let corners = 0, broken = 0;
 const pretend = known => new Proxy(known, {get: (o, k) => k in o ? o[k] : typeof k === 'string' && k === k.toUpperCase() ? 1 : () => pretend({})});
@@ -14,14 +14,15 @@ const gl = pretend({
 });
 const flat = pretend({createImageData: (w, h) => ({data: new Uint8ClampedArray(w * h * 4)}), measureText: () => ({width: 10})});
 const canvas = () => ({width: 0, height: 0, clientWidth: 390, clientHeight: 844, style: {}, getContext: kind => kind === '2d' ? flat : gl});
-Object.assign(globalThis, {document: {createElement: canvas}, ImageData: class {}, Path2D: class {}, innerWidth: 390, innerHeight: 844, devicePixelRatio: 2,
-  Image: class { set src(v) { queueMicrotask(() => this.onload()); } }, fetch: async at => ({ok: true, json: async () => art(at.split('/').pop())})});
+Object.assign(globalThis, {document: {createElement: canvas, documentElement: {style: {setProperty() {}}}}, ImageData: class {}, Path2D: class {}, innerWidth: 390, innerHeight: 844, devicePixelRatio: 2,
+  Image: class { set src(v) { queueMicrotask(() => this.onload()); } }, fetch: async at => new Response(file(at.slice('art/fresh/'.length)))});
 
-const {loadArt, loadHero} = await import('../src/fresh/art.js'), {openStage} = await import('../src/fresh/view/stage.js'), {chart} = await import('../src/fresh/view/map.js');
+const {loadArt, loadField, loadHero} = await import('../src/fresh/art.js'), {openStage} = await import('../src/fresh/view/stage.js'), {chart} = await import('../src/fresh/view/map.js');
 const {hurt, newRun, tune} = await import('../src/fresh/rules/run.js'), {summon} = await import('../src/fresh/rules/lords.js'), {chief} = await import('../src/fresh/rules/chiefs.js');
 const {accept} = await import('../src/fresh/rules/cards.js'), {TALS, wear} = await import('../src/fresh/rules/masks.js'), {ARMS, RELICS} = await import('../src/fresh/rules/goods.js'), {HEROES} = await import('../src/fresh/rules/heroes.js'), {play} = await import('./fresh-bots.mjs');
 
-const pictures = await loadArt('dokkaebi'), stage = openStage(canvas(), pictures);
+const pictures = await loadArt(); await loadField(pictures);
+const stage = openStage(canvas(), pictures);
 await Promise.all(Object.keys(HEROES).map(loadHero));
 // Plays on for a while with a frame drawn every few steps, the way the page does it. `each` sees every step first.
 function show(run, seconds, each = () => {}, {style = 'run', every = 4} = {}) {
@@ -68,4 +69,58 @@ test('a paper says when it covers the game and when it is gone', async () => {
   sheets.open('rest', '', () => {}); assert.deepEqual(said, [true]); assert.ok(!el.hidden && under.every(e => e.inert));
   sheets.close(); assert.deepEqual(said, [true, false]); assert.ok(el.hidden && under.every(e => !e.inert));
   delete document.querySelectorAll; for (const k of ['matchMedia', 'addEventListener']) if (k in keep) globalThis[k] = keep[k]; else delete globalThis[k];
+});
+test('what is said waits behind a paper on the real page too, and the page asks for it in that order', async () => {
+  const keep = {...globalThis}, made = [];
+  // Every element is the same obliging one; only the middle of the screen writes down what it was told.
+  const node = (own = {}) => { const o = {hidden: true, inert: false, innerHTML: '', textContent: '', dataset: {}, style: pretend({}), classList: pretend({contains: () => false, toggle: () => false}), children: [], isConnected: true, clientWidth: 390, clientHeight: 844, getContext: () => flat, getBoundingClientRect: () => ({left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0}), querySelectorAll: () => []}; Object.defineProperties(o, Object.getOwnPropertyDescriptors(own));
+    return new Proxy(o, {get: (t, k) => k in t ? t[k] : k === 'querySelector' || k === 'closest' || k === 'firstElementChild' || k === 'firstChild' ? k === 'querySelector' || k === 'closest' ? () => node() : node() : typeof k === 'symbol' ? undefined : () => node(), set: (t, k, v) => { t[k] = v; return true; }}); };
+  const shout = node({set innerHTML(v) { made.push(v); }}), sheet = node();
+  Object.assign(document, {querySelector: at => at === '#shout' ? shout : at === '#sheet' ? sheet : node(), querySelectorAll: () => [], createElement: () => node(), body: node(), documentElement: node()});
+  globalThis.matchMedia = () => ({matches: false, addEventListener() {}}); globalThis.addEventListener = () => {}; const beat = globalThis.setInterval; globalThis.setInterval = () => 0;
+  try {
+    const {paper} = await import('../src/fresh/ui.js'), ui = paper(pictures, () => {});
+    ui.open('rest', '', () => {}); made.length = 0;
+    ui.call('두목을 잡았다', '고갯길이 열렸어요'); assert.deepEqual(made.filter(Boolean), [], 'not while the paper lies on top');
+    ui.close(); assert.match(made.at(-1), /고갯길이 열렸어요/); ui.hush(); assert.equal(made.at(-1), '');
+  } finally { globalThis.setInterval = beat; document.createElement = canvas; for (const k of ['querySelector', 'querySelectorAll', 'body', 'documentElement']) delete document[k]; for (const k of ['matchMedia', 'addEventListener']) if (k in keep) globalThis[k] = keep[k]; else delete globalThis[k]; }
+  // The page itself cannot be opened here, so its two promises are read off it: a chain caught behind a paper is held back, and a new village clears what was said of the last before anything is answered.
+  const main = readFileSync(fileURLToPath(new URL('../src/fresh/main.js', import.meta.url)), 'utf8'), body = main.slice(main.indexOf('function answer(events)'));
+  assert.match(main, /const heard = ripe\(run\);\s*if \(heard\.length\) \{ answer\(heard\)/); assert.ok(body.indexOf("e.t === 'town')) ui.hush()") > 0 && body.indexOf("e.t === 'town')) ui.hush()") < body.indexOf('for (const e of events)'));
+});
+
+test('a first night can begin on half of the pictures, and none of what it shows is in the other half', async () => {
+  const {table} = pictures.sheets, size = name => { const b = file(name), at = b.indexOf('VP8X') + 12; return [1 + b.readUIntLE(at, 3), 1 + b.readUIntLE(at + 3, 3)]; };
+  assert.deepEqual(size('table.webp'), [table.w, table.cut]); assert.deepEqual(size('later.webp'), [table.w, table.h - table.cut]);
+  const late = Object.keys(table.f).filter(k => table.f[k][1] >= table.cut), first = new Set(['beacon', 'beacon-lit']);
+  for (const k of Object.keys(table.f)) assert.ok(late.includes(k) || table.f[k][1] + table.f[k][3] <= table.cut, `${k} lies across the seam`);
+  for (let seed = 1; seed <= 20; seed++) { const {land} = newRun({seed}); for (const p of [...land.props, ...land.places, ...land.hidden, ...land.walls]) if (p.kind) for (const more of ['', '-open']) if (table.f[p.kind + more]) first.add(p.kind + more); }
+  assert.deepEqual(late.filter(k => first.has(k) || /^(crowd|wisp|drowned|b)\//.test(k)), [], 'shown before the other half has come');
+  for (const kind of ['brute', 'gloom', 'bulga', 'mite', 'thief', 'drake', 'm']) assert.ok(late.some(k => k.startsWith(kind + '/')), `${kind} can wait`);
+});
+
+test('nothing brought in from another file is hidden behind a name of its own', () => {
+  const root = fileURLToPath(new URL('../src/fresh/', import.meta.url));
+  for (const name of readdirSync(root, {recursive: true}).filter(n => n.endsWith('.js'))) {
+    const code = readFileSync(root + name, 'utf8'), body = code.replace(/^import .*$/gm, '');
+    for (const [, list] of code.matchAll(/^import \{([^}]*)\}/gm)) for (const one of list.split(',')) { const word = one.split(' as ').pop().trim(); assert.ok(!new RegExp(`\\bfunction\\s+${word.replace('$', '\\$')}\\s*\\(`).test(body), `${name} hides ${word}`); }
+  }
+});
+
+test('what is lost on the way is asked for again twice, and only then given up', async t => {
+  const {loadArt, loadHero, share} = await import('../src/fresh/art.js'), was = globalThis.fetch, clock = globalThis.setTimeout, asked = {}, bad = {};
+  t.after(() => { globalThis.fetch = was; globalThis.setTimeout = clock; });
+  globalThis.setTimeout = (f, ms) => ms > 5000 ? clock(f, 60) : setImmediate(f); // a line is quiet after a moment here, not fifteen seconds
+  globalThis.fetch = async (url, {signal}) => {
+    const name = url.split('/').pop(); asked[name] = (asked[name] || 0) + 1;
+    if (bad[name] === 'hang' && asked[name] === 1) return new Promise((_, no) => signal.addEventListener('abort', () => no(new Error('gone quiet'))));
+    if (bad[name] === 'half' && asked[name] === 1) return new Response(new ReadableStream({start(c) { c.enqueue(new Uint8Array(50)); c.error(new Error('cut')); }}), {headers: {'content-length': '100'}});
+    if (asked[name] <= (bad[name] | 0)) return new Response('', {status: 503});
+    return new Response('{"a":[1,"M0 0"]}', {headers: {'content-length': '16'}});
+  };
+  Object.assign(bad, {'sheets.json': 2, 'words.json': 'half'});
+  const art = await loadArt(); assert.deepEqual(art.sheets, {a: [1, 'M0 0']}); assert.deepEqual(asked, {'sheets.json': 3, 'words.json': 2}); assert.equal(share(), 1, 'what was thrown away does not count');
+  Object.assign(bad, {'sheets.json': 'hang', 'words.json': 0}); asked['sheets.json'] = 0; await loadArt(); assert.equal(asked['sheets.json'], 2, 'a line that has gone quiet counts as lost');
+  bad['sheets.json'] = 9; asked['sheets.json'] = 0; await assert.rejects(loadArt(), /sheets\.json 503/); assert.equal(asked['sheets.json'], 3);
+  bad['nobody.webp'] = 9; await assert.rejects(loadHero('nobody')); assert.equal(asked['nobody.webp'], 3); await assert.rejects(loadHero('nobody')); assert.equal(asked['nobody.webp'], 6, 'and asked for afresh when wanted again');
 });

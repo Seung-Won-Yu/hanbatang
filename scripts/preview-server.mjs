@@ -3,9 +3,9 @@ import {readFile,stat} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
+export const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.webmanifest':'application/manifest+json','.json':'application/json','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
 
-// Serve the built files under the same project prefix as GitHub Pages, without dev asset aliases.
+// Serve the built files under the same project prefix as GitHub Pages, without dev asset aliases. Like Pages, an address that is not there gets 404.html.
 export function createPreviewServer({root=resolve('dist'),basePath='/hanbatang/'}={}){
   if(!/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(basePath))throw new Error('Use a slash-delimited project path.');
   root=resolve(root);
@@ -18,8 +18,8 @@ export function createPreviewServer({root=resolve('dist'),basePath='/hanbatang/'
       if(file!==root&&!file.startsWith(root+'/'))throw new Error('outside build');
       if((await stat(file)).isDirectory())file=resolve(file,'index.html');
       const body=await readFile(file);
-      res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream','Cache-Control':'no-cache'});res.end(body);
-    }catch{res.writeHead(404);res.end('Not found');}
+      res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream','Content-Length':body.length,'Cache-Control':'no-cache'});res.end(body);
+    }catch{const page=await readFile(resolve(root,'404.html')).catch(()=>'Not found');res.writeHead(404,{'Content-Type':mime['.html']});res.end(page);}
   });
 }
 

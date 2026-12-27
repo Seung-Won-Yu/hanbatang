@@ -1,9 +1,9 @@
 // Papers that stop the game: they come up from below, three to a sheet, and what you did not take falls away.
-import {$, brush, does, facts, icon, mark, number, pct, relicRow, them, time, won} from './bits.js';
+import {$, brush, does, facts, icon, linked, mark, number, pct, relicRow, them, time, won} from './bits.js';
 import {FOLDS, GRADES, MOST, RELICS, SKILLS, VOWS, WAYS, links, onward} from '../rules/goods.js';
 import {outlook, standing} from '../art.js';
 import {TALS} from '../rules/masks.js';
-import {LAST, TOWNS} from '../rules/towns.js';
+import {LAST, NIGHT, TOWNS} from '../rules/towns.js';
 import {HEROES} from '../rules/heroes.js';
 import {called} from '../rules/run.js';
 import {BOUGHT} from '../rules/foes.js';
@@ -24,7 +24,8 @@ export function openSheets(art, sheet, cut, cover) {
     sheet.className = kind;
     sheet.innerHTML = html;
     sheet.hidden = false; under(true);
-    sheet.setAttribute('aria-label', $('h2, strong', sheet)?.querySelector('[aria-label]')?.getAttribute('aria-label') || $('h2, strong', sheet)?.textContent.trim() || '');
+    const head = $('h2, strong', sheet), named = head?.matches('[aria-label]') ? head : head?.querySelector('[aria-label]'); // brush lettering has no text of its own
+    sheet.setAttribute('aria-label', named?.getAttribute('aria-label') || head?.textContent.trim() || '');
     sheet.scrollTop = 0; size();
     onPick = pick; going = false;
     choices = [...sheet.querySelectorAll('[data-i]')];
@@ -122,17 +123,18 @@ export function openSheets(art, sheet, cut, cover) {
   }
   const show = (run, pick, on) => SHOW[run.menu.kind](run, run.menu, pick, on);
 
-  function pause(run, save, on) {
+  function pause(run, save, on, why) {
     const own = Object.keys(run.relics).filter(k => run.relics[k]), places = run.land.places;
-    open('list hold', `<h2>${brush('잠깐 쉬어요')}<span>${TOWNS[run.town].name} ${time(run.t)}</span></h2>
+    open('list hold', `<h2>${brush('잠깐 쉬어요')}<span>${why || `${TOWNS[run.town].name}\u00a0${time(run.t)}${run.beaten || run.boss || run.t > NIGHT ? '' : `, ${time(NIGHT)}에\u00a0두목`}`}</span></h2>
       <div class="half"><canvas class="chart" role="img" aria-label="고을 지도. 켠 초롱 ${places.filter(p => p.lit).length}개, 남은 곳 ${places.filter(p => !p.used && !p.gone).length}곳"></canvas>
       <p class="legend"><span>켠 초롱 <b>${places.filter(p => p.lit).length}</b>/${places.length}</span><span><i></i>지금 들를 만한 곳</span></p>
+      <p class="brief" aria-hidden="true">${[...run.tals.map(t => 'tal-' + t.id), ...run.arms.map(a => a.id), ...run.skills.map(r => r.id)].map(id => `<img src="${icon(id)}" alt="">`).join('')}</p>
       <div class="two small"><button class="go plain" data-i="2">소리 ${save.mute ? '켜기' : '끄기'}</button><button class="go plain" data-i="3">흔들림 ${save.still ? '켜기' : '줄이기'}</button></div>
       <div class="two last"><button class="go" data-i="0">이어 하기</button><button class="go plain" data-i="1">${run.won && run.stay ? '그만 돌아가기' : '나가기'}</button></div></div><div class="half">
       ${run.tals.length ? `<h3>탈</h3><ul class="worn">${run.tals.map(t => { const f = TALS[t.id]; return `<li class="${t.gold ? 'gold' : ''}"><img src="${icon('tal-' + t.id)}" alt=""><div><b>${t.gold ? '금 ' : ''}${f.name}</b><p>${t.gold ? f.whole : `${f.good}${f.bad ? `. ${f.bad}` : ''}`}</p></div></li>`; }).join('')}</ul>` : ''}
       <h3>무기</h3><ul class="kit">${run.arms.map(a => `<li><img src="${icon(a.id)}" alt=""><b>${a.name}</b><span>${a.big ? '다 컸어요' : `${a.lv}단계`}</span></li>`).join('')}</ul>
       ${run.skills.length ? `<h3>재주</h3><ul class="kit">${run.skills.map(r => `<li><img src="${icon(r.id)}" alt=""><b>${SKILLS[r.id].name}</b><span>+${SKILLS[r.id].unit === '%' ? Math.round(r.add * 100) + '%' : Math.round(r.add * 10) / 10}</span></li>`).join('')}</ul>` : ''}
-      <h3>보물${run.chain.all ? `<b>꼬리물기 ${run.chain.fold > 1 ? '×' + run.chain.fold : pct(run.chain.all)}</b>` : ''}</h3>${own.length ? `<ul class="ways">${Object.entries(WAYS).filter(([way]) => own.some(k => RELICS[k].way === way)).map(([way, w]) => `<li style="--c:${w.colour}"><b>${w.name}</b><span>${run.chain.by[way] ? pct(Math.min(MOST, run.chain.by[way])) : ''}</span><div>${own.filter(k => RELICS[k].way === way).map(k => `<i class="g${RELICS[k].grade}"><img src="${icon(k)}" alt="${RELICS[k].name}">${run.relics[k] > 1 ? `<u>${run.relics[k]}</u>` : ''}</i>`).join('')}</div><p>${run.chain.by[way] ? w.line : `${them(RELICS[w.chain].name)} 얻으면 이어져요`}</p></li>`).join('')}</ul>` : '<p class="none">보물 항아리를 열면 여기에 담겨요.</p>'}</div>`, i => on[i ?? 0]());
+      <h3>보물${run.chain.all ? `<b>꼬리물기 ${linked(run.chain)}</b>` : ''}</h3>${own.length ? `<ul class="ways">${Object.entries(WAYS).filter(([way]) => own.some(k => RELICS[k].way === way)).map(([way, w]) => `<li style="--c:${w.colour}"><b>${w.name}</b><span>${run.chain.by[way] ? pct(Math.min(MOST, run.chain.by[way])) : ''}</span><div>${own.filter(k => RELICS[k].way === way).map(k => `<i class="g${RELICS[k].grade}"><img src="${icon(k)}" alt="${RELICS[k].name}">${run.relics[k] > 1 ? `<u>${run.relics[k]}</u>` : ''}</i>`).join('')}</div><p>${run.chain.by[way] ? w.line : `${them(RELICS[w.chain].name)} 얻으면 이어져요`}</p></li>`).join('')}</ul>` : '<p class="none">보물 항아리를 열면 여기에 담겨요</p>'}</div>`, i => on[i ?? 0]());
     sheet.scrollTop = 0;
     chart($('.chart', sheet), run, art);
   }

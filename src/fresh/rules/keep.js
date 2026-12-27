@@ -58,7 +58,7 @@ export function thaw(kept) {
     Object.assign(h, {x: kept.hero.x, y: kept.hero.y, z: run.land.height(kept.hero.x, kept.hero.y), hp: Math.min(run.stat.hp, kept.hero.hp), vigor: kept.hero.vigor, body: kept.hero.body ?? 1, vx: 0, vy: 0, v: 0, safe: 2.5, top: h.top});
     run.fell = {x: h.x, y: h.y};
     run.queue = copy(kept.owed);
-    for (const m of run.queue) for (const o of m.options || []) if (o.grade) o.grade = GRADES.find(g => g.name === o.grade.name);
+    for (const m of run.queue) for (const o of m.options || []) if (o.grade) o.grade = GRADES.find(g => g.mul === o.grade.mul);
     run.roll = dice((kept.seed ^ Math.round(kept.clock * 977)) >>> 0);
     for (const [i, stock] of kept.stock || []) spots[i].stock = copy(stock);
     for (const {kind, left, hp, ...was} of kept.alive) {

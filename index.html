@@ -3,11 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#16202c">
+<meta name="theme-color" content="#1b4552">
 <title>한바탕</title>
 <meta name="description" content="한국 요괴 놀이패가 고을 셋을 넘으며 쏟아지는 귀신 떼와 한바탕 노는 서바이버">
-<link rel="icon" href="art/fresh/i/drum.webp">
+<link rel="canonical" href="https://seung-won-yu.github.io/hanbatang/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="한바탕">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:url" content="https://seung-won-yu.github.io/hanbatang/">
+<meta property="og:title" content="한바탕 · 한국 요괴 서바이버">
+<meta property="og:description" content="고을 셋을 넘어 강철이를 잡아요. 설치 없이 바로, PC와 휴대폰에서.">
+<meta property="og:image" content="https://seung-won-yu.github.io/hanbatang/art/fresh/app/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="달밤의 마당에 모인 요괴 놀이패와 붓글씨 한바탕">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="192x192" href="art/fresh/app/icon-192.png">
+<link rel="apple-touch-icon" href="art/fresh/app/touch-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="한바탕">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>
+// Until the game answers for itself: whatever of it cannot be fetched or understood is said out loud, and so is a wait that goes on and on. The look of the page is asked for again first, since nothing can be read without it.
+var asked = 0;
+function say(how) { if (document.body) document.body.classList.add(how); }
+addEventListener('error', function (e) {
+  var it = e.target, at = it && it.tagName;
+  if (at === 'LINK' && it.rel === 'stylesheet') { if (asked++ < 3) setTimeout(function () { var again = it.cloneNode(); it.replaceWith(again); }, 700 * asked); else say('stuck'); }
+  else if (/\/src\/fresh\//.test(at === 'SCRIPT' ? it.src : at ? '' : e.filename) && !document.body.classList.contains('ready')) say('stuck');
+}, true);
+setTimeout(function () { if (!document.body.classList.contains('ready')) say('long'); }, 25000);
+</script>
+<style>
+html { background: #16202c; font-family: system-ui, sans-serif; } a { display: block; box-sizing: border-box; padding: 16px; border-radius: 12px; font-weight: 700; color: #fff4dc; background: #b4301c; }
+/* The curtain. It is written here and not with the rest of the looks, so that it stands before anything else is, and still stands when nothing else comes: the name of the game, what is being waited for, and how much of it is here. */
+#wait { position: fixed; box-sizing: border-box; word-break: keep-all; inset: 0; z-index: 30; display: grid; align-content: center; justify-items: center; gap: 22px; padding: 24px; text-align: center; color: #f6ecd2; background: linear-gradient(#1b4552, #123440 34%, #0a1c22); transition: opacity .3s, visibility .3s; }
+#wait.up { opacity: 0; visibility: hidden; pointer-events: none; }
+#wait svg { width: min(62vw, 260px); fill: #f8d68e; overflow: visible; } #wait p { margin: 0; font-size: 16px; line-height: 1.55; } #wait .go { width: 220px; margin-top: 18px; text-decoration: none; }
+#wait > i { display: block; width: min(56vw, 220px); height: 4px; border-radius: 2px; overflow: hidden; background: #ffffff26; } #wait > i b { display: block; height: 100%; border-radius: 2px; background: #f8d68e; transform-origin: 0 50%; animation: sweep 1.6s ease-in-out infinite; }
+#wait small { min-height: 18px; margin-top: -12px; font-size: 13px; line-height: 18px; color: #f6ecd2b3; font-variant-numeric: tabular-nums; }
+#wait.part > i b { animation: none; transition: transform .2s; }
+#wait > div, #wait > div > p { display: none; } .long #wait > div { display: grid; justify-items: center; } .long:not(.stuck) #wait p + p, .stuck #wait > div > p:first-child { display: block; } .stuck #wait { opacity: 1; visibility: visible; pointer-events: auto; } .stuck #wait > div { display: grid; justify-items: center; } .stuck #wait > p, .stuck #wait > i, .stuck #wait > small { display: none; }
+.stuck > :not(#wait) { display: none !important; }
+@keyframes sweep { 0% { transform: translateX(-100%) scaleX(.5); } 100% { transform: translateX(100%) scaleX(.5); } }
+</style>
+<noscript><style>#wait > p, #wait > i { display: none; }</style></noscript>
 <link rel="stylesheet" href="./src/fresh/fresh.css">
+<link rel="preload" as="fetch" crossorigin href="art/fresh/words.json">
+<link rel="preload" as="fetch" crossorigin href="art/fresh/sheets.json">
+<link rel="preload" as="image" media="(max-aspect-ratio: 3/5)" href="art/fresh/yard/tall.webp">
+<link rel="preload" as="image" media="(min-aspect-ratio: 3/5)" href="art/fresh/yard/wide.webp">
+<!-- modules -->
 </head>
 <body>
 <canvas id="stage" aria-hidden="true"></canvas>
@@ -16,7 +63,8 @@
 <main id="menu"></main>
 <div id="sheet" hidden></div>
 <div id="shout" aria-live="polite"></div>
-<noscript>이 게임은 자바스크립트가 필요해요.</noscript>
+<div id="wait" role="status"><svg viewBox="0 0 1143 500" role="img" aria-label="한바탕"><path d="M156 364C186 353 208 325 212 295C220 250 184 213 142 213C90 213 48 246 46 290C46 350 104 381 156 364ZM322 110C322 98 320 92 308 84C286 68 264 55 240 50C237 50 233 50 232 55C232 62 235 74 236 76C246 90 256 99 270 107C274 109 274 112 274 116C274 230 276 312 268 395C266 400 265 408 266 411C268 418 274 425 276 426C279 428 282 428 288 420C311 390 319 348 321 310C346 313 378 316 391 308C398 304 395 298 392 292C388 284 374 268 366 266C356 266 335 268 322 270ZM164 425C162 422 138 400 121 395C109 391 90 398 95 403C108 416 123 433 127 442C130 459 129 482 126 506C124 516 140 537 155 539C193 544 265 534 290 524C298 520 311 508 310 500C308 488 276 482 268 485C243 492 202 497 174 495C177 490 178 483 179 479C179 466 169 432 164 425ZM202 196C216 197 230 192 234 188C237 184 236 179 234 176C230 169 218 156 205 156C197 156 186 158 167 159C140 161 92 162 68 162C50 162 34 162 18 161C16 161 14 161 14 163C14 166 14 170 16 172C18 178 39 200 48 200C53 200 68 198 72 198C116 192 148 192 202 196ZM84 292C80 260 124 240 150 248C168 254 179 270 178 286C176 310 154 330 132 331C110 333 86 314 84 292ZM82 88C78 93 106 130 111 136C120 144 146 150 152 140C154 138 155 126 154 120C151 106 124 92 116 90C110 88 87 83 82 88Z"/><path d="M302 134C302 123 302 116 292 108C274 94 245 80 220 74C218 74 214 75 213 80C212 86 216 100 217 102C226 115 237 124 250 132C254 134 254 136 254 140V354C254 390 252 456 249 486C247 491 246 500 246 502C248 510 254 516 256 518C260 520 262 519 268 512C292 482 302 418 302 372V332C308 340 340 342 350 341C358 340 359 338 361 336C364 332 372 318 372 312C370 304 350 290 340 288C326 288 309 290 302 291ZM125 200C130 214 146 224 156 230C160 232 162 236 162 240C160 268 158 296 158 320C158 330 160 332 150 334C140 335 110 338 104 344C100 346 99 348 99 353C99 366 112 381 118 381C118 380 162 372 167 370C180 368 190 358 188 348C187 342 186 342 187 340C199 308 209 256 207 227C206 212 188 194 174 186C163 180 134 166 123 166C120 166 115 166 111 169C108 170 110 173 110 174C116 182 123 194 125 200ZM97 263C96 260 94 256 92 254C84 243 52 226 36 221C33 220 32 220 30 221C27 222 24 226 24 227C22 230 23 232 24 234C29 247 40 261 52 270C56 272 58 278 58 280C59 304 60 336 64 357C64 362 68 363 72 361C84 356 94 338 98 326C102 318 101 302 100 295C110 293 122 292 130 292C140 291 150 280 150 274C150 268 135 259 130 259C118 259 104 262 97 263Z" transform="translate(398)"/><path d="M111 438C112 452 116 468 124 482C137 504 165 513 192 513C202 513 214 512 226 507C249 498 267 476 276 451C282 430 283 424 272 406C256 381 232 354 204 356C150 358 110 394 111 438ZM21 140C18 140 11 144 8 148C6 151 6 152 7 154C10 161 16 176 20 178C27 181 32 182 32 182C32 186 30 190 32 200C36 223 32 260 24 286C22 289 20 292 23 296C28 302 39 314 46 312C74 308 125 305 152 304C168 304 182 305 192 304C208 304 228 278 227 271C227 269 224 258 219 257C213 256 186 256 168 258C152 260 84 270 70 272C82 257 80 198 71 181C105 180 144 170 149 168C158 163 171 145 167 140C164 136 150 126 144 128C108 133 56 142 21 140ZM298 114C298 102 296 96 284 88C262 73 241 60 216 54C214 54 210 55 209 60C208 66 212 79 213 81C222 94 233 104 246 112C250 114 250 116 250 120C253 164 256 262 252 326C250 330 248 338 249 342C251 349 254 356 256 356C260 358 263 358 268 351C292 322 297 294 298 262C321 264 346 267 358 260C365 256 362 249 360 244C356 235 343 223 334 222C325 221 310 224 298 226ZM155 429C161 404 189 390 210 395C233 400 244 422 236 442C228 458 214 468 199 470C179 472 150 451 155 429ZM89 208C80 208 83 216 84 218C88 226 96 237 103 242C106 244 108 243 110 242C123 241 174 228 180 223C184 220 192 208 192 203C192 200 194 194 184 194C163 196 116 204 89 208Z" transform="translate(778)"/></svg><p>마당을 쓸고 있어요</p><i><b></b></i><small aria-hidden="true"></small><div><p>게임을 다 받지 못했어요.<br>인터넷이 이어져 있는지 봐 주세요.</p><p>오래 걸리고 있어요.<br>계속 이러면 다시 열어 주세요.</p><a class="go" href="./?kept" onclick="if (location.search) this.href = './'">다시 열기</a></div><noscript><p>이 놀이는 자바스크립트를 켜야 열려요.</p></noscript></div>
 <script type="module" src="./src/fresh/main.js"></script>
+<script nomodule>document.body.classList.add('stuck');</script>
 </body>
 </html>

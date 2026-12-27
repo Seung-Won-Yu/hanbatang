@@ -5,10 +5,10 @@ import {wears} from './masks.js';
 import {CHIEFS} from './towns.js';
 
 // A place for a weapon opens at these levels, and one for a skill at these.
-export const ARM_AT = [1, 3, 9, 16], SKILL_AT = [2, 5, 11, 18];
+const ARM_AT = [1, 3, 9, 16], SKILL_AT = [2, 5, 11, 18];
 const places = (at, level) => at.filter(l => level >= l).length;
-export const armRoom = run => Math.min(run.armCap, places(ARM_AT, run.level)), skillRoom = run => places(SKILL_AT, run.level);
-const UP_NAME = {dmg: '피해', n: '개수', size: '크기', rate: '빠르기', last: '지속', bounce: '튕김'};
+const armRoom = run => Math.min(run.armCap, places(ARM_AT, run.level)), skillRoom = run => places(SKILL_AT, run.level);
+const UP_NAME = {dmg: '공격력', n: '개수', size: '크기', rate: '공격 속도', last: '지속', bounce: '튕김'};
 // How many go out at once is worked out one throw at a time, so 1.7 is one, and two every seven times in ten.
 // A card says so as the average, and its row is headed so.
 const round = v => Math.round(v * 10) / 10, many = v => `${round(v)}개`, broken = (...list) => list.some(v => round(v) % 1);

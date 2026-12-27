@@ -1,5 +1,5 @@
 // What is on the screen while you run. Everything here reads the run and never changes it.
-import {$, brush, does, figures, icon, pct, press, time, won} from './bits.js';
+import {$, brush, does, figures, icon, linked, pct, press, time, won} from './bits.js';
 import {MOST, RELICS, VOWS, WAYS, onward} from '../rules/goods.js';
 import {BOUGHT, OPENS, STAY, affords, askPrice, boxPrice, late, limit, mealPrice, need, starsNow} from '../rules/run.js';
 import {LAST, TOWNS} from '../rules/towns.js';
@@ -10,7 +10,7 @@ import {chart} from '../view/map.js';
 import {edge} from './edge.js';
 import {face} from '../art.js';
 
-export const PLACE = {jar: '보물 항아리', peddler: '봇짐장수', tavern: '주막', shrine: '서낭나무', grave: '옛 무덤', sotdae: '솟대', mortar: '돌절구', well: '우물', dolmen: '고인돌', pass: '고갯길', toad: '두꺼비', captive: '갇힌 사람', foxbead: '풀숲의 구슬', rollbook: '펼쳐진 명부'};
+const PLACE = {jar: '보물 항아리', peddler: '봇짐장수', tavern: '주막', shrine: '서낭나무', grave: '옛 무덤', sotdae: '솟대', mortar: '돌절구', well: '우물', dolmen: '고인돌', pass: '고갯길', toad: '두꺼비', captive: '갇힌 사람', foxbead: '풀숲의 구슬', rollbook: '펼쳐진 명부'};
 const HIGH = {jar: 74, peddler: 122, tavern: 128, shrine: 190, grave: 92, sotdae: 150, mortar: 92, well: 104, dolmen: 130, crocks: 60, pass: 150, toad: 84, captive: 118};
 const LORD = {mite: '땅에서 지네가 나와요', thief: '땅속 나라 도둑이 나와요', drake: '강철이가 깨어나요'};
 // What a place wants from you, in a line short enough to read at a run.
@@ -79,7 +79,7 @@ export function openHud(art, hud, cut, onDeal) {
       // Once full it starts again from the left, brighter, towards the next time it bursts.
       E.fill.style.width = pct(all / MOST);
       E.over.style.width = pct(onward(sum));
-      E.odds.textContent = fold > 1 ? `×${fold}` : all >= MOST - 0.001 ? '가득' : pct(all);
+      E.odds.textContent = linked(run.chain);
       E.chain.classList.toggle('full', !!fold);
       E.chain.classList.remove('up'); void E.chain.offsetWidth; E.chain.classList.add('up');
     });
@@ -196,7 +196,7 @@ export function openHud(art, hud, cut, onDeal) {
   function note(pic, colour, name, line) {
     const el = document.createElement('p');
     el.style.setProperty('--c', colour);
-    el.innerHTML = `<img src="${icon(pic)}" alt=""><span><b>${name}</b>${line}</span>`;
+    el.innerHTML = `<img src="${icon(pic)}" alt=""><span><b>${name}</b><i>${line}</i></span>`;
     while (E.found.children.length > (innerWidth > 700 ? 2 : 1)) E.found.firstChild.remove();
     // It waits its turn while the name of a place or a lord is up, so its time is counted by its own slide.
     el.onanimationend = () => el.remove();
