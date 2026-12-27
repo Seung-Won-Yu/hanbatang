@@ -111,7 +111,7 @@ const BODY = {
         const swing = d > 330 ? 0 : d < 190 ? 2.2 : 1.35;
         head(L, veer(L.a, to + swing * (L.turn ||= run.roll() < 0.5 ? 1 : -1), 2.6 * dt), 215 * quick, dt);
         if (L.wait < 0) {
-          if (L.breaths > 0) { const s = foretell(run, {shape: 'fan', x: L.x, y: L.y, a: to, half: 0.52, r: 240, time: 1, of: L, lord: true}); if (s) { L.breaths--; L.mode = 'inhale'; L.wait = 1; L.aim = to; } }
+          if (L.breaths > 0) { const s = foretell(run, {shape: 'fan', x: L.x, y: L.y, a: to, half: 0.52, r: 240, time: 1, of: L, lord: true}); if (s) { L.breaths--; L.mode = 'inhale'; L.wait = 1; L.aim = to; run.events.push({t: 'inhale', id: L.id}); } }
           else { const l = Math.min(1150, d + 420), s = foretell(run, {shape: 'road', x: L.x, y: L.y, a: to, l, w: 72, time: 1, of: L, lord: true}); if (s) { L.mode = 'aim'; L.wait = 1; L.aim = to; L.far = l; } }
         }
       } else if (L.mode === 'inhale' || L.mode === 'aim') {

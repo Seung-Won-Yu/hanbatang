@@ -265,12 +265,15 @@ def drake(K, f):
     R = random.Random(4 + f)
     paint = list(iron_paint(K, 0.95, 0.90, 1.5))
     pit = K.mat('dpit', '0a0506', rough=0.9)
-    crest = flare(K, 'crest', 'fff2a8', 'ffb02a', 'ff7410', 0.95, 1.66, 1.25, 'd8560a', strand=0.35)
+    # The body is iron gone cold: only the root of the ridge still glows, so that the head is the one thing on fire.
+    crest = flare(K, 'crest', 'ffb43a', '9a2e0a', '16080a', 0.95, 1.60, 1.15, '4a1408', strand=0.35)
+    if f in (1, 3):
+        paint[9] = flare(K, 'ember', '5a1606', 'b8400c', '6a1a08', 0.0, 1.2, 1.0, '7a1c06', strand=0.6)
     if f == 0:
         path = [(Vector((0, 0.78 - 0.80 * t, 0.56 + 0.16 * t * t)), (0.22 + 0.33 * min(1, t * 3.2) ** 0.5) * (1 - 0.18 * t)) for t in [i / 24 for i in range(25)]]
         iron_skin(K, path, paint, R, K.root, 0.0, 0.10)
         K.ball((0, 0.74, 0.56), 0.27, pit, scale=(1, 0.5, 1), seg=24)
-        iron_head(K, Vector((0, -0.16, 0.86)), paint, R, K.root, 0.62, 1.20)
+        iron_head(K, Vector((0, -0.16, 0.86)), paint, R, K.root, 0.62, 1.44)
     elif f == 3:
         path = []
         for i in range(47):
@@ -281,7 +284,7 @@ def drake(K, f):
         paint[7] = crest
         iron_skin(K, path, paint, R, K.root, 0.0, 0.12)
         K.ball((0, -0.60, 0.56), 0.27, pit, scale=(1, 0.5, 1), seg=24)
-        brush = flare(K, 'brush', 'fff2a8', 'ffb02a', 'ff5a0c', 0.10, 0.80, 1.25, 'c03c06', strand=0.4)
+        brush = flare(K, 'brush', 'ffd070', 'ff8a1c', 'b8300a', 0.10, 0.80, 1.2, '7a1c06', strand=0.4)
         for i in range(17):   # a brush of fire on the end
             a, sw = (i / 16 - 0.5) * 2.7, 0.12 if i % 2 else -0.12
             c, d, l = math.sin(a), math.cos(a), R.uniform(0.46, 0.80)

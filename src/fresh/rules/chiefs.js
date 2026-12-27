@@ -8,6 +8,8 @@ import {wears} from './masks.js';
 
 const KINDS = ['brute', 'gloom', 'bulga', 'yagwang'];
 export const AURA = 144;
+// Whoever stands on the ground in a gloom's ring loses breath without a blow. What is drawn and what is felt ask the same question.
+export const chills = (run, f) => { const h = run.hero; return f.kind === 'gloom' && !f.dead && !(run.hush > 0) && Math.hypot(f.x - h.x, f.y - h.y) < AURA + f.r * 0.4 && h.z - run.land.height(h.x, h.y) < 60; };
 // Who comes when. The first of a night brings the mask, so it is never the one that runs away; and in the first village it is one of the two that are easiest to read.
 export function plan(run) {
   const {roll} = run, first = roll.pick(run.town ? ['brute', 'gloom', 'bulga'] : ['brute', 'gloom']), rest = KINDS.filter(k => k !== first).sort(() => roll() - 0.5);
@@ -17,7 +19,12 @@ export function plan(run) {
   return list;
 }
 // What a leader can take is what a fair hand deals to one ghost in so many seconds by now. Past the sixth minute it goes on rising.
-export const chiefHp = run => { const t = Math.max(CHIEFS[0], run.t), past = Math.max(0, (t - CHIEFS[2]) / 60); return along(TOWNS[run.town].might, Math.min(t, CHIEFS[2])) * 14 * (run.won ? 1.5 : 1.2) ** past * (1 + run.curse * 0.25) * (1 + run.pass * 0.12); };
+// Dug up before the first one is due, it has not come into its strength yet: anybody may touch a grave, and most who do so early have never met a leader.
+const roused = run => run.town || run.called || run.pass ? 1 : Math.min(1, 0.45 + 0.55 * run.t / CHIEFS[0]);
+// The very first of all comes with its hand half held back: whoever meets it has never been struck by anything but the crowd.
+const GENTLE = 0.6;
+export const mourners = run => Math.round(30 * (roused(run) * 1.4 - 0.4));
+export const chiefHp = run => { const t = Math.max(CHIEFS[0], run.t), past = Math.max(0, (t - CHIEFS[2]) / 60); return along(TOWNS[run.town].might, Math.min(t, CHIEFS[2])) * 14 * (run.won ? 1.5 : 1.2) ** past * (1 + run.curse * 0.25) * (1 + run.pass * 0.12) * roused(run); };
 export function chief(run, kind, x, y, more = {}) {
   return hatch(run, kind, x, y, {hp: chiefHp(run) * (kind === 'yagwang' ? 0.45 : 1), chief: true, elite: true, dmg: blow(run) * 0.6, ate: 0, girth: 0, lean: chiefHp(run), mild: kind === 'yagwang', wait: 3, ...more});
 }
@@ -26,7 +33,7 @@ export function callChiefs(run) {
   if (!run.warned && run.t > due - 10 && !run.boss) { run.warned = true; run.events.push({t: 'omen'}); }
   // Not in the first breath after a lord has fallen: that one is for looking at the gate.
   if (run.t >= due && !run.boss && !(run.beaten && run.t < run.beaten.t + 4)) {
-    for (const kind of run.chiefs[run.called]) for (let n = wears(run, 'malttugi') && !run.called ? 2 : 1; n > 0; n--) { const f = chief(run, kind, ...edge(run)); run.events.push({t: 'chief', id: kind, x: f.x, y: f.y}); }
+    for (const kind of run.chiefs[run.called]) for (let n = wears(run, 'malttugi') && !run.called ? 2 : 1; n > 0; n--) { const f = chief(run, kind, ...edge(run), run.town || run.pass || run.called ? {} : {meek: GENTLE}); run.events.push({t: 'chief', id: kind, x: f.x, y: f.y}); }
     run.called++; run.warned = false;
   }
   // Once the last lord is down there is nothing left to wait for: one every minute.
@@ -38,6 +45,8 @@ const DO = {
   // Head down, eight keys straight ahead. If it goes past you it stands there with its head ringing.
   brute(run, f, dt, d, go) {
     f.wait -= dt;
+    // It is the charge that hurts. Being shouldered aside by it is half as bad.
+    f.dmg = blow(run) * (f.state === 'rush' ? 0.6 : 0.3) * (f.meek || 1);
     if (f.state === 'walk' && f.wait < 0 && d < 400) {
       const a = Math.atan2(go.y, go.x);
       if (foretell(run, {shape: 'road', x: f.x, y: f.y, a, l: 384, w: 58, time: 0.8, of: f})) { f.state = 'aim'; f.wait = 0.8; f.ax = go.x; f.ay = go.y; run.events.push({t: 'aim', id: f.id}); }
@@ -55,10 +64,10 @@ const DO = {
   },
   // It swells while anybody is inside its ring, and the ring itself is cold to stand in. Shrunk down, it can be hurt.
   gloom(run, f, dt, d, go) {
-    const inside = d < AURA + f.r * 0.4;
+    const inside = d < AURA + f.r * 0.4, cold = chills(run, f);
     f.girth = Math.max(0, Math.min(1, f.girth + dt * (inside ? 0.1 * (run.pass > 1 ? 2 : 1) : -0.09)));
-    f.r = 29 + 43 * f.girth; f.dmg = blow(run) * (0.45 + 0.45 * f.girth); f.soft = f.girth < 0.25 ? 2 : 1;
-    if (inside && run.hero.z - run.land.height(run.hero.x, run.hero.y) < 60) sap(run, bite(run) * 0.55 * (1 + f.girth) * dt, '어둑시니의 그늘');
+    f.r = 29 + 43 * f.girth; f.dmg = blow(run) * (0.45 + 0.45 * f.girth) * (f.meek || 1); f.soft = f.girth < 0.25 ? 2 : 1;
+    if (cold) sap(run, bite(run) * 0.55 * (1 + f.girth) * (f.meek || 1) * dt, '어둑시니의 그늘');
     go.v *= 1.15 - f.girth * 0.35;
   },
   // It would rather have your money. While it eats it stands still, and every coin makes it bigger, harder and worth more.
@@ -110,10 +119,10 @@ export function bounty(run, f) {
   const {roll} = run, twice = wears(run, 'malttugi') ? 2 : 1;
   run.tally.chiefs++;
   if (f.kind === 'bulga') { run.tally.fed = Math.max(run.tally.fed, f.ate); }
-  if (f.kind === 'gloom') run.zones.push({kind: 'rot', x: f.x, y: f.y, r: 62, life: 7, dps: 0, foul: bite(run) * 1.5});
+  if (f.kind === 'gloom') run.zones.push({kind: 'rot', x: f.x, y: f.y, r: 62, life: 7, dps: 0, foul: bite(run) * 1.5 * (f.meek || 1)});
   scatter(run, f.x, f.y, Math.round(boxPrice(run) * twice + (f.gulp || 0) * 2 + (f.loot || 0) * 2), 12);
   if (f.quest) return;
   const x = clampIn(f.x), y = clampIn(f.y);
-  if (!f.grave && !run.masked && run.tals.length < LAST + 1) { run.masked = true; run.treats.push({x, y, kind: 'mask'}); }
+  if (!f.grave && !run.masked && run.tals.length < LAST + 1) { run.masked = true; run.treats.push({x, y, kind: 'mask'}); run.events.push({t: 'left', x, y}); }
   else for (let n = wears(run, 'malttugi') ? run.tals.find(t => t.id === 'malttugi').gold ? 3 : 2 : 1; n > 0; n--) run.treats.push({x: x + roll.range(-26, 26), y: y + roll.range(-20, 20), kind: f.grave ? 'fine' : 'box'});
 }

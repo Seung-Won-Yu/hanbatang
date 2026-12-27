@@ -6,7 +6,7 @@
 // LAG=0.2 gives it a person's hands: where it steers and stops is that many seconds late, since its own answer to everything is instant. Hops stay on the beat, which people do keep.
 // WAY=stand has the first mask be one of that way, to weigh the ways against each other.
 import {fileURLToPath} from 'node:url';
-import {askPrice, boxPrice, choose, mealPrice, newRun, step} from '../src/fresh/rules/run.js';
+import {affords, askPrice, boxPrice, choose, mealPrice, newRun, step} from '../src/fresh/rules/run.js';
 import {SIZE} from '../src/fresh/rules/land.js';
 import {advise} from '../src/fresh/rules/cards.js';
 import {RELICS, RIPE} from '../src/fresh/rules/goods.js';
@@ -31,14 +31,14 @@ export function pickFor(run, home = HOME) {
   return null;
 }
 export function play({hero, seed, style, limit = 3000, call = CALL, home = HOME, from = null, watch = null}) {
-  const run = from || newRun({hero, seed, ...BOOK}), runner = style === 'run' || style === 'hold', out = {x: 0, y: 0, tap: false, hold: false, slide: false}, nights = [], hands = [], cam = lens();
+  const run = from || newRun({hero, seed, ...BOOK}), runner = style === 'run' || style === 'hold', out = {x: 0, y: 0, tap: false, hold: false, slide: false}, nights = [], hands = [], folds = [], cam = lens();
   // It looks through a phone held upright.
   settle(cam, run); fit(cam, run, 390, 844);
   const MID = SIZE / 2;
-  let a = run.land.down, menus = 0, crowd = 0, k90 = 0, k150 = 0, d150 = 0, pace = 0, beats = 0, n = 0, still = -1, k0 = 0, k30 = 0, most = 0, boss = null, went = 0, risen = null, curl = null, camp = 0, rested = 0;
+  let a = run.land.down, menus = 0, crowd = 0, k90 = 0, k150 = 0, d150 = 0, pace = 0, beats = 0, n = 0, still = -1, k0 = 0, k30 = 0, most = 0, boss = null, went = 0, risen = null, curl = null, spun = 0, loops = 0, camp = 0, rested = 0;
   while (!run.over && run.clock < limit) {
     if (WAY && run.menu?.kind === 'mask' && !run.tals.length) run.menu.options[0] = {id: Object.keys(TALS).find(k => TALS[k].way === WAY)};
-    if (run.menu) { const {town} = run; menus++; choose(run, pickFor(run, home)); if (run.town !== town) { settle(cam, run); fit(cam, run, 390, 844); } continue; }
+    if (run.menu) { const {town} = run; menus++; choose(run, pickFor(run, home)); if (run.fold > folds.length) folds.push(Math.round(run.clock)); if (run.town !== town) { settle(cam, run); fit(cam, run, 390, 844); } continue; }
     if (run.frame % 4 === 0 || !run.frame) {
       const h = run.hero;
       let gx = 0, gy = 0, aim = null, at = 1e9;
@@ -47,7 +47,9 @@ export function play({hero, seed, style, limit = 3000, call = CALL, home = HOME,
       for (const s of run.orbs) { const d = Math.hypot(s.x - h.x, s.y - h.y); if (d < at && d < 420) { at = d; aim = s; } }
       // What is worth walking to now: anything it can open, else the nearest lamp still dark. The way on, once there is one.
       const wants = p => !p.used && !p.gone && !p.shut && (p.kind === 'pass' || p.kind === 'jar' && (p.first || run.coin >= boxPrice(run)) || p.kind === 'peddler' && run.coin >= askPrice(run) || p.kind === 'tavern' && run.coin >= mealPrice(run) * 2 && (!run.meal || h.hp < run.stat.hp * 0.45) || p.kind === 'shrine' && run.t > 60 && run.foes.length < 200 || p.kind === 'grave' && run.level > 7 && run.t < 330 && h.hp > run.stat.hp * 0.6 || p.kind === 'well' && run.town < WELLS && run.t > 90 || p.kind === 'dolmen' && run.t > call && !run.beaten);
-      const cost = p => Math.hypot(p.x - h.x, p.y - h.y) * (p.kind === 'dolmen' || p.kind === 'pass' ? 0.12 : wants(p) ? 1 : 1.5);
+      const cost = p => Math.hypot(p.x - h.x, p.y - h.y) * (p.kind === 'dolmen' || p.kind === 'pass' ? 0.12 : p.kind === 'peddler' && rich ? 0.3 : wants(p) ? 1 : 1.5);
+      // With a purse for three it goes to spend it, as the picture beside the purse says to.
+      const rich = affords(run) > 2;
       let want = null, low = 1e9;
       for (const p of run.land.places) if (wants(p) || p.lamp && !p.lit && p.kind !== 'pass' && crowd < 9) { const c = cost(p); if (c < low) { low = c; want = p; } }
       // Orbs close by bend the way there; they do not decide it.
@@ -63,7 +65,7 @@ export function play({hero, seed, style, limit = 3000, call = CALL, home = HOME,
       // Hale and on the way to the dolmen, it goes through the crowd instead of round it.
       // Look a little way along sixteen headings and take the best; a habit only changes what counts as good.
       const v = Math.max(120, h.v), fast = h.v / 172, close = run.foes.filter(f => !f.off && !(f.ally > 0) && Math.hypot(f.x - h.x, f.y - h.y) < v * 0.8 + 70 + (f.big ? f.r : 0));
-      const dive = runner && hero === 'dokkaebi' && h.vigor > 0.9 && h.hp > run.stat.hp * 0.35, skate = runner && (hero === 'haetae' && fast > 1.15 || hero === 'fox' || hero === 'reaper' && run.named.length > 7), bold = (aim?.kind === 'dolmen' || aim?.kind === 'pass') && h.hp > run.stat.hp * 0.5, ring = !bold && runner && hero === 'sangmo' && close.length > 3;
+      const dive = runner && hero === 'dokkaebi' && h.vigor > 0.9 && h.hp > run.stat.hp * 0.35, skate = runner && (hero === 'haetae' && fast > 1.15 || hero === 'fox' || hero === 'reaper' && run.named.length > 7), bold = (aim?.kind === 'dolmen' || aim?.kind === 'pass') && h.hp > run.stat.hp * 0.5, ring = !bold && runner && hero === 'sangmo' && close.length > 3 && run.clock > spun;
       // The dancer runs in rings: round to one side, wide enough to take in whoever is following.
       if (ring) curl = curl === null ? Math.atan2(h.vy, h.vx) : curl + 0.0667 * v / 78 * (run.seed & 1 ? 1 : -1); else curl = null;
       let top = -1e9;
@@ -86,6 +88,8 @@ export function play({hero, seed, style, limit = 3000, call = CALL, home = HOME,
         if (score > top) { top = score; a = w; }
       }
       crowd = close.length;
+      // One ring closed is enough: off to the next place, unless there is nowhere to be.
+      if (run.tally.bursts > loops) { loops = run.tally.bursts; if (aim && !run.boss) spun = run.clock + 4; }
       // Whoever gathers what works standing still does stand still: plants himself in a crowd for a few seconds, and goes when it hurts or the ground reddens.
       const calm = runner && !process.env.NOCAMP && run.way === 'stand' && run.clock > 60 && (run.close < (camp ? 18 : 12) || run.heat > 0.9) && !(run.boss && aim) && !shut && !prize && h.hp > run.stat.hp * (camp ? 0.35 : 0.5) && !close.some(f => f.big && !f.mild && Math.hypot(f.x - h.x, f.y - h.y) < f.r + 74)
         && !run.signs.some(s => !s.soft && s.left < 1 && within(s, h.x, h.y, 16)) && !run.zones.some(z => z.foul && Math.hypot(z.x - h.x, z.y - h.y) < z.r + 16) && !(aim?.kind === 'dolmen' || aim?.kind === 'pass');
@@ -116,7 +120,7 @@ export function play({hero, seed, style, limit = 3000, call = CALL, home = HOME,
     run.events.length = 0;
   }
   const d = run.tally.dmg, sum = Object.values(d).reduce((p, q) => p + q, 0) || 1, own = (d[hero] || 0) + {dokkaebi: ['club', 'burst'], haetae: ['scale', 'ram', 'shard'], rabbit: ['ricecake'], sangmo: ['streamer', 'lasso'], fox: ['bead', 'charm'], reaper: ['roll']}[hero].reduce((s, k) => s + (d[k] || 0), 0);
-  return {hero, style, seed, t: Math.round(run.clock), town: run.town, tt: Math.round(run.t), won: !!run.won, stars: run.stars, stood: still < 0 ? 0 : Math.round(run.clock - still), melt: +(k30 / Math.min(30, Math.max(1, run.clock - still))).toFixed(1), grown: run.tally.grown, grownAt: Math.round(run.tally.grownAt || 0), joyed: Math.round(run.tally.joyed || 0), most, cause: run.cause, kills: run.tally.kills, k90, k150, d150: Math.round(d150), pace: +(pace / n).toFixed(2), beats: +(beats / n).toFixed(2), bursts: run.tally.bursts, level: run.level, relics: Object.values(run.relics).reduce((p, q) => p + q, 0), chain: +run.chain.all.toFixed(2), burst: Math.round(run.burst), linked: run.tally.linked, fastest: Math.round(run.tally.fastest), way: run.way, own: +(own / sum).toFixed(2), first: run.tally.first && Math.round(run.tally.first), menus, coin: Math.round(run.coin), lamps: run.tally.lamps, places: run.tally.places, chiefs: run.tally.chiefs, tals: run.tals.map(t => t.id + (t.gold ? '*' : '')).join(), nights, top: Object.entries(d).sort((p, q) => q[1] - p[1]).slice(0, 3).map(([k, v]) => `${k}${Math.round(v / sum * 100)}`).join(' ')};
+  return {hero, style, seed, t: Math.round(run.clock), town: run.town, tt: Math.round(run.t), won: !!run.won, stars: run.stars, stood: still < 0 ? 0 : Math.round(run.clock - still), melt: +(k30 / Math.min(30, Math.max(1, run.clock - still))).toFixed(1), grown: run.tally.grown, grownAt: Math.round(run.tally.grownAt || 0), joyed: Math.round(run.tally.joyed || 0), most, cause: run.cause, kills: run.tally.kills, k90, k150, d150: Math.round(d150), pace: +(pace / n).toFixed(2), beats: +(beats / n).toFixed(2), bursts: run.tally.bursts, level: run.level, relics: Object.values(run.relics).reduce((p, q) => p + q, 0), chain: +run.chain.all.toFixed(2), burst: Math.round(run.burst), folds, linked: run.tally.linked, fastest: Math.round(run.tally.fastest), way: run.way, own: +(own / sum).toFixed(2), first: run.tally.first && Math.round(run.tally.first), menus, coin: Math.round(run.coin), lamps: run.tally.lamps, places: run.tally.places, chiefs: run.tally.chiefs, tals: run.tals.map(t => t.id + (t.gold ? '*' : '')).join(), nights, top: Object.entries(d).sort((p, q) => q[1] - p[1]).slice(0, 3).map(([k, v]) => `${k}${Math.round(v / sum * 100)}`).join(' ')};
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [, , n = '4', heroes = 'dokkaebi,haetae,rabbit,sangmo,fox,reaper', styles = 'walk,run'] = process.argv;

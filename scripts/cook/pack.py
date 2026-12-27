@@ -15,8 +15,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 HEROES = ('dokkaebi', 'haetae', 'rabbit', 'sangmo', 'fox', 'reaper')
 # name: (foot above the bottom edge, pixels per unit); must match bake.py
-FOES = {'crowd': (48, 140), 'brute': (102, 140), 'drowned': (52, 140), 'wisp': (36, 140), 'gloom': (72, 140), 'serpent3': (170, 125), 'serpent2': (170, 125), 'serpent1': (170, 125),
-        'mite': (170, 130), 'drake': (210, 125), 'thief': (130, 135), 'thiefbite': (60, 140), 'thiefrock': (60, 140), 'thiefwind': (60, 140), 'bulga': (120, 140), 'yagwang': (100, 140)}
+FOES = {'crowd': (48, 140), 'brute': (117, 160), 'drowned': (52, 140), 'wisp': (36, 140), 'gloom': (82, 160),
+        'mite': (170, 130), 'drake': (210, 125), 'thief': (130, 135), 'thiefbite': (60, 140), 'thiefrock': (60, 140), 'thiefwind': (60, 140), 'bulga': (137, 160), 'yagwang': (100, 140)}
 SKIP = {f'drake/4-{d}' for d in range(1, 5)}  # it only comes down one way
 PROPS = {'mat': (262, 138), 'spring': (110, 140), 'house': (190, 132), 'sotdae': (70, 130), 'lantern': (100, 140), 'ginkgo': (210, 132), 'jangseung': (100, 140), 'scarecrow': (90, 140), 'cairn': (100, 140), 'reed': (70, 140), 'rock': (75, 140), 'jar': (90, 150), 'jar-open': (95, 150), 'peddler': (140, 150), 'shrine': (200, 132), 'mortar': (95, 150), 'well': (110, 150), 'dolmen': (220, 145), 'dolmen-open': (220, 145),
          'beacon': (60, 140), 'beacon-lit': (60, 140), 'tavern': (230, 132), 'grave': (190, 138), 'grave-open': (190, 138), 'bamboo': (90, 132), 'crocks': (80, 150), 'stall': (140, 145),
@@ -24,7 +24,7 @@ PROPS = {'mat': (262, 138), 'spring': (110, 140), 'house': (190, 132), 'sotdae':
 BITS = ('orb0', 'orb1', 'orb2', 'orb3', 'orb4', 'coin', 'scoop', 'spark', 'chip', 'cake', 'ink', 'flyer', 'drip', 'spit', 'shard', 'kitelet', 'arrow', 'persimmon', 'injeolmi', 'magnet', 'boulder', 'strainer', 'tag')
 BIT_SCALE = {'kitelet': 150, 'arrow': 150, 'injeolmi': 150, 'magnet': 150, 'boulder': 150, 'strainer': 150, 'tag': 150}  # the rest are baked at 90; must match ROOM in bits.py
 ICONS = ('bead', 'roll', 'flint', 'ribbon', 'rocket', 'sandals', 'plank', 'tteok', 'dagger', 'sword', 'coins', 'peach', 'ginseng', 'thorn', 'inkstone', 'feather', 'pearl', 'mask', 'yakgwa', 'mapae', 'ember', 'syrup', 'kite', 'jegi', 'brush', 'drum', 'club', 'scale', 'ricecake', 'streamer', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes',
-         'ice', 'soul', 'claw', 'ring', 'bolt', 'ledger', 'book', 'brazier', 'straw', 'quern', 'post', 'rope', 'gamtu', 'lamp', 'bell', 'scroll', 'gourd', 'horn', 'lid', 'cheoyong', 'jamyeong', 'soup')
+         'ice', 'soul', 'claw', 'ring', 'bolt', 'ledger', 'book', 'brazier', 'straw', 'quern', 'post', 'rope', 'gamtu', 'lamp', 'bell', 'scroll', 'gourd', 'horn', 'lid', 'cheoyong', 'jamyeong', 'soup', 'vow-dmg', 'vow-rate', 'vow-size', 'vow-hp')
 
 
 MASKS = ('choraengi', 'bune', 'yangban', 'seonbi', 'imae', 'gaksi', 'jji', 'malttugi')
@@ -113,9 +113,22 @@ def lean(d, tilt=0.30):   # how a face tipped back by `tilt` leans on the screen
     return math.degrees(math.atan2(x, y * math.sin(e) + z * math.cos(e)))
 
 
+def club(im, ox, oy, k, w=26):   # where the head of the goblin's club is, from the feet: the thickest patch of red wood in the picture
+    a = np.asarray(im).astype(np.float32)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    wood = ((a[..., 3] > 200) & (r > 70) & (r < 215) & (r > b * 1.6) & (g > r * 0.28) & (g < r * 0.66)).astype(np.float32)
+    s = np.pad(wood, w // 2).cumsum(0).cumsum(1)
+    thick = s[w:, w:] - s[:-w, w:] - s[w:, :-w] + s[:-w, :-w]
+    y, x = np.unravel_index(thick.argmax(), thick.shape)
+    return [round((x + 1 - ox) * k, 1), round((y + 1 - oy) * k, 1)]
+
+
 data = {}
 for h in HEROES:
-    data[h] = pack({f'{f}-{d}': load(f'{raw}/{h}/{f}-{d}.png', 130, 160) for f in range(9) for d in range(8)}, h, 1536)
+    look = {f'{f}-{d}': load(f'{raw}/{h}/{f}-{d}.png', 130, 160) for f in range(9) for d in range(8)}
+    data[h] = pack(look, h, 1536)
+    if h == 'dokkaebi':
+        data[h]['k'] = {n: club(*v) for n, v in look.items()}
     with open(f'{raw}/{h}/face.json') as q:
         face = json.load(q)
     data[h]['m'] = {k: v['at'] for k, v in face.items()}   # the middle of the face, from the feet

@@ -17,7 +17,9 @@ names.push(...titles, ...titles.flatMap(w => [...w]));
 // Whatever the screens write themselves.
 for (const file of ['main.js', 'ui.js', ...readdirSync(new URL('ui/', root)).map(f => 'ui/' + f)]) {
   const text = readFileSync(new URL(file, root), 'utf8');
-  for (const [, word] of text.matchAll(/(?:brush|ui\.call|ui\.chant)\((?:v \? )?'([^']+)'/g)) names.push(word);
+  for (const [, word] of text.matchAll(/(?:ui\.call|ui\.chant)\('([^']+)'/g)) names.push(word);
+  // Every word in the brackets, for some are only written when something is so.
+  for (const [, inside] of text.matchAll(/brush\(([^()]*)\)/g)) for (const [, word] of inside.matchAll(/'([^']+)'/g)) if (/[가-힣]/.test(word)) names.push(word);
 }
 names.push('먹고 가기 싸 가기 빼기 뺄 것을 골라요 하나 얼씨구 지화자 좋다 얼쑤 어디쯤 ×', ...'0123456789,:'.split(''));
 console.log(names.join('\n'));

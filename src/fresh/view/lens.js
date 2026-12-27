@@ -17,7 +17,9 @@ export function settle(cam, run) { cam.x = run.hero.x; cam.y = Y(run.hero.y, run
 // The screen is this large now.
 export function fit(cam, run, w, h) {
   cam.w = w; cam.h = h;
-  cam.base = Math.max(0.98, Math.min(1.45, Math.sqrt(w * h) / 700));
+  // A telephone lying down is a slot: from further off, or what comes from above and below is on you before you have seen it.
+  cam.slot = w > h && h < 500;
+  cam.base = Math.max(cam.slot ? 0.82 : 0.98, Math.min(1.45, Math.sqrt(w * h) / 700));
   if (!run) return;
   run.reach = Math.max(500, Math.min(760, Math.max(w / 2 / cam.base, h / 2 / cam.base / FLAT) + 70));
   tell(cam, run);
@@ -26,9 +28,11 @@ export function fit(cam, run, w, h) {
 export function follow(cam, run, dt, calm = false) {
   const h = run.hero, L = run.land, fast = Math.max(0, h.v / RUN - 1), z = L.height(h.x, h.y), look = calm ? 0 : 0.34, B = !calm && run.boss && !run.boss.dead ? run.boss : null;
   const lx = cam.w / cam.zoom * 0.17, ly = cam.h / cam.zoom * 0.13, pull = (v, m, up = m) => Math.max(-m, Math.min(up, v * 0.4)), k = 1 - Math.exp(-5.5 * dt);
-  const tx = h.x + h.vx * look * (B ? 0.4 : 1) + (B ? pull(B.x - h.x, lx) : 0), ty = Y(h.y + h.vy * look * (B ? 0.4 : 1), z + (h.z - z) * 0.35) + (B ? pull((B.y - h.y) * FLAT, ly, ly * 0.45) : 0);
+  // Lying down, the words along the top take a sixth of the picture, so you stand a little below the middle of it.
+  const under = cam.slot ? cam.h / cam.zoom * 0.05 : 0;
+  const tx = h.x + h.vx * look * (B ? 0.4 : 1) + (B ? pull(B.x - h.x, lx) : 0), ty = -under + Y(h.y + h.vy * look * (B ? 0.4 : 1), z + (h.z - z) * 0.35) + (B ? pull((B.y - h.y) * FLAT, ly, ly * 0.45) : 0);
   cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k;
-  cam.zoom += (cam.base * (1 - Math.min(0.14, fast * 0.09) - (B ? 0.06 : 0)) - cam.zoom) * (1 - Math.exp(-2.2 * dt));
+  cam.zoom += (cam.base * (1 - Math.min(0.14, fast * 0.09) - (B ? cam.slot ? 0.12 : 0.08 : 0)) - cam.zoom) * (1 - Math.exp(-2.2 * dt));
   if (Math.abs(cam.zoom - cam.base) > 0.6) cam.zoom = cam.base;
   const hw = cam.w / 2 / cam.zoom, hh = cam.h / 2 / cam.zoom, room = 36;
   cam.x = hw * 2 > SIZE + room * 2 ? SIZE / 2 : Math.max(hw - room, Math.min(SIZE + room - hw, cam.x));

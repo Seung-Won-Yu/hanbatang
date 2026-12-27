@@ -2,7 +2,7 @@
 // collects in its own shape: rocket into the thick of them, bolt to the farthest, rope round a knot of neighbours,
 // tteok outward from where you last came down, coins wherever money lies, thorn from the nearest backwards.
 // A share of it is always collected the hero's own way, so that no two of them melt a crowd alike.
-import {hurt, near, often, seen} from './run.js';
+import {hurt, near, seen} from './run.js';
 
 const BEAT = {rocket: 0.14, bolt: 0.07, rope: 0.15, tteok: 0.15, coins: 0.12, thorn: 0.09, dokkaebi: 0.19, haetae: 0.12, rabbit: 0.16, sangmo: 0.2, fox: 0.1, reaper: 0.22}; // seconds between goes
 const TAKE = {rocket: 5, bolt: 1, rope: 7, tteok: 6, coins: 4, thorn: 1, dokkaebi: 9, haetae: 6, rabbit: 6, sangmo: 8, fox: 3, reaper: 9};                  // how many one go takes
@@ -28,9 +28,9 @@ function strike(run, id, f) {
   if (big(f)) hurt(run, f, run.swat, {src: id, dry: true});
   else { run.tally.linked++; if (id === 'haetae') f.stone = 1; hurt(run, f, 0, {gone: f.hp, src: id, dry: true, quiet: true}); }
 }
-// What the chance holds past its limit reaches further and takes more along for nothing, and leaves nothing owing.
-const wide = (run, id) => WIDE[id] * (1 + 0.3 * run.chain.extra);
-const spare = (run, n) => run.chain.extra ? often(run, n * run.chain.extra) : 0;
+// A chain two or three deep reaches further and takes that many times more along for nothing: those leave nothing owing.
+const wide = (run, id) => WIDE[id] * (1 + 0.25 * more(run));
+const more = run => Math.max(0, run.chain.fold - 1), spare = (run, n) => n * more(run);
 function sweep(run, id, x, y, r, most, owed = most) {
   const got = [], all = most + spare(run, owed);
   near(run, x, y, r, (f, d) => { if (big(f)) strike(run, id, f); else if (!f.tied || id === 'rope') got.push([d, f]); });

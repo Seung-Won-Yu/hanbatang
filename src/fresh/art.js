@@ -6,6 +6,8 @@ let letters = {};
 export const icon = id => `${at}i/${id}.webp`;
 export const face = id => `${at}yard/face-${id}.webp`;
 export const standing = id => `${at}yard/${id}.webp`;
+// The next village seen from the pass, and the one who stands there looking down at it.
+export const outlook = (id, hero) => [`${at}yard/${['', 'ford', 'fort'][id]}.webp`, `${at}yard/back-${hero}.webp`];
 export async function loadArt(first) {
   const [sheets, table, fx, lines] = await Promise.all([json('sheets.json'), picture(`${at}table.webp`), picture(`${at}fx.webp`), json('words.json')]);
   letters = lines;

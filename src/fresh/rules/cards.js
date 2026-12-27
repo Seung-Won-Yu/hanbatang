@@ -8,9 +8,14 @@ import {CHIEFS} from './towns.js';
 export const ARM_AT = [1, 3, 9, 16], SKILL_AT = [2, 5, 11, 18];
 const places = (at, level) => at.filter(l => level >= l).length;
 export const armRoom = run => Math.min(run.armCap, places(ARM_AT, run.level)), skillRoom = run => places(SKILL_AT, run.level);
-const UP_NAME = {dmg: '피해', n: '평균 개수', size: '크기', rate: '빠르기', last: '지속', bounce: '튕김'};
+const UP_NAME = {dmg: '피해', n: '개수', size: '크기', rate: '빠르기', last: '지속', bounce: '튕김'};
+// How many go out at once is worked out one throw at a time, so 1.7 is one, and two every seven times in ten.
+// A card says so as the average, and its row is headed so.
+const round = v => Math.round(v * 10) / 10, many = v => `${round(v)}개`, broken = (...list) => list.some(v => round(v) % 1);
+const whole = v => String(Math.round(v));
 // Quick at first, then steeper: past ten, a crowd that melts is worth less and less to learn from.
-export const need = level => Math.round(5 + level * 5 + level * level * 1.5 + Math.max(0, level - 10) ** 3 * 0.5);
+// The first card is owed early, even to somebody who only runs away.
+export const need = level => level < 2 ? 8 : Math.round(5 + level * 5 + level * level * 1.5 + Math.max(0, level - 10) ** 3 * 0.5);
 // When there is nothing left to raise, there is always this.
 const MORE = {dmg: [0.04, '+4%'], rate: [0.04, '+4%'], size: [0.04, '+4%'], hp: [10, '+10']}; // a strip of the same four cloths a shrine gives
 
@@ -25,8 +30,8 @@ export function offers(run) {
   if (due) return [{kind: 'grow', id: due.id, name: due.grown.name, c: due.c, line: due.grown.line, grade: GRADES[3], tag: `${due.name} 진화`, rows: []}];
   const owns = id => run.skills.some(r => r.id === id), room = skillRoom(run) - run.skills.length, may = id => !run.banned.includes(id);
   const skill = id => () => {
-    const own = run.skills.find(r => r.id === id), g = grade(run), r = SKILLS[id], add = r.by * g.mul, now = own?.add || 0, show = v => r.unit === '%' ? `+${Math.round(v * 100)}%` : `+${Math.round(v * 10) / 10}`, of = run.arms.find(a => a.mate === id && !a.big);
-    return {kind: 'skill', id, name: r.name, line: r.line, grade: g, tag: own ? `${own.lv} → ${own.lv + 1}` : '새 재주', add, mate: own ? null : of?.name, rows: [[r.line, show(now), show(now + add)]]};
+    const own = run.skills.find(r => r.id === id), g = grade(run), r = SKILLS[id], add = r.by * g.mul, now = own?.add || 0, show = v => r.unit === '%' ? `+${Math.round(v * 100)}%` : r.stat === 'n' ? many(v) : `+${whole(v)}`, of = run.arms.find(a => a.mate === id && !a.big);
+    return {kind: 'skill', id, name: r.name, line: r.line, grade: g, tag: own ? `${own.lv} → ${own.lv + 1}` : '새 재주', add, mate: own ? null : of?.name, rows: [[r.stat === 'n' && broken(now, now + add) ? '평균 추가 개수' : r.line, show(now), show(now + add)]]};
   };
   // One card is always the weapon raised furthest, or the skill it ripens with. The last place of all is kept for that skill.
   // A weapon whose skill was struck out can never ripen, so it stands behind the ones that can and nothing is kept for it.
@@ -56,7 +61,7 @@ function armUp(run, a) {
   while (rows.length < 2 && keys.length) {
     const k = keys.splice(Math.floor(run.roll() * keys.length), 1)[0], by = a.up[k] * g.mul;
     add[k] = by;
-    rows.push(k === 'dmg' || k === 'n' || k === 'bounce' ? [UP_NAME[k], ROUND(a[k]), ROUND(a[k] + by)] : [UP_NAME[k] || `${HEROES[run.hero.kind].blow} 피해`, `${Math.round(a[k] * 100)}%`, `${Math.round((a[k] + by) * 100)}%`]);
+    rows.push(k === 'n' ? [broken(a.n, a.n + by) ? '평균 개수' : UP_NAME.n, many(a.n), many(a.n + by)] : k === 'dmg' || k === 'bounce' ? [UP_NAME[k], whole(a[k]), whole(Math.max(a[k] + by, Math.round(a[k]) + 1))] : [UP_NAME[k] || `${HEROES[run.hero.kind].blow} 피해`, `${Math.round(a[k] * 100)}%`, `${Math.round((a[k] + by) * 100)}%`]);
   }
   return {kind: 'up', id: a.id, name: a.name, c: a.c, line: a.line, grade: g, tag: `${a.lv} → ${a.lv + 1}`, add, mate: a.big || run.skills.some(r => r.id === a.mate) ? null : SKILLS[a.mate].name, rows};
 }
@@ -65,7 +70,19 @@ const complete = (run, a) => !a.big && a.lv >= RIPE && (wears(run, 'seonbi') || 
 export const ripe = (run, a) => complete(run, a) && (run.town > 0 || run.tals.length > 0 || run.t > CHIEFS[0] + 50);
 // The one that has all it needs and is only waiting for that.
 export const waiting = run => run.arms.find(a => complete(run, a) && !ripe(run, a));
-const ROUND = v => Math.round(v * 10) / 10;
+// Nothing left that is worth stopping for: every place is filled and everything in it is ripe. From here on a level is a strip of cloth, and it ties itself on.
+export function sated(run) {
+  const may = id => !run.banned.includes(id);
+  return !run.arms.some(a => a.lv < RIPE && may(a.id) || ripe(run, a)) && !run.skills.some(s => s.lv < RIPE && may(s.id))
+    && !(run.arms.length < armRoom(run) && Object.keys(ARMS).some(id => may(id) && !run.arms.some(a => a.id === id) && (!run.open || run.open.arms.includes(id))))
+    && !(run.skills.length < skillRoom(run) && Object.keys(SKILLS).some(id => may(id) && !run.skills.some(s => s.id === id)));
+}
+export function tie(run) {
+  const id = Object.keys(MORE).filter(k => !run.banned.includes(k)).sort((a, b) => (run.extra[a] || 0) / MORE[a][0] - (run.extra[b] || 0) / MORE[b][0])[0];
+  if (!id) return;
+  accept(run, {kind: 'more', id});
+  run.events.push({t: 'tie', id, show: MORE[id][1]});
+}
 // What the card says is what happens.
 export function accept(run, o) {
   if (o.kind === 'arm') run.arms.push({...ARMS[o.id], id: o.id, lv: 1, cd: 0.2, rate: 1, last: 1, burst: 1, bounce: ARMS[o.id].bounce || 0});

@@ -975,9 +975,10 @@ def crowd(K, look=0):
             paw(K, a, (s * 0.165, -0.215, -0.120), shell, s, 0.52, (2.2, 0, s * 0.2), None, -1)
             arms.append(a)
         return body, arms, []
-    if look == 1:   # a bachelor who died waiting: a hat too wide, and a smile under it
-        coat = gouache(K, 'coat', '081438', '1c4488', '4488d8', 0.0, 0.7, 'a8dcff', '04081a', art=prints.faintcloud(1.2, 0.5, '4c8ce0', 0.075))
-        slv = gouache(K, 'slv', '081438', '1c4488', '4488d8', 0.0, 0.7, 'a8dcff', '04081a', art=prints.firehem(0.8, 0.36, '0c1c50', '7cc4ff'))
+    if look == 1:   # a bachelor who died waiting, laid out in hemp: a hat too wide and black as ink, and a smile under it
+        coat = gouache(K, 'coat', '948a94', 'd8cdb8', 'fff8e6', 0.0, 0.7, 'fffdf2', '241a2c', art=prints.faintcloud(1.2, 0.5, 'f6ead0', 0.075))
+        weave = gouache(K, 'weave', '05060f', '1a1c34', '4a4e80', 0.0, 0.7, '9aa8e0', '020208', rough=0.5)
+        slv = gouache(K, 'slv', '948a94', 'd8cdb8', 'fff8e6', 0.0, 0.7, 'fffdf2', '241a2c', art=prints.firehem(0.8, 0.36, '2a2440', 'a89cc0'))
         cloth(K, body, [((0, 0, 0.33), 0.085, 0.080, 0.01), ((0, 0, 0.24), 0.185, 0.150, 0.03), ((0, 0.01, 0.05), 0.180, 0.160, 0.07), ((0, 0.05, -0.15), 0.270, 0.230, 0.13)], coat, 7, 9, 0.018, rag=0.08, inner=ink)
         for s in (-1, 1):
             band(K, body, [(s * 0.085, -0.02, 0.33), (s * 0.055, -0.140, 0.26), (s * -0.02, -0.175, 0.15)], 0.040, pale, up=(s, -0.3, 0.3), thick=0.018)
@@ -997,9 +998,9 @@ def crowd(K, look=0):
         K.box((0, -0.166, -0.100), (0.150, 0.006, 0.0045), ink, h, bevel=0)
         hat = K.empty(h, (0, 0.045, 0.115))
         hat.rotation_euler = (-0.24, 0.16, 0)
-        felt = gouache(K, 'felt', '0c1448', '223a90', '5a8ce4', 0.70, 1.05, 'a8dcff', '04081a', rough=0.5, stroke=0.12)
+        felt = gouache(K, 'felt', '05060f', '161830', '444a80', 0.70, 1.05, '94a4e0', '020208', rough=0.5, stroke=0.12)
         for r, z in ((0.160, 0.0085), (0.205, 0.0062), (0.250, 0.0015)):   # half the crowd is only ever seen as hats: woven rings,
-            K.turned([(r - 0.005, z - 0.004), (r, z + 0.004), (r + 0.005, z - 0.004)], coat, hat, seg=90)
+            K.turned([(r - 0.005, z - 0.004), (r, z + 0.004), (r + 0.005, z - 0.004)], weave, hat, seg=90)
         K.ball((0, 0, 0.212), 0.058, cold, hat, (1, 1, 0.14), seg=24)   # a crown worn through, with his light coming out of it,
         for i in range(7):
             a = i / 7 * T + 0.2
@@ -1008,12 +1009,12 @@ def crowd(K, look=0):
             pts = [(math.sin(a0 + turn * w) * r, -math.cos(a0 + turn * w) * r, 0.012 - 0.10 * max(0, r - 0.23)) for r, w in ((0.304, 0.0), (0.268, 0.20), (0.246, -0.02), (0.206, 0.26), (0.182, 0.04), (0.140, 0.20))]
             tongue(K, hat, pts, 0.0095, cold, 0.5, n=30, seg=8, tip=0.1, belly=0.1)
         K.turned([(0, 0.215), (0.085, 0.212), (0.092, 0.200), (0.110, 0.010), (0.230, 0.004), (0.310, -0.020), (0.314, -0.034), (0.230, -0.012), (0.100, -0.010)], felt, hat, seg=90, dent=lambda p: p * (1 - (0.16 if abs(math.atan2(p.x, -p.y) - 0.9) < 0.17 and math.hypot(p.x, p.y) > 0.25 else 0)))
-        K.turned([(0.111, 0.012), (0.118, 0.020), (0.112, 0.050), (0.106, 0.050)], coat, hat, seg=50)
-        K.turned([(0.304, -0.036), (0.320, -0.026), (0.304, -0.016)], coat, hat, seg=90, dent=lambda p: p * (1 - (0.16 if abs(math.atan2(p.x, -p.y) - 0.9) < 0.17 else 0)))
+        K.turned([(0.111, 0.012), (0.118, 0.020), (0.112, 0.050), (0.106, 0.050)], weave, hat, seg=50)
+        K.turned([(0.304, -0.036), (0.320, -0.026), (0.304, -0.016)], weave, hat, seg=90, dent=lambda p: p * (1 - (0.16 if abs(math.atan2(p.x, -p.y) - 0.9) < 0.17 else 0)))
         for s in (-1, 1):   # hat strings, beads and all
             for q in range(7):
                 u = q / 6
-                K.ball((s * (0.150 - 0.105 * u ** 1.6), -0.055 - 0.105 * u, 0.080 - 0.270 * u), 0.012 if q % 2 else 0.015, (cord, coat)[q % 2], h, seg=12)
+                K.ball((s * (0.150 - 0.105 * u ** 1.6), -0.055 - 0.105 * u, 0.080 - 0.270 * u), 0.012 if q % 2 else 0.015, (cord, weave)[q % 2], h, seg=12)
         arms = []
         for s in (-1, 1):
             a = K.empty(body, (s * 0.145, -0.01, 0.255))
@@ -1069,14 +1070,14 @@ def crowd(K, look=0):
 
 # All shoulders. The face is a mask somebody nailed on, and it did not help.
 def brute(K, look=0):
-    hide = gouache(K, 'hide', '120e3a', '3a3290', '7c70d4', 0.0, 1.0, 'b4a8ff', '0a0620', stroke=0.50, lay=(15.0, 15.0, 3.4))
-    tuft = gouache(K, 'tuft', '141040', '3c3692', '9084ec', 0.4, 1.35, 'c4b8ff', '050312', rough=0.45, stroke=0.5, lay=(24.0, 24.0, 2.0))
-    mark = K.mat('mark', '86f0e6', rough=0.6, glow=1.1)
-    ink = gouache(K, 'ink', '07060f', '1a1638', '4a4490', 0.0, 1.1, '8a86e0', '030208', rough=0.4, stroke=0.5, lay=(24.0, 24.0, 2.0))
+    hide = gouache(K, 'hide', '26060a', '7c1c18', 'cc4e30', 0.0, 1.0, 'ff9c68', '10020a', stroke=0.50, lay=(15.0, 15.0, 3.4))
+    tuft = gouache(K, 'tuft', '1c040a', '741a14', 'e0603a', 0.4, 1.35, 'ffb47c', '0a0206', rough=0.45, stroke=0.5, lay=(24.0, 24.0, 2.0))
+    mark = K.mat('mark', 'ffcf5a', rough=0.6, glow=1.1)
+    ink = gouache(K, 'ink', '0c0408', '34100f', '8a3020', 0.0, 1.1, 'd87048', '050104', rough=0.4, stroke=0.5, lay=(24.0, 24.0, 2.0))
     mask = gouache(K, 'mask', 'a07a78', 'f2e0c0', 'fffaf0', 0.35, 0.90, 'ffffff', '2c1428', rough=0.38, spec=0.5, stroke=0.20, lay=(30.0, 30.0, 2.4), art=prints.scowl(), back=-0.02)
     bone = gouache(K, 'bone', 'a88868', 'f4e6cc', 'ffffff', 0.0, 1.0, 'ffffff', '2c1a28', rough=0.4, stroke=0.05)
-    paint = gouache(K, 'paint', '0c0a2a', '241c60', '4038a0', 0.3, 0.9, '7a70e0', '05030f')
-    cold, rope = K.mat('cold', '8dffe8', rough=0.6, glow=2.2), gouache(K, 'rope', '5a3a20', 'd0a860', 'ffe8ac', 0.1, 0.8, 'fff4d0', '1c1008', rough=0.9)
+    paint = gouache(K, 'paint', '1c0608', '5a1410', 'a83420', 0.3, 0.9, 'e87048', '0a0204')
+    cold, rope = K.mat('cold', 'ffd468', rough=0.6, glow=2.2), gouache(K, 'rope', '5a3a20', 'd0a860', 'ffe8ac', 0.1, 0.8, 'fff4d0', '1c1008', rough=0.9)
     slip = gouache(K, 'slip', 'b0905c', 'f4e4b4', 'fffbe0', 0.2, 0.9, 'ffffff', '3a2810', rough=0.8, art=prints.charm())
     iron = K.mat('iron', '4a5070', rough=0.36, metal=1.0, bump=(12, 0.3))
     body = K.empty(K.root, (0, 0, 0.36))
@@ -1105,7 +1106,7 @@ def brute(K, look=0):
     carve(K, head, face, mask, melt=0.014, step=0.006, minus=[egg((s * 0.088, -0.100, 0.055), (0.064, 0.09, 0.044), (0, s * -0.36, 0)) for s in (-1, 1)] + [m0] + split)
     K.ball((0, 0.01, 0.0), 0.165, ink, head, (1.05, 0.42, 1.25), seg=30)
     for s in (-1, 1):
-        gaze(K, head, (s * 0.088, -0.058, 0.052), 0.046, s, mask, '58f4e0', '0a4a8a', 'd8fff8', 0.0, (s * -0.18, -0.08), 0.36, 0.55, 0.2, 1.7)
+        gaze(K, head, (s * 0.088, -0.058, 0.052), 0.046, s, mask, 'ffd23c', 'c03a04', 'fff2c0', 0.0, (s * -0.18, -0.08), 0.36, 0.55, 0.2, 1.7)
         tongue(K, head, [(s * 0.130, 0.02, 0.170), (s * 0.265, -0.02, 0.265), (s * 0.290, -0.06, 0.420), (s * 0.190, -0.09, 0.550)], 0.060, bone, 0.9)
         for q in range(4):
             u = 0.12 + q * 0.10
@@ -1217,23 +1218,24 @@ def drowned(K, look=0):
     return body, arms, []
 
 
-# A light nobody lit. There is a small skull in it.
+# A light nobody lit, and what is left of whoever followed one. Mostly skull: whichever way it flies, it has its eyes on you.
 def wisp(K, look=0):
-    fire = flare(K, 'fire', 'f4e8ff', '9a6cff', '3414c8', 0.05, 0.72, 1.35, '240a90', strand=0.4)
+    fire = flare(K, 'fire', 'fbf4ff', 'b394ff', '5a34ea', 0.05, 0.78, 1.45, '4a22c0', strand=0.35)
     core = flare(K, 'core', 'ffffff', 'f0dcff', 'b08cff', 0.05, 0.55, 1.9, '9a70ff', strand=0.15)
-    bone, ink = gouache(K, 'skull', 'a898e8', 'f4eeff', 'ffffff', 0.05, 0.34, 'ffffff', '3a1c88', rough=0.5, glow=0.35, stroke=0.10), K.mat('hole', '160a38', rough=1.0)
+    bone, ink = gouache(K, 'skull', 'cbbdf0', 'fbf6ff', 'ffffff', 0.05, 0.34, 'ffffff', '3a1c88', rough=0.5, glow=0.42, stroke=0.10), K.mat('hole', '10062c', rough=1.0)
     body, tail = K.empty(K.root, (0, 0, 0.18)), K.empty(K.root, (0, 0.02, 0.22))
-    h = face_up(K, body, (0, -0.045, 0.02), 0.45)
-    carve(K, h, [egg((0, 0, 0.024), (0.122, 0.108, 0.112)), block((0, -0.036, -0.066), (0.104, 0.09, 0.050), soft=0.022), block((0.002, -0.036, -0.122), (0.098, 0.086, 0.036), (0.22, 0.06, 0), soft=0.016)] + [limb((s * 0.070, -0.010, -0.050), (s * 0.044, -0.030, -0.120), 0.014) for s in (-1, 1)] + [egg((s * 0.060, -0.066, -0.040), (0.034, 0.028, 0.022)) for s in (-1, 1)] + [limb((s * 0.014, -0.102, 0.040), (s * 0.082, -0.075, 0.056), 0.018) for s in (-1, 1)], bone, melt=0.018, step=0.0055, minus=[egg((s * 0.046, -0.108, 0.005), (0.036, 0.055, 0.040), (0, s * 0.3, 0)) for s in (-1, 1)] + [egg((s * 0.007, -0.108, -0.046), (0.008, 0.04, 0.016), (0, s * 0.3, 0)) for s in (-1, 1)] + [block((x, -0.09, -0.086), (0.006, 0.05, 0.030), soft=0.002) for x in (-0.036, -0.012, 0.012, 0.036)] + [block((x, -0.09, -0.110), (0.006, 0.05, 0.018), soft=0.002) for x in (-0.024, 0.0, 0.024)] + [limb((0.035, -0.095, 0.115), (0.055, -0.090, 0.070), 0.005, 0.003), limb((0.055, -0.090, 0.070), (0.085, -0.075, 0.075), 0.004, 0.002)])
+    h = face_up(K, body, (0, -0.075, 0.05), 0.62)
+    h.scale = (1.62,) * 3
+    carve(K, h, [egg((0, 0, 0.024), (0.122, 0.108, 0.112)), block((0, -0.036, -0.066), (0.104, 0.09, 0.050), soft=0.022), block((0.004, -0.030, -0.152), (0.094, 0.086, 0.036), (0.42, 0.08, 0), soft=0.016)] + [limb((s * 0.072, -0.006, -0.050), (s * 0.046, -0.018, -0.146), 0.013) for s in (-1, 1)] + [egg((s * 0.060, -0.066, -0.040), (0.034, 0.028, 0.022)) for s in (-1, 1)] + [limb((s * 0.012, -0.106, 0.036), (s * 0.090, -0.072, 0.066), 0.018) for s in (-1, 1)], bone, melt=0.018, step=0.0055, minus=[egg((s * 0.047, -0.106, -0.002), (0.040, 0.066, 0.039), (0, s * -0.45, 0)) for s in (-1, 1)] + [egg((s * 0.007, -0.108, -0.046), (0.008, 0.04, 0.016), (0, s * 0.3, 0)) for s in (-1, 1)] + [block((x, -0.09, -0.086), (0.006, 0.05, 0.030), soft=0.002) for x in (-0.036, -0.012, 0.012, 0.036)] + [block((x, -0.09, -0.134), (0.006, 0.05, 0.018), soft=0.002) for x in (-0.024, 0.0, 0.024)] + [limb((0.035, -0.095, 0.115), (0.055, -0.090, 0.070), 0.005, 0.003), limb((0.055, -0.090, 0.070), (0.085, -0.075, 0.075), 0.004, 0.002)])
     K.ball((0, 0.0, 0.0), 0.088, ink, h, seg=18)
-    K.ball((0, -0.020, -0.092), 0.040, ink, h, (1, 0.8, 0.8), seg=18)
+    K.ball((0, -0.012, -0.108), 0.042, ink, h, (1, 0.8, 1.0), seg=18)
     for s in (-1, 1):
-        K.ball((s * 0.045, -0.080, 0.004), 0.020, K.mat('spark_', 'd8c0ff', rough=0.6, glow=5.0), h, seg=14)
+        K.ball((s * 0.043, -0.088, -0.004), 0.0135, K.mat('spark_', 'c9a4ff', rough=0.6, glow=7.0), h, seg=14)
     R = random.Random(5)
     for i in range(13):
         a = i / 13 * T
         c, d = math.cos(a), math.sin(a)
-        if d < -0.5: q, y = 0.13, 0.05
+        if d < -0.4: continue   # nothing burns in front of the face
         else: q, y = 0.50 * R.uniform(0.70, 1.25), 0.0
         sw = 0.13 if i % 2 else -0.13
         path = [(c * 0.06, d * 0.05, -0.16), (c * 0.19, d * 0.16 + y, -0.08), (c * 0.17 + sw * 0.6, d * 0.13 + y, q * 0.42), (c * 0.04 - sw * 1.5, d * 0.05 + y + 0.05, q * 0.70), (c * 0.08 + sw * 1.6, 0.12, q * 0.96), (c * 0.06, 0.16, q * 1.22)]
@@ -1244,7 +1246,7 @@ def wisp(K, look=0):
     for i in range(7):   # the white heart
         a = i / 7 * T
         c, d = math.cos(a), math.sin(a)
-        tongue(K, tail, [(c * 0.08, d * 0.07 - 0.02, 0.02), (c * 0.10, d * 0.08 - 0.05, 0.09), (c * 0.05, d * 0.05 - 0.06, 0.16), (c * 0.03, -0.03, 0.21 + 0.05 * (i % 3))], 0.032, core, 0.75)
+        tongue(K, tail, [(c * 0.08, d * 0.04 + 0.10, 0.06), (c * 0.11, d * 0.05 + 0.08, 0.16), (c * 0.07, d * 0.05 + 0.07, 0.25), (c * 0.04, 0.10, 0.32 + 0.05 * (i % 3))], 0.032, core, 0.75)
     for i in range(6):
         a = R.uniform(0, T)
         K.ball((math.cos(a) * R.uniform(0.14, 0.24), 0.04, R.uniform(0.18, 0.50)), R.uniform(0.007, 0.013), core, tail, (0.8, 0.8, 1.6), seg=12)
@@ -1253,9 +1255,9 @@ def wisp(K, look=0):
 
 # The dark that grows while you look at it. One eye, the size of a moon.
 def gloom(K, look=0):
-    dark = gouache(K, 'dark', '060416', '1c1546', '4c3ea0', 0.0, 1.1, '8c82f0', '04020e', rough=0.5, stroke=0.55, lay=(9.0, 9.0, 3.0), rim=0.6)
-    smoke = gouache(K, 'smoke', '08061a', '1e1650', '5a48b8', 0.0, 1.3, '9a8cff', '030210', rough=0.6, stroke=0.45, lay=(20.0, 20.0, 2.4), rim=0.55)
-    pale = gouache(K, 'nail', '6a60b8', 'c8c0ff', 'ffffff', 0.0, 1.0, 'ffffff', '1a1050', rough=0.35, stroke=0.05)
+    dark = gouache(K, 'dark', '010103', '08080f', '20222e', 0.0, 1.1, 'aebce0', '010103', rough=0.5, stroke=0.55, lay=(9.0, 9.0, 3.0), rim=0.6)
+    smoke = gouache(K, 'smoke', '010103', '0a0a12', '2c3040', 0.0, 1.3, 'c4d2f4', '010103', rough=0.6, stroke=0.45, lay=(20.0, 20.0, 2.4), rim=0.55)
+    pale = gouache(K, 'nail', '7a7a90', 'dcdcec', 'ffffff', 0.0, 1.0, 'ffffff', '14141c', rough=0.35, stroke=0.05)
     body = K.empty(K.root, (0, 0, 0.20))
     carve(K, body, [egg((0, 0.03, 0.40), (0.300, 0.265, 0.340)), egg((0, 0.05, 0.10), (0.340, 0.300, 0.230))], dark, melt=0.14, step=0.012, minus=[egg((0, -0.270, 0.430), (0.200, 0.14, 0.190))])
     R = random.Random(7)
@@ -1314,8 +1316,8 @@ def gloom(K, look=0):
 
 # It waited a thousand years to be a dragon and somebody spoke too soon. Iron scales, and the drought still molten under them.
 def iron_paint(K, hz, drop=0.0, tall=2.4):   # hz is how high the head hangs; the fire on it is brightest there. A body on the ground is not `tall`, and its head has to `drop`
-    iron = gouache(K, 'siron', '0a1220', '22384f', '5a7f9c', 0.0, tall, '9cc0d8', '03060e', rough=0.42, spec=0.5, stroke=0.30, rim=0.25, line=0.35)
-    steel = gouache(K, 'ssteel', '05080f', '121d2c', '34506a', 0.0, tall, '7a9cb8', '020408', rough=0.38, spec=0.5, stroke=0.30, rim=0.25, line=0.35)
+    iron = gouache(K, 'siron', '05070c', '10161f', '2b3642', 0.0, tall, '62707e', '020306', rough=0.42, spec=0.5, stroke=0.30, rim=0.25, line=0.35)
+    steel = gouache(K, 'ssteel', '030407', '090d13', '1a222b', 0.0, tall, '46525e', '010203', rough=0.38, spec=0.5, stroke=0.30, rim=0.25, line=0.35)
     belly = gouache(K, 'sbelly', '4a2a18', 'c08a48', 'ffe0a0', 0.083 * tall, 0.833 * tall, 'fff0c8', '1a0a08', rough=0.45)
     skull = gouache(K, 'sskull', '070c16', '1c2f44', '4f7590', hz - 0.7, hz + 0.9, 'a8d0e4', '03060c', rough=0.40, spec=0.5, stroke=0.40, rim=0.22, line=0.5)
     bone, gold = gouache(K, 'sbone', 'c08a58', 'fff0d0', 'ffffff', 1.0 - drop, 2.4 - drop, 'ffffff', '3a1810', rough=0.35, stroke=0.06), K.mat('gold', 'f0b23c', rough=0.28, metal=1.0)
@@ -1416,7 +1418,7 @@ def iron_head(K, at, paint, R, par=None, back=0.62, size=1.32):
         x = (i - 4) * 0.044
         tongue(K, head, [(x, -0.34, -0.23), (x * 1.1, -0.42, -0.14), (x + (0.02 if i % 2 else -0.02), -0.42, -0.06), (x, -0.40, 0.02 + 0.03 * (i % 2))], 0.038, melt, 0.7, belly=0.4, n=16, seg=10)
     for s in (-1, 1):
-        gaze(K, head, (s * 0.212, -0.300, 0.178), 0.098, s, skull, 'ffcf20', 'd84a04', 'fff0b8', 1.0, (s * -0.14, -0.06), 0.36, 0.55, 0.40, 1.6)
+        gaze(K, head, (s * 0.212, -0.300, 0.178), 0.106, s, skull, 'ffd83a', 'e04a04', 'fff6cc', 1.0, (s * -0.14, -0.06), 0.36, 0.55, 0.40, 2.6)
         for x, y, h in ((0.060, -0.735, 0.11), (0.150, -0.705, 0.25), (0.225, -0.60, 0.13), (0.268, -0.48, 0.15), (0.300, -0.36, 0.11), (0.318, -0.25, 0.09)):
             tongue(K, head, [(s * x, y + 0.02, 0.03), (s * x * 1.05, y - 0.015, -h * 0.45), (s * x * 0.95, y + 0.03, -h)], 0.036 if h < 0.2 else 0.050, bone, 0.85)
         for x, y, h in ((0.055, -0.665, 0.08), (0.130, -0.640, 0.17), (0.205, -0.54, 0.10), (0.232, -0.42, 0.12), (0.245, -0.30, 0.09)):
@@ -1429,12 +1431,24 @@ def iron_head(K, at, paint, R, par=None, back=0.62, size=1.32):
         swirl(K, head, (s * 0.415, -0.300, -0.075), (s * 0.75, -0.62, 0.0), 0.095, 0.026, gold, s, 1.5)
         for q in range(4):   # fins behind the jaw
             tongue(K, head, [(s * 0.36, -0.06, 0.08 - q * 0.075), (s * 0.50, 0.00, 0.12 - q * 0.105), (s * 0.60, 0.05, 0.13 - q * 0.140), (s * 0.74, 0.02, 0.20 - q * 0.185)], 0.066, (skull, fire)[q % 2], 0.35, belly=0.5)
-        # Two antlers that snapped off short, still glowing where they broke.
-        P = [(s * 0.17, 0.04, 0.32), (s * 0.24, 0.10, 0.52), (s * 0.31, 0.12, 0.70)]
-        carve(K, head, [limb(P[0], P[1], 0.080, 0.064), limb(P[1], P[2], 0.066, 0.060), limb((s * 0.245, 0.09, 0.50), (s * 0.38, 0.05, 0.60), 0.046, 0.034), limb((s * 0.38, 0.05, 0.60), (s * 0.415, 0.04, 0.72), 0.034, 0.010)], horn, melt=0.02, step=0.011, minus=[cut(egg((s * 0.335, 0.12, 0.765), (0.13, 0.13, 0.085)), 9, 3 + s)])
-        K.ball((s * 0.300, 0.118, 0.655), 0.046, melt, head, seg=20)
-        for i in range(4):
-            tongue(K, head, [(s * 0.302, 0.118, 0.66), (s * (0.30 + 0.02 * i), 0.10, 0.72), (s * (0.34 - 0.03 * i), 0.13, 0.78), (s * (0.31 + 0.03 * i), 0.15, 0.84 + 0.02 * i)], 0.022, fire, 0.7, n=14, seg=8)
+        # The antlers of the dragon he nearly was: grown tall, three tines to a side, the left one snapped off short and still glowing where it broke.
+        A = [(s * 0.17, 0.04, 0.32), (s * 0.27, 0.12, 0.54), (s * 0.44, 0.24, 0.74), (s * 0.52, 0.40, 1.00), (s * 0.42, 0.58, 1.26)]
+        whole = s > 0
+        n = 24 if whole else 15
+        stem = [spline(A, i / 24) for i in range(n + 1)]
+        parts = [limb(tuple(stem[i]), tuple(stem[i + 1]), 0.088 - 0.0030 * i, 0.088 - 0.0030 * (i + 1)) for i in range(n)]
+        for at, d, l in ((0.30, (0.62, -0.42, 0.42), 0.34), (0.52, (0.80, -0.10, 0.50), 0.36), (0.76, (0.72, 0.10, 0.72), 0.30)):
+            if at * 24 > n - 2:
+                continue
+            p, u = spline(A, at), Vector((s * d[0], d[1], d[2])).normalized()
+            q, e = p + u * l * 0.55, p + u * l + Vector((0, 0.03, 0.10))
+            parts += [limb(tuple(p), tuple(q), 0.056, 0.040), limb(tuple(q), tuple(e), 0.040, 0.010)]
+        end = stem[-1]
+        carve(K, head, parts, horn, melt=0.022, step=0.011, minus=[] if whole else [cut(egg(tuple(end + Vector((0, 0.02, 0.05))), (0.10, 0.10, 0.07)), 9, 3 + s)])
+        if not whole:
+            K.ball(tuple(end - Vector((0, 0.01, 0.03))), 0.044, melt, head, seg=20)
+            for i in range(5):
+                tongue(K, head, [tuple(end), tuple(end + Vector((0.02 * (i - 2), 0, 0.07))), tuple(end + Vector((-0.03 * (i - 2), 0.02, 0.14))), tuple(end + Vector((0.03 * (i - 2), 0.05, 0.20 + 0.03 * (i % 2))))], 0.026, fire, 0.7, n=14, seg=8)
         for z, r in ((0.375, 0.088), (0.425, 0.083)):
             K.turned([(r - 0.014, -0.013), (r + 0.006, 0), (r - 0.014, 0.013)], gold, head, (s * (0.17 + (z - 0.32) * 0.35), 0.04 + (z - 0.32) * 0.30, z), seg=30).rotation_euler = (-0.28, s * 0.33, 0)
     for j, (cnt, rad, y, l, w) in enumerate(((17, 0.36, -0.02, 0.32, 0.066), (15, 0.35, 0.12, 0.44, 0.080), (13, 0.30, 0.24, 0.54, 0.088))):   # the mane: fire in front, soot behind it

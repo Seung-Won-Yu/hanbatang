@@ -6,7 +6,7 @@ import {within} from './signs.js';
 // What each hero begins with. Grown up, each one holds its ground in its own way.
 export const SIGNATURE = {
   dokkaebi: {id: 'club', name: '도깨비 방망이', c: '#f3b52a', mate: 'might', line: '휘두를 때마다 금빛 불티가 튀어요', dmg: 5, every: 0.17, n: 1, size: 1, up: {dmg: 1.6, size: 0.13, rate: 0.1, burst: 0.2}, grown: {name: '금 나와라 뚝딱', line: '서 있어도 신명이 차고, 제자리에서 땅을 내리쳐요'}},
-  haetae: {id: 'scale', name: '돌비늘', c: '#2aa79b', mate: 'tonic', line: '가까운 적에게 비늘을 날려요. 들이받는 힘도 세져요', dmg: 20, every: 0.95, n: 2, size: 1, up: {dmg: 6.6, n: 0.5, rate: 0.1, burst: 0.2}, grown: {name: '돌이 된 해태', line: '멈춰 서면 둘레의 적이 돌로 굳고 비늘이 사방으로 나가요'}},
+  haetae: {id: 'scale', name: '돌비늘', c: '#2aa79b', mate: 'tonic', line: '가까운 적에게 비늘을 날려요. 들이받는 힘도 세져요', dmg: 20, every: 0.95, n: 2, size: 1, up: {dmg: 6.6, n: 0.5, rate: 0.1, burst: 0.2}, grown: {name: '돌이 된 해태', line: '서거나 힘껏 달리면 둘레가 돌로 굳었다 깨져요. 서면 비늘도 사방으로 나가요'}},
   rabbit: {id: 'ricecake', name: '찹쌀떡', c: '#cfd8e2', mate: 'twin', line: '사방으로 튀어요. 공중에서는 더 자주 튀어요', dmg: 7, every: 1.05, n: 6, size: 1, up: {dmg: 2, n: 1, rate: 0.1, burst: 0.2}, grown: {name: '떡비', line: '달에서 떡이 쏟아져 적들 머리 위로 떨어져요'}},
   sangmo: {id: 'streamer', name: '상모 띠', c: '#f0c050', mate: 'yard', line: '닿은 적은 붙들려 때리지 못해요. 원을 닫으면 조여요', dmg: 10.5, every: 0.3, n: 1, size: 1, up: {dmg: 3.2, size: 0.16, burst: 0.25}, grown: {name: '열두 발 상모', line: '제자리에서도 띠가 스스로 돌아 원을 닫아요'}},
   fox: {id: 'bead', name: '여우 구슬', c: '#7fd6ff', mate: 'letters', line: '구슬이 귀신 사이를 오가요. 홀린 귀신도 세져요', dmg: 10, every: 0.9, n: 1, size: 1, up: {dmg: 3.2, n: 0.5, size: 0.12, burst: 0.2}, grown: {name: '아홉 구슬', line: '가만히 서서 꼬리만 흔들어도 둘레의 귀신이 홀려요'}},
@@ -33,7 +33,8 @@ function fire(run, a) {
   const h = run.hero, {roll, stat} = run, size = a.size * stat.size * run.wide, {dmg} = a, base = {x: h.x, y: h.y, dmg, src: a.id};
   const target = closest(run, h.x, h.y, 420), aim = target ? Math.atan2(target.y - h.y, target.x - h.x) : h.face;
   switch (a.id) {
-    case 'club': for (let i = 0; i < count(run, a); i++) shoot(run, {...base, kind: 'spark', a: (h.v > 40 ? h.face + Math.PI : roll() * 6.28) + roll.range(-0.42, 0.42), v: roll.range(190, 270), life: 0.5, r: 14 * size, pierce: 2, push: 60}); return true;
+    // Two in three fly off behind him as he runs, the third goes for whoever is nearest. Before the first card they all do, and further: a beginner would never hit a thing.
+    case 'club': for (let i = 0, n = count(run, a); i < n; i++) shoot(run, {...base, kind: 'spark', a: (target && ((a.nth = (a.nth || 0) + 1) % 3 === 0 || run.level < 2) ? aim : h.v > 40 ? h.face + Math.PI : roll() * 6.28) + roll.range(-0.42, 0.42), v: roll.range(190, 270), life: run.level < 2 ? 0.8 : 0.5, r: 14 * size, pierce: 2, push: 60}); return true;
     case 'scale': if (!target) return false; { const calm = a.big && h.v < 60, n = count(run, a) * (calm ? 3 : 1); for (let i = 0; i < n; i++) shoot(run, {...base, kind: 'chip', a: calm ? aim + i / n * 6.283 : aim + (i - (n - 1) / 2) * 0.17, v: 470, life: 0.9, r: 11 * size, pierce: a.big || h.v > 60 ? 3 : 1, chill: 1}); } return true;
     case 'ricecake': {
       const n = count(run, a), o = roll() * 6.28;

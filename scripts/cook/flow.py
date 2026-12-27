@@ -476,7 +476,7 @@ def ring():
     # The syrup is the same amber from edge to edge, so puddles that meet become one puddle.
     m4 = noise(114, 9, 4); d = .74 + .52 * (lip - .5) - R + (m2 - .5) * .08; ins = step(-.012, .012, d); flow_ = clamp((m1 - .5) * 1.5 + (m4 - .5) * .7 + .5)
     glint = np.exp(-(((X + .30) / .20) ** 2 + ((Y + .36) / .045) ** 2) * (1.2 + m2)) + .7 * np.exp(-(((X - .22) / .10) ** 2 + ((Y + .27) / .030) ** 2)) + step(.52, .74, m2) * step(.45, .70, m4) * .30
-    out.append(np.dstack([ramp(flow_, [(0, '#6e3408'), (.45, '#94500e'), (.8, '#b8721c'), (1, '#d89838')]) * ins[..., None] * .90 + rgb('#fff0c0') * (glint * step(.02, .14, d) * .55)[..., None], clamp(ins * .90)]).astype(np.float32))
+    out.append(np.dstack([ramp(flow_, [(0, '#a85808'), (.45, '#d07c10'), (.8, '#eea028'), (1, '#ffc860')]) * ins[..., None] * .80 + rgb('#fff0c0') * (glint * step(.02, .14, d) * .75 + np.exp(-((d - .035) / .022) ** 2) * .22)[..., None], clamp(ins * .74)]).astype(np.float32))
     d = .74 + .50 * (lip - .5) - R + (m3 - .5) * .24; ins = step(-.02, .03, d); vein = step(.10, .0, np.abs(m2 - .5)) * step(0, .2, d)
     out.append(np.dstack([rgb('#2a0416') * (ins * .72)[..., None] + rgb('#ff1f48') * (np.exp(-(d / .030) ** 2) * .95 + vein * .60 + np.exp(-(d / .12) ** 2) * .25)[..., None] + rgb('#ffd6dd') * (np.exp(-(d / .010) ** 2) * .6)[..., None], clamp(ins * .72)]).astype(np.float32))
     e = .86 - np.abs(Y); inn = step(-.02, .03, e); lead = np.exp(-((X - .90) / .05) ** 2)   # what fills the lane, with a bright front

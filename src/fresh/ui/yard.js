@@ -33,6 +33,9 @@ export function openYard(art, menu, sheet, cut, {open}) {
       <div class="row3"><button class="tile" data-do="ledger"><img src="${icon('book')}" alt="">장부<em hidden></em></button><button class="go" data-do="go"></button><button class="tile" data-do="hoard">${cut('jar', 40)}보물<em hidden></em></button></div>
     </section>`;
   let asked = {}, chosen = null, saved = null;
+  // Whoever is still locked steps up as a shape against the light, in the place of the one you had: the name under the mat is always whoever stands on it.
+  const shade = Object.assign(document.createElement('div'), {className: 'star shade', innerHTML: '<img alt="">'});
+  $('.set', menu).append(shade);
   menu.onclick = e => {
     const lamp = e.target.closest('.lamp'), star = e.target.closest('.star'), b = e.target.closest('button');
     if (lamp) { lamp.classList.remove('hit'); void lamp.offsetWidth; lamp.classList.add('hit'); asked.ring?.(); }
@@ -46,17 +49,19 @@ export function openYard(art, menu, sheet, cut, {open}) {
   // Someone still in the dark: who it might be is not told, only what brings them out.
   function locked(id) {
     const l = LEDGER.find(l => l.kind === 'hero' && l.id === id), box = $('.label', menu);
-    box.innerHTML = `<h2>${brush(l ? HEROES[id].kin : '누구일까요')}</h2><p class="hush">${l ? `${l.say} <b>${done(saved.book, l)}/${l.need}</b>` : `${MET[id]}에 다가가 보세요`}</p>`;
-    clearTimeout(locked.t); locked.t = setTimeout(() => { if (!menu.hidden && saved.hero === chosen) tell(); }, 3200);
+    box.innerHTML = `<h2>${brush(l ? HEROES[id].kin : '그림자')}</h2><p class="hush">${l ? `${l.say} <b>${done(saved.book, l)}/${l.need}</b>` : `${MET[id]}에 다가가 보세요`}</p>`;
+    shade.firstChild.src = standing(id); menu.classList.add('peek'); $('.row3 .go', menu).disabled = true;
+    clearTimeout(locked.t); locked.t = setTimeout(() => { back(); if (!menu.hidden && saved.hero === chosen) tell(); }, 2600);
   }
+  const back = () => { menu.classList.remove('peek'); $('.row3 .go', menu).disabled = false; };
   const tell = () => { const h = HEROES[chosen]; $('.label', menu).innerHTML = `<h2>${brush(h.name)}<small>${h.kin}</small></h2><p class="short">${h.short}</p><p class="long">${h.line}</p>${stats(chosen, saved.most[chosen])}`; };
   // `kept` is a night put away half way: whose, where, how far in. save.pass is how many times the mountains have been crossed, each time by a harder way.
   function front(save, on, kept) {
     const id = save.hero, here = TROUPE.filter(k => isOpen(save.book, 'hero', k)), at = here.indexOf(id), fresh = chosen !== id || saved !== save;
     asked = on; chosen = id; saved = save;
-    clearTimeout(locked.t);
+    clearTimeout(locked.t); back();
     menu.hidden = false;
-    menu.classList.remove('leave');
+    menu.classList.remove('leave'); menu.inert = false;
     $('meta[name=theme-color]').content = '#1b4552';
     $('.moon', menu).style.setProperty('--halo', save.pass);
     for (const k of TROUPE) { const el = $(`[data-star=${k}]`, menu), i = here.indexOf(k), n = (i - at + here.length) % here.length; el.hidden = i < 0; if (i < 0) continue; el.dataset.spot = n === 0 ? 'lead' : n === 1 ? 'right' : n === here.length - 1 ? 'left' : ['far', 'far2', 'far3'][n - 2]; const img = $('img', el); if (!img.src) img.src = standing(k); }
@@ -72,7 +77,7 @@ export function openYard(art, menu, sheet, cut, {open}) {
     for (const [what, n] of [['ledger', save.news.ledger], ['hoard', save.news.hoard]]) { const el = $(`[data-do=${what}] em`, menu); el.hidden = !n; el.textContent = n; }
   }
   const stats = (id, most) => `<dl class="facts"><div><dt>기운</dt><dd><b>${HEROES[id].hp}</b></dd></div><div><dt>빠르기</dt><dd><b>${Math.round(HEROES[id].speed * 100)}%</b></dd></div><div><dt>첫 무기</dt><dd><img src="${icon(FIRST[id][0])}" alt=""><b>${FIRST[id][1]}</b></dd></div><div><dt>잘 맞는 갈래</dt><dd>${mark(HEROES[id].way)}</dd></div><div><dt>가장 많이 잡은 판</dt><dd><b>${most ? won(most) + '마리' : '아직'}</b></dd></div></dl>`;
-  const leave = () => menu.classList.add('leave');
+  const leave = () => { clearTimeout(locked.t); back(); menu.classList.add('leave'); menu.inert = true; };
 
   const shut = '<button class="go" data-i="x">닫기</button>';
   function about(save, close) { const id = save.hero, h = HEROES[id]; open('list about', `<h2>${brush(h.name)}<span>${h.kin}</span></h2><div class="moves"><figure><canvas></canvas><figcaption>달릴 때</figcaption></figure><figure><canvas></canvas><figcaption>다 커서 서 있을 때</figcaption></figure></div>
@@ -106,10 +111,11 @@ export function openYard(art, menu, sheet, cut, {open}) {
   }
   // The three nearest are drawn large, because one of them is what tonight could be for.
   function ledger(save, close) {
-    const {book} = save, near = nearest(book), top = near.slice(0, 3), open_ = LEDGER.filter(l => book.open[keyOf(l)]), rest = near.slice(3);
+    const {book} = save, all = nearest(book), full = l => done(book, l) >= l.need, due = all.filter(full), near = all.filter(l => !full(l)), top = near.slice(0, 3), open_ = LEDGER.filter(l => book.open[keyOf(l)]), rest = near.slice(3);
     const picture = l => `<span class="pic ${l.kind}"><img src="${pictureOf(l)}" alt=""></span>`;
     open('list ledger', `<h2>${brush('장부')}<span>${LEDGER.length}줄 가운데 ${open_.length}줄을 채웠어요</span></h2>
-      ${top.length ? `<h3>가장 가까운 과제</h3><div class="rows">${top.map(l => `<div class="row task">${picture(l)}<span class="txt"><small>${KIND[l.kind]} ${nameOf(l)}</small><strong>${l.say}</strong><i class="fillup"><u style="width:${pct(done(book, l) / l.need)}"></u></i></span><b class="price">${won(done(book, l))}<small>/${won(l.need)}</small></b></div>`).join('')}</div>` : '<p class="foot">장부를 다 채웠어요. 이제 고개를 넘을 차례예요.</p>'}
+      ${top.length ? `<h3>가장 가까운 과제</h3><div class="rows">${top.map(l => `<div class="row task">${picture(l)}<span class="txt"><small>${KIND[l.kind]} ${nameOf(l)}</small><strong>${l.say}</strong><i class="fillup"><u style="width:${pct(done(book, l) / l.need)}"></u></i></span><b class="price">${won(done(book, l))}<small>/${won(l.need)}</small></b></div>`).join('')}</div>` : due.length ? '' : '<p class="foot">장부를 다 채웠어요. 이제 고개를 넘을 차례예요.</p>'}
+      ${due.length ? `<h3>채워 둔 과제<small>다음 판에 셋까지 열려요</small></h3><ul class="lines filled">${due.map(l => `<li><img src="${pictureOf(l)}" alt=""><b>${nameOf(l)}</b><span>${l.say}</span></li>`).join('')}</ul>` : ''}
       ${rest.length ? `<h3>남은 과제</h3><ul class="lines">${rest.map(l => `<li><b>${l.say}</b><span>${nameOf(l)}</span><em>${won(done(book, l))}/${won(l.need)}</em></li>`).join('')}</ul>` : ''}
       ${open_.length ? `<h3>채운 과제</h3><ul class="lines filled">${open_.map(l => `<li><img src="${pictureOf(l)}" alt=""><b>${nameOf(l)}</b><span>${l.say}</span></li>`).join('')}</ul>` : ''}
       <h3>길에서 만나는 이</h3><ul class="lines">${Object.entries(MET).map(([id, say]) => `<li>${isOpen(book, 'hero', id) ? `<b>${HEROES[id].kin} ${HEROES[id].name}</b><span>함께 놀고 있어요</span>` : `<b>?</b><span>${say}</span>`}</li>`).join('')}</ul>${shut}`, close);

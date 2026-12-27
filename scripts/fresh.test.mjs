@@ -4,23 +4,25 @@ import {existsSync, readFileSync} from 'node:fs';
 import {Worker} from 'node:worker_threads';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {boxPrice, called, choose, closest, deal, FOES, hatch, hurt, near, seen, NIGHT, newRun, offers, OPENS, RUN, step, sweep, tune, wound, waiting} from '../src/fresh/rules/run.js';
+import {affords, askPrice, boxPrice, called, choose, closest, deal, FOES, hatch, hurt, near, seen, NIGHT, newRun, offers, OPENS, RUN, step, sweep, tune, wound, waiting} from '../src/fresh/rules/run.js';
 import {raise} from '../src/fresh/rules/land.js';
 import {CHIEFS, STAR, TOWNS, ZONES} from '../src/fresh/rules/towns.js';
-import {foretell, ROOM} from '../src/fresh/rules/signs.js';
+import {foretell, ROOM, within} from '../src/fresh/rules/signs.js';
 import {again as rouse, left, summon} from '../src/fresh/rules/lords.js';
-import {inscribe, leap, readOut} from '../src/fresh/rules/hero.js';
+import {inscribe, leap, readOut, shielded, stoneyard} from '../src/fresh/rules/hero.js';
 import {accept} from '../src/fresh/rules/cards.js';
-import {chief} from '../src/fresh/rules/chiefs.js';
+import {chief, chiefHp, chills, mourners} from '../src/fresh/rules/chiefs.js';
 import {bite, blow, edge as brink, limit, spawner, stepFoes, toughness} from '../src/fresh/rules/foes.js';
 import {arrive} from '../src/fresh/rules/road.js';
+import {stepLinks} from '../src/fresh/rules/chain.js';
 import {TALS, wear} from '../src/fresh/rules/masks.js';
 import {about as told, freeze, thaw} from '../src/fresh/rules/keep.js';
 import {done, emptyBook, inherit, isOpen, keyOf, LEDGER, known, MET, nearest, settle, terms} from '../src/fresh/rules/ledger.js';
-import {ARMS, awe, brace, BURST, credit, FIRST, links, mending, MOST, NAMES, NEXT, RELICS, rest, RIPE, SKILLS, ward, VOWS, WAYS} from '../src/fresh/rules/goods.js';
+import {ARMS, awe, brace, BURST, credit, FIRST, FOLDS, links, mending, MOST, NAMES, NEXT, onward, RELICS, rest, RIPE, SKILLS, ward, VOWS, WAYS} from '../src/fresh/rules/goods.js';
 import {HEROES} from '../src/fresh/rules/heroes.js';
 import {ease} from '../src/fresh/ease.js';
 import {edge} from '../src/fresh/ui/edge.js';
+import {ripe, turns} from '../src/fresh/ui/turns.js';
 import {load, save} from '../src/fresh/save.js';
 import {fit, follow, lens, settle as centre, Y} from '../src/fresh/view/lens.js';
 import {play} from './fresh-bots.mjs';
@@ -87,9 +89,81 @@ test('a charging haetae turns shots away and wears down, and a slow one is hit',
     step(run, v ? {x: 1, y: 0} : still);
     return {lost: hp - h.hp, worn: body - h.body, back: run.shots.some(s => s.src === 'shard'), left: run.signs.length};
   };
+  const flat = meet(RUN * 0.98); assert.ok(flat.lost <= 0 && flat.back, 'a run flat out is enough');
   const fast = meet(420), slow = meet(0);
   assert.ok(fast.lost <= 0 && fast.worn > 0.03 && fast.back && !fast.left, JSON.stringify(fast));
   assert.ok(slow.lost > 5 && !slow.back, JSON.stringify(slow));
+});
+test('only a haetae is shielded: young when he runs flat out, grown up when he stands as well', () => {
+  const by = (hero, v, big, body = 1) => { const run = newRun({hero, seed: 8}); run.hero.v = v; run.hero.body = body; run.arms[0].big = big; return shielded(run); };
+  for (const hero of Object.keys(HEROES)) for (const big of [false, true]) for (const v of [0, 100, RUN, 420]) assert.equal(by(hero, v, big), hero === 'haetae' && (v >= RUN || big && v < 60), `${hero} ${big} ${v}`);
+  assert.equal(by('haetae', 420, true, 0.46), false, 'worn down');
+});
+test('running, the grown haetae breaks what he has left behind him, and nobody is turned again at once', () => {
+  const at = (d, v) => { const run = grown('haetae', 0), h = run.hero, sig = run.arms[0], far = stoneyard(run) * d; h.body = 1; const all = [-8, 0, 8].map(y => hatch(run, 'crowd', h.x - far, h.y + y, {hp: 1e6})); for (const f of all) f.stone = 1; h.vx = v; h.v = v; h.safe = 9; h.sinceLand = 9; sig.hold = 0.001; const hp = all[1].hp; step(run, v ? {x: 1, y: 0} : still); return hp - all[1].hp; };
+  assert.ok(at(1.4, RUN) > 0); assert.ok(at(1.4, 0) <= 0); assert.ok(at(0.8, 0) > 0); assert.ok(at(2.2, RUN) <= 0);
+  const turned = stone => { const run = grown('haetae', 0), h = run.hero; const f = hatch(run, 'crowd', h.x + 60, h.y, {hp: 1e6}); f.stone = stone; h.vx = h.v = RUN; h.safe = 9; h.sinceLand = 9; run.arms[0].hold = 9; step(run, {x: 1, y: 0}); return f.stone > 1; };
+  assert.equal(turned(-0.3), false); assert.equal(turned(-0.7), true);
+});
+test('a haetae of full size still turns whoever he runs into on the flat, and grown up he breaks them without standing still', () => {
+  const run1 = (big, speed = 1) => {
+    const run = newRun({hero: 'haetae', seed: 8}), h = run.hero, sig = run.arms[0]; clear(run); run.spawn = 99; run.waves = 99; run.greet = 9; sig.cd = 1e9; sig.big = big; h.x = h.y = 2600; let rams = 0, breaks = 0, turned = 0, safe = 0;
+    for (let i = 0; i < 240; i++) {
+      run.menu = null; run.queue.length = 0; run.spawn = 99; h.body = 1; h.hp = 99; h.safe = 0; h.x = 2600; h.y = 2600; h.air = false; h.z = run.land.height(h.x, h.y); h.vx = RUN * run.stat.speed * speed; h.vy = 0; h.sinceLand = 9; sig.cd = 1e9;
+      if (i % 20 === 0) { run.foes.length = 0; for (let k = 0; k < 6; k++) hatch(run, 'crowd', h.x + 24 + k * 9, h.y + (k - 3) * 12, {hid: false, hp: 1e6}); }
+      step(run, {x: Math.min(1, speed), y: 0}); safe = Math.max(safe, h.safe); rams += run.foes.filter(f => f.ram > run.t).length; turned = Math.max(turned, run.foes.filter(f => f.stone > 0).length); breaks += run.events.filter(e => e.t === 'shatter').length; run.events.length = 0;
+    }
+    return {rams, turned, breaks, safe};
+  };
+  const young = run1(false), old = run1(true), slow = run1(true, 0.6), quick = run1(false, 1.4);
+  assert.ok(young.rams > 0 && young.turned > 0 && !young.breaks, JSON.stringify(young)); assert.ok(old.turned > 2 && old.breaks > 0, JSON.stringify(old)); assert.ok(!slow.breaks && !slow.rams, JSON.stringify(slow));
+  assert.ok(young.safe <= 0 && quick.safe > 0.2, 'only faster than that does it keep him safe');
+});
+test('what lies in the gate, and red ground that is still to come, are kept with the run', () => {
+  const run = newRun({hero: 'fox', seed: 12}); run.t = 330; run.way2 = run.land.open(2600, 2600); run.spots.push(run.way2); run.hero.x = 2600; run.hero.y = 2660;
+  const look = r => { r.queue.length = 0; r.menu = null; r.queue.push({kind: 'road', place: r.way2}); step(r, still); assert.equal(r.menu?.kind, 'road'); return r.menu.options.map(o => o.id); }, again = r => thaw(JSON.parse(JSON.stringify(freeze(r))));
+  const three = look(run); choose(run, -1); let back = again(run); back.clock += 3; assert.deepEqual(look(back), three);
+  // Put away with the paper still open, and turned round from only afterwards: the same again.
+  back = again(back); assert.deepEqual(back.queue[0].options.map(o => o.id), three); step(back, still); choose(back, -1); back = again(back); assert.deepEqual(look(back), three);
+  const red = newRun({hero: 'fox', seed: 12}); red.greet = 7; red.waves = 2; red.t = 61.99; clear(red); step(red, still); step(red, still); assert.equal(red.rush?.left, 2);
+  // What was put away stays as it was, however far the night has gone on since.
+  const away = freeze(red); red.rush.left = 0; assert.equal(away.rush.left, 2); const torn = thaw({...away, rush: {...away.rush, left: 0}}); for (let i = 0; i < 300; i++) { clear(torn); torn.hero.hp = 99; step(torn, still); } assert.equal(torn.rush, null); red.rush.left = 2;
+  const open = again(red); let roads = 0; for (let i = 0; i < 300; i++) { clear(open); open.hero.hp = 99; const n = open.signs.length; step(open, still); if (open.signs.length > n) roads++; } assert.equal(roads, 2);
+});
+test('a name waits for a warning, a warning for nobody, and a word that is out of date is never said', () => {
+  let t = 0, due = [], shown = '', name = ''; const go = ms => { const end = t + ms; for (;;) { due.sort((a, b) => a.at - b.at); if (!due.length || due[0].at > end) break; const d = due.shift(); t = d.at; d.f(); } t = end; };
+  const {cry, warn, say, hush, cover} = turns({clear: () => { name = ''; }, word: v => { shown = v; }, now: () => t, later: (f, ms) => { const d = {f, at: t + ms}; due.push(d); return d; }, drop: d => { due = due.filter(x => x !== d); }});
+  const up = (n, loud) => cry(() => { name = n; }, 2700, loud);
+  say('a'); assert.equal(shown, 'a'); up('place'); assert.deepEqual([name, shown], ['place', '']); say('b'); say('c'); assert.equal(shown, ''); go(2700); assert.deepEqual([name, shown], ['', 'c']); go(3000); assert.equal(shown, '');
+  up('place'); say('old'); warn('fire'); assert.deepEqual([name, shown], ['', 'fire']); up('leader'); say('later'); assert.deepEqual([name, shown], ['', 'fire']); go(1800); assert.deepEqual([name, shown], ['leader', '']); go(2700); assert.deepEqual([name, shown], ['', 'later']); go(9000); up('x'); go(2700); assert.equal(shown, '');
+  warn('fire'); up('won', true); assert.deepEqual([name, shown], ['won', '']); warn('fire'); up('place'); say('z'); hush(); assert.deepEqual([name, shown, due.length], ['', '', 0], 'nothing is left to come');
+  // Hushed with something of each kind still waiting: what comes next brings none of it back.
+  for (const wait of [() => { up('n'); say('old'); }, () => { warn('fire'); up('old'); }, () => { warn('fire'); say('old'); }, () => { cover(true); warn('old'); up('old'); say('old'); }]) {
+    wait(); hush(); cover(false); assert.deepEqual([name, shown, due.length], ['', '', 0]); up('new'); go(2700); assert.deepEqual([name, shown], ['', '']); hush();
+  }
+  up('place'); say('old'); warn('fire'); go(3100); assert.deepEqual([name, shown], ['', ''], 'what a warning pushed aside is out of date'); hush();
+  say('a'); go(2000); say('b'); go(2000); assert.equal(shown, 'b', 'each word has its own three seconds'); hush();
+  warn('one'); go(1000); warn('two'); go(1000); up('place'); assert.deepEqual([name, shown], ['', 'two']); go(800); assert.equal(name, 'place'); hush();
+});
+test('a chain that catches behind a paper is told when the paper has gone, once, and before the village it led to', () => {
+  const run = {menu: {}, events: [{t: 'coin'}, {t: 'burst', fold: 1}, {t: 'gold'}]}, kinds = () => ripe(run).map(e => e.t);
+  assert.deepEqual(kinds(), ['coin', 'gold']); assert.deepEqual(kinds(), []); run.events.push({t: 'town'}); run.menu = null; assert.deepEqual(kinds(), ['burst', 'town']); assert.deepEqual(kinds(), []); assert.equal(run.events.length, 0);
+});
+test('what a paper covered is said from its start once the paper has gone', () => {
+  let t = 0, due = [], shown = '', name = ''; const go = ms => { const end = t + ms; for (;;) { due.sort((a, b) => a.at - b.at); if (!due.length || due[0].at > end) break; const d = due.shift(); t = d.at; d.f(); } t = end; };
+  const {cry, warn, say, hush, cover} = turns({clear: () => { name = ''; }, word: v => { shown = v; }, now: () => t, later: (f, ms) => { const d = {f, at: t + ms}; due.push(d); return d; }, drop: d => { due = due.filter(x => x !== d); }});
+  const up = (n, loud) => cry(() => { name = n; }, 1900, loud), paper = (ms, f = () => {}) => { cover(true); assert.deepEqual([name, shown, due.length], ['', '', 0]); f(); go(ms); assert.deepEqual([name, shown], ['', '']); cover(false); };
+  up('burst', true); paper(60000); assert.equal(name, 'burst'); go(1800); assert.equal(name, 'burst'); go(100); assert.equal(name, '');
+  up('burst', true); go(1500); paper(500); assert.equal(name, '', 'what had been read is not said twice');
+  warn('fire'); paper(5000); assert.equal(shown, 'fire'); up('place'); assert.equal(name, ''); go(1800); assert.equal(name, 'place'); hush();
+  // What came after a warning outlives it, whether the paper fell on it waiting or it came under the paper.
+  warn('fire'); say('mask'); go(500); paper(5000); assert.equal(shown, 'fire'); go(1800); assert.equal(shown, 'mask'); hush();
+  paper(10, () => { say('old'); warn('fire'); say('mask'); }); assert.equal(shown, 'fire'); go(1800); assert.equal(shown, 'mask'); hush();
+  // A chain that caught in the gate is named first, and then the village.
+  hush(); up('burst', true); up('place'); assert.equal(name, 'burst'); go(1900); assert.equal(name, 'place'); up('leader'); assert.equal(name, 'leader'); up('lord', true); up('won', true); assert.equal(name, 'won'); hush();
+  say('a'); paper(5000); assert.equal(shown, 'a'); hush(); say('a'); go(2500); paper(10); assert.equal(shown, ''); hush();
+  paper(10, () => { up('burst', true); up('leader'); say('x'); }); assert.equal(name, 'burst'); go(1900); assert.deepEqual([name, shown], ['', 'x']); hush();
+  paper(10, () => { up('burst', true); warn('fire'); }); assert.deepEqual([name, shown], ['', 'fire']); go(1800); assert.equal(name, 'burst'); hush();
 });
 test('water falls where the patch filled, and nowhere else', () => {
   const land = (dx, kind = 'dokkaebi') => {
@@ -184,10 +258,46 @@ test('a share of every chain goes the hero\'s own way, half of it once the first
   assert.equal(newRun({hero: 'fox', seed: 1}).chain.kinds.length, 0, 'nothing chains before the first treasure that does');
 });
 
-test('what a chain holds past its limit takes more along and leaves nothing owing', () => {
-  const run = has({bolt: 9, rope: 9, thorn: 9, tteok: 9, coins: 9, rocket: 9});
-  assert.equal(run.chain.all, MOST); assert.ok(run.chain.extra > 0.2 && run.chain.extra <= 1);
-  assert.equal(has({bolt: 2}).chain.extra, 0);
+test('a chain that is full goes on to double and then to treble, and says so once each', () => {
+  const folds = [[{bolt: 2}, 0], [{bolt: 12}, 1], [{bolt: 12, rope: 12}, 1], [{bolt: 14, rope: 14, thorn: 14}, 2], [{bolt: 24, rope: 24, thorn: 24}, 3], [{bolt: 60, rope: 60, thorn: 60}, 3]];
+  for (const [relics, fold] of folds) { const run = has(relics); assert.equal(run.chain.fold, fold, JSON.stringify(relics)); assert.ok(run.chain.all <= MOST); }
+  const run = newRun({hero: 'dokkaebi', seed: 3}), said = () => { tune(run); const n = run.events.filter(e => e.t === 'burst').map(e => e.fold); run.events.length = 0; return n; };
+  run.clock = 200; run.relics = {bolt: 12}; assert.deepEqual(said(), [1]); assert.deepEqual(said(), []);
+  run.relics = {bolt: 14, rope: 14, thorn: 14}; assert.deepEqual(said(), [2]);
+  run.relics = {bolt: 24, rope: 24, thorn: 24}; assert.deepEqual(said(), [3]); assert.deepEqual(said(), []); assert.equal(run.burst, 200);
+  assert.equal(onward(MOST - 0.1), 0); about(onward((MOST + FOLDS[0]) / 2), 0.5); about(onward(FOLDS[0]), 0); assert.equal(onward(FOLDS[1]), 1);
+});
+
+test('each time the chain doubles it takes that many more along, and they owe nothing', () => {
+  // One link falls due beside forty of them, `gap` apart. Who goes with it, and how many of those start a link of their own?
+  const took = (id, fold, gap = 4) => {
+    const run = has({rope: 1}, newRun({hero: 'haetae', seed: 12})), h = run.hero;
+    run.foes.length = 0; run.arms[0].cd = 99; run.spawn = 99; run.chain.fold = fold;
+    for (let i = 0; i < 40; i++) hatch(run, 'crowd', h.x + 90 + i % 8 * gap, h.y + (i >> 3) * gap, {hid: false});
+    step(run, still);
+    const was = run.tally.kills;
+    run.due[id].from.push({x: h.x + 90, y: h.y}); run.due[id].wait = 0; run.chain.kinds = [{id, v: 1}]; run.chain.all = 1;
+    stepLinks(run, 1 / 60); run.due[id].wait = 99;
+    for (let i = 0; i < 40; i++) stepLinks(run, 1 / 60);
+    assert.ok(!run.foes.some(f => !f.dead && (f.tied || f.spent)), `${id} leaves nobody marked`);
+    return [run.tally.kills - was, run.due[id].from.length];
+  };
+  for (const id of ['haetae', 'reaper', 'rope']) {
+    const [one, two, three] = [1, 2, 3].map(fold => took(id, fold));
+    assert.ok(one[0] >= 1, id); assert.deepEqual([two[0], three[0]], [one[0] * 2, one[0] * 3], `${id} took ${one[0]}, ${two[0]}, ${three[0]}`);
+    assert.deepEqual([two[1], three[1]], [one[1], one[1]], `${id}: the ones on top start nothing`);
+  }
+});
+test('each time the chain doubles it reaches further, and they come from two more sides', () => {
+  const reach = fold => {
+    const run = has({rope: 1}, newRun({hero: 'dokkaebi', seed: 12})), h = run.hero;
+    run.foes.length = 0; run.spawn = 99; hatch(run, 'crowd', h.x + 90, h.y, {hid: false}); step(run, still);
+    run.fuses.length = 0; run.chain.fold = fold; run.chain.kinds = [{id: 'dokkaebi', v: 1}]; run.due.dokkaebi.from.push({x: h.x, y: h.y}); run.due.dokkaebi.wait = 0;
+    stepLinks(run, 1 / 60); return run.fuses[0].r;
+  };
+  const near = reach(1); about(reach(2) / near, 1.25); about(reach(3) / near, 1.5);
+  const sides = fold => { const run = newRun({hero: 'dokkaebi', seed: 7}); run.hero.x = run.hero.y = 2600; run.foes.length = 0; run.waves = 99; run.surge = 1; run.chain.fold = fold; run.spawn = 0; spawner(run, 1 / 60); return new Set(run.foes.map(f => f.pack)).size; };
+  assert.deepEqual([0, 1, 2, 3].map(sides), [3, 3, 5, 7]);
 });
 
 test('leaders are only struck by a chain, never carried off', () => {
@@ -575,16 +685,66 @@ test('the mortar pounds one treasure into another as rare', () => {
   choose(run, run.menu.options.indexOf(o));
   assert.ok(!run.relics.straw && run.relics[o.to] === 1 && run.relics.flint === 2);
   assert.equal(run.menu?.kind, 'box', 'and shows what came out');
+  // The paper compares with the chain as it stood while the one that went in still counted.
+  const full = has({rope: 13, thorn: 13, bolt: 13}, newRun({hero: 'dokkaebi', seed: 5})), {sum, all, fold} = full.chain;
+  full.menu = {kind: 'mortar', place: {}, options: [{id: 'rope', to: 'straw'}]}; choose(full, 0);
+  assert.deepEqual(full.menu.was, {sum, all, fold}); assert.ok(full.chain.sum < sum);
 });
 
 test('the grave wakes its owner, who leaves fine treasure behind', () => {
-  const run = newRun({hero: 'dokkaebi', seed: 7}), p = run.land.places.find(q => q.kind === 'grave');
+  const run = newRun({hero: 'dokkaebi', seed: 7}); run.t = 100; run.called = 1; const p = run.land.places.find(q => q.kind === 'grave');
   beside(run, p);
   for (let i = 0; i < 240 && !p.used; i++) { run.hero.hp = 1e4; if (run.menu) choose(run, 0); step(run, still); }
   const owner = run.foes.find(f => f.grave);
   assert.ok(owner && run.foes.length > 30);
   hurt(run, owner, 1e7);
   assert.ok(run.treats.some(t => t.kind === 'fine'));
+});
+test('a grave touched in the first breath of the first night does not wake what the second minute brings', () => {
+  const open = t => {
+    const run = newRun({hero: 'dokkaebi', seed: 7}); run.t = t; run.greet = 9;
+    beside(run, run.land.places.find(q => q.kind === 'grave'));
+    for (let i = 0; i < 240 && !run.foes.some(f => f.grave); i++) { run.hero.hp = 1e4; if (run.menu) choose(run, 0); step(run, still); }
+    return run.foes.find(f => f.grave).max;
+  };
+  assert.ok(open(5) < open(79) * 0.6);
+  // In a later village, or once the first leader has been, it is itself whenever it is woken.
+  const run = newRun({hero: 'dokkaebi', seed: 7}); run.t = 5;
+  const young = [mourners(run), chiefHp(run)]; run.called = 1; const grown = [mourners(run), chiefHp(run)];
+  assert.ok(young[0] >= 5 && young[0] < 12 && grown[0] === 30 && young[1] < grown[1] * 0.55);
+  // Whoever has crossed the mountains has met one, and a well makes the young one harder as it makes the rest.
+  const again = newRun({hero: 'dokkaebi', seed: 7}); again.t = 5; again.pass = 1; assert.equal(mourners(again), 30);
+  again.pass = 0; const plain = chiefHp(again); again.curse = 1; assert.ok(Math.abs(chiefHp(again) / plain - 1.25) < 1e-9);
+});
+test('the first village shows red ground twice, for little, before its first leader shows it in earnest', () => {
+  const run = newRun({hero: 'dokkaebi', seed: 7}); run.t = 61.9; run.greet = 7; run.waves = 2;
+  const reds = new Set(), told = [];
+  for (let i = 0; i < 60 * 8; i++) { run.foes.length = 0; run.hero.hp = 1e4; if (run.menu) choose(run, 0); step(run, still); for (const s of run.signs) reds.add(s); told.push(...run.events.filter(e => e.t === 'rush')); run.events.length = 0; }
+  assert.equal(reds.size, 2); assert.equal(told.length, 1);
+  for (const s of reds) { assert.equal(s.shape, 'road'); assert.ok(s.dmg < run.stat.hp * 0.16, `${s.dmg} of ${run.stat.hp}`); }
+  // Not again when the run is put away and opened, not later in the night, and not for whoever has crossed the mountains.
+  const quiet = r => { r.greet = 7; r.waves = 2; for (let i = 0; i < 200; i++) { r.foes.length = 0; if (r.menu) choose(r, 0); step(r, still); assert.ok(!r.events.some(e => e.t === 'rush')); r.events.length = 0; } };
+  quiet(thaw(JSON.parse(JSON.stringify(freeze(run))))); const over = newRun({hero: 'dokkaebi', seed: 7}); over.pass = 1; over.t = 62; quiet(over);
+});
+test('the very first leader holds its hand half back, and no other does', () => {
+  const met = (town, called, pass = 0) => { const run = newRun({hero: 'rabbit', seed: 7, town, pass}); run.chiefs = [['brute'], ['brute'], ['brute']]; run.called = called; run.taught = true; run.t = [80, 200, 340][called]; run.greet = 9; run.waves = 99; step(run, still); step(run, still); return [run, run.foes.find(f => f.chief)]; };
+  const [run, first] = met(0, 0), hit = ([r, f]) => f.dmg / blow(r);
+  about(hit([run, first]), 0.18, 1e-6); for (const [town, called, pass] of [[0, 1, 0], [1, 0, 0], [0, 0, 1]]) about(hit(met(town, called, pass)), 0.3, 1e-6);
+  assert.equal(thaw(JSON.parse(JSON.stringify(freeze(run)))).foes.find(f => f.chief).meek, first.meek);
+  // So with what the dark one leaves lying where it falls.
+  const left = pass => { const run = newRun({hero: 'rabbit', seed: 7, pass}); run.chiefs = [['gloom'], ['brute'], ['brute']]; run.taught = true; run.t = 80; run.greet = 9; run.waves = 99; step(run, still); step(run, still); const f = run.foes.find(f => f.chief); hurt(run, f, 1e9); return run.zones.find(z => z.kind === 'rot').foul / bite(run); };
+  about(left(0) / left(1), 0.6, 1e-6);
+});
+test('the shade of a gloom is only told where it is felt', () => {
+  const run = newRun({hero: 'dokkaebi', seed: 7}), h = run.hero, f = chief(run, 'gloom', h.x + 60, h.y); h.z = run.land.height(h.x, h.y); h.safe = 0;
+  assert.ok(chills(run, f)); run.hush = 1; assert.ok(!chills(run, f)); run.hush = 0; h.z += 90; assert.ok(!chills(run, f)); h.z -= 90; f.x += 600; assert.ok(!chills(run, f));
+});
+test('a mask that has fallen is told, and only a charge is a blow in full', () => {
+  const run = newRun({hero: 'dokkaebi', seed: 7}), h = run.hero; run.t = 90;
+  const f = chief(run, 'brute', h.x + 300, h.y); run.events.length = 0;
+  step(run, still); const walking = f.dmg;
+  f.state = 'rush'; f.wait = 0.5; f.ax = 1; f.ay = 0; step(run, still); assert.ok(f.dmg > walking * 1.9);
+  run.events.length = 0; hurt(run, f, 1e9); assert.ok(run.events.some(e => e.t === 'left') && run.treats.some(s => s.kind === 'mask'));
 });
 
 test('a sotdae is out of reach from a walk', () => {
@@ -654,12 +814,25 @@ test('leaving a minute early earns a star each, each star a treasure, and the ne
   const run = newRun({hero: 'sangmo', seed: 6}); run.t = STAR - 125; run.called = 3; summon(run, run.hero.x + 300, run.hero.y);
   fell(run, r => r.beaten); run.t = STAR - 125; run.menu = null; run.queue.length = 0;
   for (let i = 0; i < 120 && !run.menu; i++) { clear(run); run.hero.x = run.way2.x; run.hero.y = run.way2.y + 60; run.hero.safe = 9; step(run, still); }
-  assert.equal(run.menu?.kind, 'road'); assert.equal(run.menu.stars, 2); assert.equal(run.stars, 2);
-  const had = run.tally.relics; choose(run, 0); choose(run, null); assert.equal(run.menu?.kind, 'road', 'a treasure still owed'); choose(run, 1); assert.equal(run.tally.relics, had + 2);
+  assert.equal(run.menu?.kind, 'road'); assert.equal(run.menu.stars, 2);
+  // Until the first treasure is taken you may turn round, nothing is paid, and the same three lie there when you come back.
+  const three = run.menu.options.map(o => o.id); choose(run, -1); assert.equal(run.menu, null); assert.equal(run.stars, 0); assert.equal(run.tally.stars, 0); assert.equal(run.town, 0);
+  for (let i = 0; i < 120; i++) { clear(run); step(run, still); } assert.equal(run.menu, null, 'not while he is still standing in it');
+  const again = () => { run.hero.x = run.way2.x + 260; step(run, still); for (let i = 0; i < 120 && !run.menu; i++) { clear(run); run.hero.x = run.way2.x; run.hero.y = run.way2.y + 60; run.hero.safe = 9; step(run, still); } }; again();
+  assert.deepEqual(run.menu.options.map(o => o.id), three);
+  const had = run.tally.relics; choose(run, 0); assert.equal(run.stars, 2); assert.equal(run.tally.stars, 2); choose(run, -1); assert.equal(run.menu?.kind, 'road', 'no turning back now'); choose(run, null); assert.equal(run.menu?.kind, 'road', 'a treasure still owed'); choose(run, 1); assert.equal(run.tally.relics, had + 2);
   choose(run, null);
   assert.equal(run.town, 1); assert.equal(run.t, 0); assert.ok(!run.boss && !run.way2 && run.hero.hp === run.stat.hp); assert.equal(run.stars, 2);
 });
 
+test('a village left with a stake in its well counts, with stars or without', () => {
+  for (const t of [200, 600]) {
+    const run = newRun({hero: 'sangmo', seed: 6}); run.t = t; run.curse = 1; run.way2 = run.land.open(2600, 2600); run.spots.push(run.way2); run.hero.x = 2600; run.hero.y = 2660;
+    run.queue.push({kind: 'road', place: run.way2}); step(run, still); assert.equal(run.menu.left > 0, t < 300); assert.equal(run.tally.wells, 0);
+    for (let i = 0; i < 9 && run.menu; i++) choose(run, run.menu.options ? 0 : null);
+    assert.equal(run.town, 1); assert.equal(run.tally.wells, 1); assert.equal(run.stars, t < 300 ? 3 : 0);
+  }
+});
 test('the last lord wins the night there and then, and you may go home or stay', () => {
   for (const go of [0, 1]) {
     const run = newRun({hero: 'fox', seed: 4, town: 2}); run.t = 300; run.called = 3; summon(run, run.hero.x + 300, run.hero.y);
@@ -704,11 +877,12 @@ test('all the harm done tonight is somebody\'s, and the weapon you came with ans
 });
 
 test('an arrow stays on the rim it points at, off the corner words, the jump button and the other arrows', () => {
-  for (const [w, h] of [[390, 844], [360, 640], [375, 553], [667, 375], [1440, 900]]) for (const top of w > 700 ? [112] : [206, 288]) for (let i = 0; i < 400; i++) {
+  for (const [w, h] of [[390, 844], [360, 640], [375, 553], [667, 375], [1440, 900]]) for (const top of w > 700 ? [112] : h > 700 ? [206, 288] : [206]) for (let i = 0; i < 400; i++) {
     const taken = [], go = k => { const a = i * 0.0157 + k * 0.02, d = 900 + 700 * k, dx = Math.cos(a) * d * 1.4, dy = Math.sin(a) * d * 1.4, p = edge(dx, dy, w, h, {top, touch: w < 700, taken}); taken.push(p); return {dx, dy, p}; };
     for (const {dx, dy, p} of [go(0), go(1), go(2)]) {
       assert.ok(p.x >= 39 && p.x <= w - 39 && p.y >= 39 && p.y <= h - 39, `${w}x${h} off the glass at ${p.x | 0},${p.y | 0}`);
       assert.ok(Math.hypot(p.x - w / 2, p.y - h / 2) > 50, `${w}x${h} on top of the hero`);
+      if (h > 600) assert.ok(Math.abs(p.x - w / 2) >= 72 || p.y <= h / 2 - 170 || p.y >= h / 2 + 56, `${w}x${h} over a hero in the air at ${p.x | 0},${p.y | 0}`);
       if (Math.abs(dx) * h > Math.abs(dy) * w * 1.6) assert.ok((p.x - w / 2) * dx > 0, `${w}x${h} points the wrong way`);
     }
     // Words on the screen push it aside, or clear over them where there is no room, and a step to the left or right does not throw it across.
@@ -719,6 +893,55 @@ test('an arrow stays on the rim it points at, off the corner words, the jump but
     }
     const [a, b, c] = taken, off = (p, q) => Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y));
     if (h > 600) assert.ok(off(a, b) >= 46 && off(b, c) >= 46 && off(a, c) >= 46, `${w}x${h} two arrows in one place`);
+  }
+});
+
+test('from the second village on a wave goes through where you stand, says so first, and leaves you be for a step aside', () => {
+  const night = (town, move) => {
+    const run = newRun({hero: 'fox', seed: 12, town}), h = run.hero, seen_ = []; Object.assign(run, {t: 112, waves: 2, called: 9, coin: 0});
+    let hits = 0;
+    for (let i = 0; i < 60 * 8; i++) {
+      run.menu = null; run.queue.length = 0; run.foes.length = 0; h.hp = run.stat.hp; h.safe = 0;
+      const mine = run.signs.find(s => /큰물|행렬/.test(s.by)), a = mine ? mine.shape === 'road' ? mine.a + Math.PI / 2 : 0.4 : 0;
+      step(run, move && mine ? {x: Math.cos(a), y: Math.sin(a)} : {x: 0, y: 0});
+      for (const s of run.signs) if (/큰물|행렬/.test(s.by) && !seen_.includes(s)) { seen_.push(s); assert.ok(s.left > 1 && within(s, h.x, h.y, 20), 'a second early, and where you are'); }
+      hits += run.events.filter(e => e.t === 'wound').length; run.events.length = 0;
+    }
+    return [seen_.length, hits];
+  };
+  assert.deepEqual(night(0, false), [0, 0]);
+  for (const town of [1, 2]) { assert.deepEqual(night(town, true), [3, 0]); const [n, hits] = night(town, false); assert.equal(n, 3); assert.ok(hits > 1); }
+  const run = newRun({hero: 'fox', seed: 12, town: 2}); run.rush = {left: 3, wait: 0, a: 0}; summon(run, run.hero.x + 500, run.hero.y); step(run, {x: 0, y: 0}); assert.equal(run.rush, null);
+  // It ends with the village, waits while a charm holds everything still, and tells the picture how long the road is.
+  run.boss = null; run.signs.length = 0; run.rush = {left: 3, wait: 0.5, a: 0}; run.hush = 1; for (let i = 0; i < 40; i++) step(run, {x: 0, y: 0});
+  assert.equal(run.rush.left, 3); run.hush = 0; run.events.length = 0;
+  for (let i = 0; i < 60 * 2 && !run.events.some(e => e.t === 'march'); i++) step(run, {x: 0, y: 0});
+  assert.ok(run.events.find(e => e.t === 'march').l > 800); arrive(run, 1); assert.equal(run.rush, null);
+});
+
+test('closing the streamer is a breath of safety, and spinning on the spot is not one that never ends', () => {
+  for (const tight of [15, 20, 30]) {
+    const run = newRun({hero: 'sangmo', seed: 5, town: 1}), h = run.hero; run.t = 300; run.called = 9; tune(run);
+    let own = 0, best = 0, shut = 0, still = 0;
+    for (let i = 0; i < 60 * 25; i++) {
+      run.menu = null; run.queue.length = 0; run.boss = null; h.hp = run.stat.hp; run.meal = false;
+      step(run, {x: Math.cos(i / tight), y: Math.sin(i / tight)});
+      if (run.events.some(e => e.t === 'lasso' && e.n)) { shut++; best = Math.max(best, h.safe); }
+      if (run.events.some(e => e.t === 'wound')) still = 0.6; else if ((still -= 1 / 60) <= 0) own += h.safe > 0;
+      run.events.length = 0;
+    }
+    assert.ok(shut > 5 && best > 1.7, `closed ${shut} times, ${best} at best`);
+    assert.ok(own < 60 * 25 * 0.5, `safe for ${Math.round(own / 15)}% at ${tight}`);
+  }
+});
+
+test('the number beside the purse is how many the peddler then sells you', () => {
+  for (const coin of [0, 29, 31, 400, 528, 9000, 238834, ...Array.from({length: 40}, (_, i) => 90 + i * 37)]) for (const town of [0, 2]) {
+    const run = newRun({hero: 'fox', seed: 9}), place = run.land.places.find(p => p.kind === 'peddler'); Object.assign(run, {town, coin});
+    const said = affords(run); let got = 0;
+    run.menu = {kind: 'peddler', place, options: [{id: 'yakgwa', price: askPrice(run)}]};
+    while (run.menu?.options[0].price <= run.coin && got < 99) { const held = run.relics.mapae || 0; run.menu.options[0].id = 'yakgwa'; choose(run, 0); run.relics.mapae = held; got++; }
+    assert.equal(said, got, `${coin} coins`);
   }
 });
 
@@ -740,7 +963,7 @@ test('nobody, grown up and standing in a crowd, is out of its reach', () => {
 });
 test('the first file of hats walks in one line from wherever there is room, on the smallest screen and at the edge of the map', () => {
   for (const [x, y] of [[2600, 2600], [300, 300], [4900, 2600]]) for (const seed of [1, 2, 3]) {
-    const run = newRun({hero: 'fox', seed}), h = run.hero; run.reach = 500; h.x = x; h.y = y; run.t = 22.99; run.waves = 0;
+    const run = newRun({hero: 'fox', seed}), h = run.hero; run.reach = 500; h.x = x; h.y = y; run.t = 22.99; run.waves = 0; run.greet = 4;
     let line = [];
     for (let i = 0; i < 90; i++) { h.x = x; h.y = y; h.hp = run.stat.hp; run.menu = null; step(run, {x: 0, y: 0}); if (!line.length) line = run.foes.filter(f => f.line); }
     assert.equal(line.length, 14); const {x: c, y: s} = line[0].line;
@@ -790,6 +1013,10 @@ test('counting twice counts once, three lines open in a night at most, and the r
   assert.equal(done(book, LEDGER[0]), 5);
   const next = nightOf({}); settle(book, next, {night: 2, last: true}); assert.equal(next.unlocked.length, 3, 'what waited opens the next night');
   assert.ok(nearest(book).every(l => !book.open[keyOf(l)]));
+  // After one short night the next thing is something one night can do, never the longest road in the book.
+  const first = emptyBook(); settle(first, nightOf({kills: 398, chiefs: 0, lamps: 1}), {night: 1, last: true}); const near = nearest(first).slice(0, 3); assert.ok(near.every(l => (l.need - done(first, l)) / l.per <= 2.5 && l.of !== 'kills'), near.map(l => l.say).join());
+  // What is already filled and only waiting for its turn stands before everything else.
+  settle(first, nightOf({mortar: 3, graves: 3, brides: 3000, peddlers: 6, chiefs: 5}), {night: 2, last: true}); const due = nearest(first), full = due.filter(l => done(first, l) >= l.need).length; assert.ok(full > 0 && due.slice(0, full).every(l => done(first, l) >= l.need));
 });
 test('nobody goes home empty-handed in the first ten nights, and those you meet do not count against the three', () => {
   const book = emptyBook(); for (let night = 1; night <= 10; night++) { const run = nightOf({}); settle(book, run, {night, last: true}); assert.equal(run.unlocked.length, 1); assert.ok(run.given, 'and is told so'); }
@@ -851,6 +1078,10 @@ test('what was hurt, fed, robbed or half chosen is still so when a run is opened
   assert.equal(next.hero.body, 0.5); assert.deepEqual([next.spree, next.root, next.boon, next.hush], [6, 7, 4, 3]); assert.equal(by('yagwang').loot, 120); assert.equal(by('yagwang').state, 'flee');
   assert.equal(by('bulga').ate, 20); assert.ok(Math.abs(by('bulga').hp / by('bulga').max - 0.5) < 1e-6); assert.ok(Math.abs(by('bulga').max / eater.max - 1) < 1e-6);
   assert.deepEqual(next.queue[0].options.map(o => o.id), run.menu.options.map(o => o.id), 'the same cards');
+  // A mask still to be chosen, and the paper that says it is won, come up again too.
+  for (const m of [{kind: 'mask', options: [{id: 'jji'}, {id: 'yang'}]}, {kind: 'win'}]) for (const open of [true, false]) {
+    const r = newRun({hero: 'fox', seed: 4}); if (open) r.menu = {...m}; else r.queue.push({...m}); const b = fold(r); assert.equal(b.queue[0]?.kind, m.kind); if (m.options) assert.deepEqual(b.queue[0].options.map(o => o.id), m.options.map(o => o.id)); step(b, still); assert.equal(b.menu?.kind, m.kind);
+  }
   const lord = newRun({hero: 'rabbit', seed: 6}); lord.town = 1; lord.t = 300; rouse(summon(lord, lord.hero.x + 300, lord.hero.y), 0.4);
   const [, one, two] = lord.boss.parts.filter(p => !p.gone); one.hp *= 0.3; two.off = true; two.back = 5; const had = left(lord.boss);
   const met = fold(lord); assert.ok(Math.abs(left(met.boss) - had) < 1e-9, 'its heads are as hurt as they were'); assert.equal(met.boss.parts.filter(p => p.off && !p.gone).length, 1); assert.ok(Math.abs(met.boss.hp / met.boss.max - 0.4) < 0.01); assert.equal(met.boss.parts.filter(p => p.gone).length, 5);
@@ -860,6 +1091,14 @@ test('what was hurt, fed, robbed or half chosen is still so when a run is opened
     const then = fold(late), d = then.foes.find(f => f.kind === 'brute');
     assert.deepEqual([d.hp, d.max, d.dmg], [c.hp, c.max, c.dmg]); assert.ok(Math.abs(then.boss.hp / L.hp - 1) < 1e-9); assert.equal(then.boss.max, L.max); assert.equal(then.boss.dmg, L.dmg); assert.equal(then.boss.each, L.each);
   }
+});
+test('a night kept before the chain could burst twice opens as far along as it is, and says nothing twice', () => {
+  const old = relics => { const run = has(relics); run.burst = 300; const kept = JSON.parse(JSON.stringify(freeze(run))); delete kept.fold; return thaw(kept); };
+  const full = old({bolt: 14, rope: 14, thorn: 14}); assert.equal(full.fold, 2); assert.equal(full.events.length, 0); tune(full); assert.equal(full.events.length, 0);
+  // Its chain had burst and a mortar had taken some of it back since.
+  const less = old({bolt: 2}); assert.equal(less.fold, 1); less.relics.bolt = 12; tune(less); assert.ok(!less.events.some(e => e.t === 'burst')); assert.equal(less.burst, 300);
+  const run = has({bolt: 14, rope: 14, thorn: 14}); run.events.length = 0; const back = thaw(JSON.parse(JSON.stringify(freeze(run)))); assert.equal(back.fold, 2);
+  back.relics = {bolt: 2}; tune(back); const again = thaw(JSON.parse(JSON.stringify(freeze(back)))); assert.equal(again.fold, 2, 'and is kept from then on');
 });
 test('the gate stands where it stood however often a run is put away', () => {
   let run = newRun({hero: 'rabbit', seed: 6}); const p = run.land.open(2600, 2600); run.spots.push(p); run.way2 = p;
@@ -941,4 +1180,124 @@ test('a look into the well costs safety more than strength, and outstaying the l
     const end = limit(run), over = at(town, end + 60, 0), was = at(town, end, 0);
     assert.ok(Math.abs(over.bite / was.bite - (town < 2 ? 1.25 : 1.6)) < 1e-9, `village ${town}: ${over.bite / was.bite}`);
   }
+});
+
+test('an arrow stands clear of the slip that says what you just got', () => {
+  const slip = {y: 240, h: 60, w: 250};
+  for (let i = 0; i < 400; i++) { const p = edge(Math.cos(i * 0.0157) * 900, Math.sin(i * 0.0157) * 900, 390, 844, {top: 206, touch: true, slip}); assert.ok(p.x > slip.w || p.y < slip.y - 20 || p.y > slip.y + slip.h + 20, JSON.stringify(p)); }
+});
+
+test('a careful beginner has a first card within twenty seconds, whoever they pick and however they keep away', () => {
+  const away = r => { const h = r.hero, f = closest(r, h.x, h.y, 150); if (!f) return still; const d = Math.hypot(h.x - f.x, h.y - f.y) || 1; return {x: (h.x - f.x) / d, y: (h.y - f.y) / d}; };
+  const circling = (r, t) => ({x: Math.cos(t * 1.1), y: Math.sin(t * 1.1)}), taps = (r, t) => (t % 3 < 1 ? {x: Math.cos(Math.floor(t / 3) * 2), y: Math.sin(Math.floor(t / 3) * 2)} : still);
+  for (const hero of Object.keys(HEROES)) for (const way of [() => still, away, circling, taps]) for (const seed of [3, 11]) {
+    const run = newRun({hero, seed}); let t = 0;
+    for (; t < 20 && run.level < 2 && !run.over; t += 1 / 60) { step(run, way(run, t)); run.events.length = 0; }
+    assert.ok(run.level > 1, `${hero}, seed ${seed}: no card after ${t.toFixed(0)} seconds`);
+  }
+});
+test('whoever sets out is met on the road, and his own great blow lands within the first quarter of a minute', () => {
+  for (const hero of Object.keys(HEROES)) {
+    const run = newRun({hero, seed: 11});
+    for (let i = 0; i < 60 * 14; i++) { if (run.menu) choose(run, 0); step(run, {x: 1, y: 0}); run.hero.hp = run.stat.hp; }
+    assert.equal(run.greet, 3, hero);
+    assert.ok(run.tally.kills >= 12, `${hero}: ${run.tally.kills}`);
+  }
+  // A night put away in the first village under the old rules opens without the whole welcome standing in the way at once.
+  const run = newRun({hero: 'fox', seed: 11}); run.t = 100; run.waves = 9;
+  step(run, {x: 1, y: 0});
+  assert.equal(run.greet, 0);
+  for (const [t, met] of [[3, 1], [7, 2], [12, 3], [19, 4], [90, 7]]) {
+    const old = freeze(newRun({hero: 'fox', seed: 11})); delete old.greet; old.t = t;
+    assert.equal(thaw(old).greet, met, t);
+  }
+});
+
+test('once everything is ripe a level ties itself on and never stops the night', () => {
+  const run = newRun({hero: 'rabbit', seed: 5});
+  run.level = 40; run.town = 0; run.tals = [{id: 'jji', town: 0}];
+  for (const id of Object.keys(ARMS).slice(0, 3)) run.arms.push({...ARMS[id], id, lv: 5, cd: 1, rate: 1, last: 1, burst: 1, bounce: 0});
+  for (const a of run.arms) { a.lv = 5; a.big = true; }
+  const all = Object.keys(SKILLS);
+  run.skills = all.slice(0, 4).map(id => ({id, add: 0.1, lv: 5}));
+  for (let i = 0; i < 4; i++) run.queue.push({kind: 'level'});
+  step(run, {x: 0, y: 0});
+  assert.equal(run.menu, null);
+  assert.equal(run.queue.length, 0);
+  assert.deepEqual(Object.keys(run.extra).sort(), ['dmg', 'hp', 'rate', 'size']);
+  assert.equal(run.events.filter(e => e.t === 'tie').length, 4);
+  // One skill short of ripe and it is a choice again.
+  run.skills[0].lv = 4; run.queue.push({kind: 'level'}); run.still = 9;
+  step(run, {x: 0, y: 0});
+  assert.equal(run.menu?.kind, 'level');
+  assert.ok(run.menu.options.some(o => o.kind === 'skill'));
+});
+
+test('the goblin gets his breath back from a crowd under the club, and never more than six in a hundred at a blow, however big he is', () => {
+  const blow = (n, big = 0) => {
+    const run = newRun({hero: 'dokkaebi', seed: 3});
+    run.greet = 9; run.spawn = 99; run.waves = 99; run.hero.vigor = 1; run.hero.hp = 40;
+    for (let i = 0; i < n; i++) hatch(run, 'crowd', run.hero.x + Math.cos(i) * 80, run.hero.y + Math.sin(i) * 80, {hp: 1e6});
+    if (big) run.stat.hp = big;
+    leap(run, 0.6);
+    for (let i = 0; i < 90 && run.hero.vigor >= 1; i++) { run.hero.safe = 9; step(run, {x: 0, y: 0}); }
+    return run.hero.hp - 40;
+  };
+  assert.ok(blow(0) < 0.5); assert.ok(blow(6) > 2.5 && blow(6) < 3.6, blow(6)); assert.ok(blow(40) > 5.9 && blow(40) < 6.6, blow(40)); assert.ok(blow(40, 300) > 17.5 && blow(40, 300) < 20, blow(40, 300));
+});
+
+// What each of them is paid for moving once he is grown up, on a bare hill with a ring of people who will not die of it.
+const grown = (hero, n = 24, d = 80) => {
+  const run = newRun({hero, seed: 3}), h = run.hero;
+  run.greet = 9; run.spawn = 99; run.waves = 99; run.arms[0].big = true; run.arms[0].lv = 5; h.x = 2600; h.y = 2600;
+  for (let i = 0; i < n; i++) hatch(run, 'crowd', h.x + Math.cos(i * 6.283 / n) * d, h.y + Math.sin(i * 6.283 / n) * d, {hp: 1e6});
+  return run;
+};
+test('the goblin let go of after a blow bounces once and stops, and grown up he hits harder for coming down running', () => {
+  const run = grown('dokkaebi', 24), h = run.hero; run.arms[0].big = false; h.vigor = 1; leap(run, 0.6);
+  for (let i = 0; i < 60 * 12; i++) { h.safe = 9; step(run, still); }
+  assert.equal(run.tally.bursts, 1);
+  const harm = vx => {
+    const run = grown('dokkaebi', 30, 60), h = run.hero, one = run.foes.slice(); h.vigor = 1; leap(run, 0.6);
+    for (let i = 0; i < 90 && !run.tally.bursts; i++) { h.safe = 9; h.vx = vx; h.vy = 0; const x = h.x; step(run, vx ? {x: 1, y: 0} : still); for (const f of one) f.x += h.x - x; }
+    return Math.max(...one.map(f => 1e6 - f.hp));
+  };
+  assert.ok(harm(200) > harm(0) * 1.15, `${harm(200)} ${harm(0)}`);
+});
+test('the goblin never stumbles: grown up and standing every landing is a blow, and driven on he comes down full again', () => {
+  const run = grown('dokkaebi', 24), h = run.hero; let landings = 0, was = 0;
+  for (let i = 0; i < 60 * 14; i++) { h.safe = 9; run.menu = null; run.queue.length = 0; run.events.length = 0; step(run, still); if (i === 60 * 4) was = run.tally.bursts; if (i > 60 * 4) landings += run.events.filter(e => e.t === 'land').length; }
+  assert.ok(landings > 10 && run.tally.bursts - was === landings, `${run.tally.bursts - was} blows in ${landings} landings`);
+  let flung = 0, again = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const run = newRun({hero: 'dokkaebi', seed}), h = run.hero; let w = seed;
+    for (let i = 0; i < 60 * 30; i++) {
+      clear(run); run.spawn = 9; h.hp = run.stat.hp; w += 0.012; const up = h.air && h.sinceLand === 0, b = run.tally.bursts;
+      step(run, {x: Math.cos(w), y: Math.sin(w), tap: h.sinceLand > 0.5 && !h.air});
+      if (up && run.events.some(e => e.t === 'land')) { flung++; again += run.tally.bursts - b; } run.events.length = 0;
+    }
+  }
+  assert.ok(flung > 60 && again / flung > 0.9, `${again} of ${flung}`);
+});
+test('the grown Haetae turns whoever he charges past, and breaks them where he lands', () => {
+  const run = grown('haetae', 30, 70), h = run.hero, seen = [];
+  h.vx = 420; h.v = 420; h.x -= 120; leap(run, 0.6);
+  for (let i = 0; i < 80 && !seen.length; i++) { h.safe = 9; h.vx = Math.max(h.vx, 420); step(run, {x: 1, y: 0}); seen.push(...run.events.filter(e => e.t === 'shatter')); run.events.length = 0; }
+  assert.equal(seen.length, 1);
+  const walk = grown('haetae', 30, 70); walk.arms[0].big = false; walk.hero.x -= 120;
+  for (let i = 0; i < 80; i++) { walk.hero.safe = 9; step(walk, {x: 1, y: 0}); assert.ok(!walk.events.some(e => e.t === 'shatter')); walk.events.length = 0; }
+});
+test('small ones keep clear of a leader, so that he can be told from them', () => {
+  const run = newRun({hero: 'fox', seed: 3}), h = run.hero; run.greet = 9; run.spawn = 99; run.waves = 99;
+  const f = chief(run, 'brute', h.x + 500, h.y), g = Array.from({length: 14}, (_, i) => hatch(run, 'crowd', f.x + Math.cos(i) * 6, f.y + Math.sin(i) * 6, {hp: 1e6}));
+  for (let i = 0; i < 90; i++) { h.safe = 9; h.hp = run.stat.hp; step(run, still); }
+  const under = g.filter(x => x && Math.hypot(x.x - f.x, x.y - f.y) < f.r).length;
+  assert.ok(under <= 2, `${under}`);
+});
+test('a telephone lying down looks from further off than one held up', () => {
+  const at = (w, tall) => { const run = newRun({hero: 'fox', seed: 4}), cam = lens(); centre(cam, run); fit(cam, run, w, tall); return cam.base; };
+  assert.ok(at(844, 390) < at(390, 844) - 0.1); assert.ok(at(1280, 760) > at(390, 844));
+});
+test('a mask turned to gold is told in one sentence that contradicts nothing', () => {
+  for (const [id, t] of Object.entries(TALS)) { assert.ok(t.whole, id); if (t.bad && id !== 'malttugi') assert.ok(!t.whole.includes(t.bad), id); }
 });

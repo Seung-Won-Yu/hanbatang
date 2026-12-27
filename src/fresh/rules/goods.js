@@ -24,7 +24,7 @@ export const SKILLS = {
   might: {name: '천하장사', line: '공격력', stat: 'dmg', by: 0.10, unit: '%'},
   tempo: {name: '휘모리', line: '공격 속도', stat: 'rate', by: 0.09, unit: '%'},
   yard: {name: '큰마당', line: '공격 크기', stat: 'size', by: 0.10, unit: '%'},
-  twin: {name: '쌍박', line: '한 번에 더 나가는 수', stat: 'n', by: 0.5, unit: ''},
+  twin: {name: '쌍박', line: '더 나가는 수', stat: 'n', by: 0.5, unit: ''},
   letters: {name: '글공부', line: '구슬 경험치', stat: 'xp', by: 0.10, unit: '%'},
   fortune: {name: '복주머니', line: '운', stat: 'luck', by: 0.12, unit: '%'},
   tonic: {name: '보약', line: '최대 기운', stat: 'hp', by: 18, unit: ''},
@@ -67,8 +67,8 @@ export const RELICS = {
   straw: {name: '돗자리', way: 'stand', grade: 0, word: '자리 깐', say: '서면 커지고 기운이 돌아와요. 떠나도 남아요', now: n => `공격 크기 +${15 * n}%, 1초에 기운 ${(100 * rest(n)).toFixed(1)}%`},
   quern: {name: '맷돌', way: 'stand', grade: 1, word: '갈아 버리는', say: '서 있으면 둘레를 갈아요', now: n => `1초마다 모든 무기 힘의 ${40 * n}%`},
   post: {name: '장승 조각', way: 'stand', grade: 1, word: '버티고 선', say: '오래 설수록 세지고 덜 아파요', now: n => `10초를 서면 공격 +${20 * n}%, 아픔 -${pct(brace(n))}`},
-  rope: {name: '금줄', way: 'stand', grade: 2, word: '줄 치는', say: '묶인 무리가 함께 터지고, 서면 줄이 떼를 늦춰요', also: '서면 떼가 느려지고 물벼락이 안 와요', now: link},
-  gamtu: {name: '도깨비감투', way: 'stand', grade: 3, word: '안 보이는', say: '가만히 서면 안 보여요', now: n => `3초를 서면 ${veil(n)}초 동안`},
+  rope: {name: '금줄', way: 'stand', grade: 2, word: '금줄 두른', say: '묶인 무리가 함께 터지고, 서면 줄이 떼를 늦춰요', also: '서면 떼가 느려지고 물벼락이 안 와요', now: link},
+  gamtu: {name: '도깨비감투', way: 'stand', grade: 3, word: '안 보이는', say: '가만히 서면 안 보여요', now: n => `3초를 서면 ${veil(n)}초 동안 안 보여요`},
 
   sandals: {name: '짚신', way: 'run', grade: 0, word: '발 빠른', say: '빨라지고, 빨라진 만큼 세져요', now: n => `빠르기 +${Math.min(50, 5 * n)}%, 공격 +${5 * n}%`},
   lamp: {name: '등잔', way: 'run', grade: 0, word: '불 밝힌', say: '끌려오는 구슬이 귀신을 때려요', now: n => `구슬마다 무기 힘의 ${6 * n}%`},
@@ -101,7 +101,8 @@ function pct(v) { return `${Math.round(v * 100)}%`; }
 // ---- how one fallen ghost takes the next with it
 // The first of a chaining treasure gives FIRST and each one more NEXT. Its own way feeds it: common ones a little, fine ones twice that,
 // and the one that completes the way makes it half as much again. Every way you carry adds to one chance, which never passes MOST.
-export const FIRST = 0.15, NEXT = 0.06, MOST = 0.9, BURST = 0.8;
+// What will not fit under that is not lost: when all of it together comes to FOLDS, every go of the chain takes twice as many, and then three times.
+export const FIRST = 0.15, NEXT = 0.06, MOST = 0.9, BURST = 0.8, FOLDS = [1.8, 4];
 export function share(relics, way) {
   const n = relics[WAYS[way].chain] || 0, held = [0, 0, 0, 0];
   if (!n) return 0;
@@ -112,8 +113,12 @@ export function links(relics) {
   const by = {};
   let sum = 0;
   for (const way in WAYS) { const v = share(relics, way); if (v) { by[way] = v; sum += v; } }
-  // What will not fit under the limit is not lost: each go takes that many more along.
-  return {by, all: Math.min(MOST, sum), extra: Math.min(1, Math.max(0, sum - MOST) * 0.5)};
+  return {by, sum, all: Math.min(MOST, sum), fold: sum < BURST ? 0 : 1 + FOLDS.filter(v => sum >= v).length};
+}
+// How far a full chain is on its way to doubling again, 0 to 1.
+export function onward(sum) {
+  const at = [MOST, ...FOLDS], i = at.findIndex(v => sum < v);
+  return i < 0 ? 1 : i ? (sum - at[i - 1]) / (at[i] - at[i - 1]) : 0;
 }
 function link(n) { return `이어질 확률 ${pct(FIRST + NEXT * (n - 1))}`; }
 // The treasure a night is called after: the chain that carried it once it burst, otherwise whatever there is most of.

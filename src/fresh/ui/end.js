@@ -11,11 +11,11 @@ import {NTH, lineOf, nameOf, pictureOf, toLine} from './yard.js';
 export function openEnd(sheet, {open}) {
   // `was` is the best before tonight; `opened` what the ledger gave.
   function receipt(run, save, was, opened, on) {
-    const {kills} = run.tally, win = !!run.won, name = called(run) || HEROES[run.hero.kind].kin, best = was > 0 && kills > was, next = nearest(save.book)[0];
+    const {kills} = run.tally, win = !!run.won, {kin} = HEROES[run.hero.kind], name = called(run) || kin, best = was > 0 && kills > was, next = nearest(save.book)[0];
     const did = credit(run), more = [['켠 초롱', `${run.tally.lamps}곳`], ['1초 최고', `${won(run.tally.fastest)}마리`], ['꼬리물기로', `${won(run.tally.linked)}마리`], ['잡은 대장', `${run.tally.chiefs}마리`]];
     open(`bill${win ? ' won' : ''}`, `
       <section class="night"><i class="disc"></i>${win ? '<div class="rain" aria-hidden="true"></div>' : ''}<p>${win && run.pass ? `${NTH[run.pass]} 고개, ` : ''}${TOWNS[run.town].name}<br> ${Math.floor(run.clock / 60)}분 ${Math.floor(run.clock % 60)}초</p>
-        <h2 aria-label="${name}">${name.split(' ').map(w => `<span>${[...w].map(c => brush(c)).join('')}</span>`).join('')}</h2><img data-who="${run.hero.kind}" src="${standing(run.hero.kind)}" alt="">${win ? `<em class="stamp big">${brush('장 원')}</em>` : ''}</section>
+        <h2 aria-label="${name}">${[name.slice(0, -kin.length).trim(), kin].filter(Boolean).map(w => `<span>${[...w].map(c => c === ' ' ? '<i></i>' : brush(c)).join('')}</span>`).join('')}</h2><img data-who="${run.hero.kind}" src="${standing(run.hero.kind)}" alt="">${win ? `<em class="stamp big">${brush('장 원')}</em>` : ''}</section>
       <section class="torn"><div class="count"><small>잡은 귀신${best ? `<em>${brush('새 기록')}</em>` : ''}</small><strong>${number(won(kills))}</strong><p>${was ? `${best ? '지난 최고' : '최고'} ${won(was)}` : '첫 기록이에요'}</p></div>
         ${did.length ? `<div class="held"><small>가장 많이 때린 것</small><ul>${did.map(d => `<li><img src="${icon(d.id)}" alt="${d.name}"><b>${pct(d.part)}</b></li>`).join('')}</ul></div>` : ''}
         <p class="why">${win ? '강철이를 잡고 고을 셋을 모두 지켰어요' : `${run.cause || '귀신'} 때문에 쓰러졌어요`}${win ? '' : `<span>${NTH[run.town + 1]} 고을${run.boss && !run.boss.dead ? ' 두목까지 갔어요' : run.beaten ? ' 두목을 잡고 나서예요' : '에서 멈췄어요'}</span>`}</p></section>
