@@ -6,7 +6,7 @@ import numpy as np
 from mathutils import Vector
 
 import prints
-from muse import T, band, cloth, face_up, flare, gaze, gouache, grip, paw, spline, swirl, tongue
+from muse import T, cloth, face_up, flare, gaze, gouache, grip, paw, spline, swirl, tongue
 from whittle import block, carve, cut, egg, limb
 
 GOLD = lambda K: K.mat('gold', 'f0b23c', rough=0.28, metal=1.0)

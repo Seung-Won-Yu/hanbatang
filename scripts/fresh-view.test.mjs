@@ -99,6 +99,21 @@ test('a first night can begin on half of the pictures, and none of what it shows
   for (const kind of ['brute', 'gloom', 'bulga', 'mite', 'thief', 'drake', 'm']) assert.ok(late.some(k => k.startsWith(kind + '/')), `${kind} can wait`);
 });
 
+test('fire that only a treasure sets off comes later, and lies where the drawing looks for it', async () => {
+  const {FRAMES, LATE, SPARKS, cell} = await import('../src/fresh/view/strokes.js'), {loadRest} = await import('../src/fresh/art.js'), size = name => { const b = file(name), at = b.indexOf('VP8X') + 12; return [1 + b.readUIntLE(at, 3), 1 + b.readUIntLE(at + 3, 3)]; };
+  const tall = SPARKS.w / FRAMES, start = SPARKS.h - LATE.length * tall; assert.deepEqual(size('fx.webp'), [SPARKS.w, start]);
+  LATE.forEach((name, i) => { assert.equal(SPARKS.top(name), start + i * tall); assert.deepEqual(size(`fx/${name}.webp`), [SPARKS.w, tall], name); assert.ok(cell(name, 0)[1] * SPARKS.h > SPARKS.top(name)); });
+  assert.deepEqual(readdirSync(fileURLToPath(new URL('../public/art/fresh/fx/', import.meta.url))).filter(n => n.endsWith('.webp')).sort(), LATE.map(n => `${n}.webp`).sort());
+  const baked = readFileSync(fileURLToPath(new URL('./cook/flow.py', import.meta.url)), 'utf8').split(/^ROWS = /m)[1].split(/^}/m)[0]; assert.deepEqual([...baked.matchAll(/'(\w+)':/g)].map(m => m[1]), LATE, 'flow.py bakes them in the same order');
+  // During a night a piece at a time, every one of them once, and nothing twice.
+  const laid = [], was = gl.texSubImage2D; gl.texSubImage2D = (kind, level, x, y) => laid.push(y); globalThis.createImageBitmap = async () => ({}); const page = globalThis.document; globalThis.document = {createElement: canvas, documentElement: {style: {setProperty() {}}}};
+  try {
+    const late = {...pictures, sparks: {}}, night = openStage(canvas(), late); laid.length = 0; night.lay(newRun({hero: 'dokkaebi', seed: 3})); assert.deepEqual(laid, [], 'a night begins without them');
+    await loadRest(late); for (let i = 0; i < 8 * 14; i++) { const before = laid.length; night.draw(1 / 60); assert.ok(laid.length - before < 2, 'one at a time'); }
+    assert.deepEqual(laid.slice().sort((a, b) => a - b), [late.sheets.table.cut, ...LATE.map(SPARKS.top)].sort((a, b) => a - b));
+  } finally { if (was) gl.texSubImage2D = was; else delete gl.texSubImage2D; delete globalThis.createImageBitmap; globalThis.document = page; }
+});
+
 test('nothing brought in from another file is hidden behind a name of its own', () => {
   const root = fileURLToPath(new URL('../src/fresh/', import.meta.url));
   for (const name of readdirSync(root, {recursive: true}).filter(n => n.endsWith('.js'))) {

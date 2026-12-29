@@ -17,13 +17,15 @@ for (const path of pictures) hash.update(path).update(await readFile(path));
 const PICTURES = hash.digest('hex').slice(0, 10);
 const EDITION = (process.env.GITHUB_SHA?.slice(0, 12) || `${JSON.parse(await text('package.json')).version}-${Date.now().toString(36)}`).replace(/[^a-zA-Z0-9._-]/g, '');
 
+// What is written for whoever reads the code stays here: whole lines of remarks, and how far a line stands in, are a sixth of what a first visit has to wait for. Nothing else about a line changes.
+const bare = source => source.replace(/^[ \t]*\/\/.*\n/gm, '').replace(/^[ \t]+/gm, '');
 const modules = (await all('dist/src/fresh')).filter(path => path.endsWith('.js'));
 for (const path of modules) {
   const source = path.endsWith('/edition.js') ? swap(await text(path), "EDITION = '', PICTURES = ''", `EDITION = '${EDITION}', PICTURES = '${PICTURES}'`, path) : await text(path);
-  await writeFile(path, source.replace(/(\bfrom\s*['"]\.{1,2}\/[^'"]+\.js)(['"])/g, `$1?v=${EDITION}$2`));
+  await writeFile(path, bare(source).replace(/(\bfrom\s*['"]\.{1,2}\/[^'"]+\.js)(['"])/g, `$1?v=${EDITION}$2`));
 }
 const css = 'dist/src/fresh/fresh.css';
-await writeFile(css, (await text(css)).replace(/(url\(\.\.\/\.\.\/art\/fresh\/[^)?]+)\)/g, `$1?v=${PICTURES})`));
+await writeFile(css, (await text(css)).replace(/\/\*[^]*?\*\/\n?/g, '').replace(/(url\(\.\.\/\.\.\/art\/fresh\/[^)?]+)\)/g, `$1?v=${PICTURES})`));
 
 // The browser is told of every module at once, not one import at a time.
 const at = path => './' + path.slice('dist/'.length), page = 'dist/index.html';

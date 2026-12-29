@@ -46,13 +46,16 @@
 
 ## 만드는 사람에게
 
-의존성이 없어서 Node.js만 있으면 돼요.
+**Node.js 20 이상**만 있으면 돼요. 설치할 패키지도, 키나 비밀 값도 없어서 받자마자 돌아가요.
 
 ```sh
-npm run dev         # http://127.0.0.1:5200/
-npm test            # 규칙과 그리기 시험
+git clone --depth 1 https://github.com/Seung-Won-Yu/hanbatang.git   # 지난 기록까지 받으려면 --depth 1을 빼요
+cd hanbatang
+npm run dev         # http://127.0.0.1:5200/ 에서 놀아 보기. 다른 포트는 PORT=5300 npm run dev
+npm test            # 규칙과 그리기 시험. 3분쯤 걸려요
 npm run build       # dist/에 공개할 파일 만들기
-npm run test:pages  # 공개할 파일의 주소, 버전, 오프라인 시험
+npm run test:pages  # 공개할 파일의 주소, 버전, 오프라인 시험. build 다음에 돌려요
+npm run preview     # 만든 파일을 공개 주소와 같은 길로 열기. http://127.0.0.1:5201/hanbatang/
 ```
 
 | 어디에 | 무엇이 |
@@ -64,7 +67,23 @@ npm run test:pages  # 공개할 파일의 주소, 버전, 오프라인 시험
 | `scripts/cook/` | 그림과 붓글씨를 만드는 Blender, Python 스크립트 |
 | `scripts/fresh-bots.mjs` | 사람 대신 끝까지 달려 보는 봇 |
 
-공개할 때는 `main`에 합친 뒤 Actions의 `Test & deploy Pages`를 `main`에서 직접 실행해요. 시험과 빌드를 통과해야 올라가요.
+공개할 때는 `main`에 합친 뒤 Actions의 `Test & deploy Pages`를 `main`에서 직접 실행해요. 합치기만 해서는 게임 주소가 안 바뀌어요. 시험과 빌드를 통과해야 올라가요.
+
+다음에 할 일은 [기획서 12장](docs/HANBATANG-DESIGN.md#다음에-이어서-할-일)에 있어요.
+
+<details>
+<summary>그림을 다시 만들 때만 필요한 것</summary>
+
+게임이 쓰는 그림은 모두 저장소에 들어 있어서, 모습을 바꿀 때만 필요해요. 모형은 전부 코드로 빚어서 따로 받을 원본 파일이 없어요. 쓰는 법은 스크립트마다 첫 줄에 있어요.
+
+| 무엇 | 확인한 버전 | 어디에 |
+|---|---|---|
+| Blender | 5.1 | 인물, 귀신, 보물, 마당 (`bake.py`, `yard.py`) |
+| Python과 Pillow, NumPy | 3.9, 11.3, 2.0 | 그림 모으기와 불·연기 이펙트 (`pack.py`, `porch.py`, `flow.py`) |
+| `cwebp` (libwebp) | 1.6 | 그림 저장 (`pack.py`, `tight.py`) |
+| fontTools와 [배민 연성체](https://fonts.google.com/specimen/Yeon+Sung) | | 새 붓글씨가 필요할 때 (`words.py`). 글꼴 파일은 저장소에 없어요 |
+
+</details>
 
 **문서** · [기획서](docs/HANBATANG-DESIGN.md) · [요소 사전](docs/HANBATANG-ELEMENTS.md) · [평가 기록](docs/HANBATANG-EVALUATION.md) · [메가봉크 깊게 보기](docs/MEGABONK-DEEP-DIVE.md)
 

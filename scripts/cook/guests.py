@@ -8,7 +8,7 @@ from mathutils import Vector
 
 import prints
 from muse import T, band, cloth, flare, gaze, gouache, grip, paw, spline, swirl, tongue
-from prints import GOLD, INK, Sheet, face, pair
+from prints import Sheet, face, pair
 from whittle import block, carve, egg, limb
 
 ICE, SEA = 'a8ecff', '4a9cf4'

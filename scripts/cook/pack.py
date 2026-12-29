@@ -12,6 +12,7 @@ raw, out = sys.argv[1:3]
 SHRINK = 0.8
 os.makedirs(f'{out}/i', exist_ok=True)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from tight import tight  # noqa: E402
 
 HEROES = ('dokkaebi', 'haetae', 'rabbit', 'sangmo', 'fox', 'reaper')
 # name: (foot above the bottom edge, pixels per unit); must match bake.py
@@ -119,6 +120,7 @@ def save(im, path, q):
     im.save(tmp)
     subprocess.run(['cwebp', '-quiet', '-q', str(q), '-alpha_q', '92', '-m', '6', tmp, '-o', path], check=True)
     os.remove(tmp)
+    tight(path)
 
 
 def lean(d, tilt=0.30):   # how a face tipped back by `tilt` leans on the screen from side d; the masks are baked tipped back so (TILT in masks.py)
