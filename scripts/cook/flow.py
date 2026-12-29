@@ -1,6 +1,6 @@
 """Fire, light, smoke and ink for the fight, worked out as moving fluid and baked to one sheet of flipbooks.
 
-    python3 scripts/cook/flow.py [row ...]      # writes public/art/fresh/fx.webp
+    python3 scripts/cook/flow.py [row ...]      # writes public/art/fresh/fx.webp, and fx/<row>.webp for each row a night can begin without
 
 Colour is stored already multiplied by coverage, so a pixel may be brighter than it is solid: that part adds light.
 Hard things (thorns, arrows, kites) are not here. They are carved and lit like everybody else, in bits.py.
@@ -11,9 +11,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from tight import tight
+
 FRAMES, CELL, N = 12, 192, 256
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'public/art/fresh/fx.webp'
+LATE = OUT.with_suffix('')
 Yg, Xg = np.mgrid[0:N, 0:N].astype(np.float32)
 X, Y = (Xg + 0.5) / N * 2 - 1, (Yg + 0.5) / N * 2 - 1
 R, A = np.hypot(X, Y), np.arctan2(Y, X)
@@ -536,28 +539,41 @@ def ring2():
     return cells
 
 
+# In the order of src/fresh/view/strokes.js: the rows any fight begins with, then those that wait for a treasure to set them off.
+FIRST = {
+    'star': star, 'cloud': cloud, 'swipe': swipe, 'enso': lambda: wave('#d8d2c4', '#ffffff', 91, .34), 'flame': flame, 'curse': lambda: tail(CURSE, '#ff3a62', '#ff1f4f'), 'ember': lambda: tail(FIRE, '#ffb347', '#ff7a1e', 45, 0.0),
+    'wisp': wisp, 'ink': ink, 'ring': ring, 'ring2': ring2,
+}
 ROWS = {
-    'star': star, 'petal': petal, 'zap': zap, 'bolt': bolt, 'knot': knot, 'swell': dust, 'coin': coin, 'cloud': cloud, 'swipe': swipe, 'enso': lambda: wave('#d8d2c4', '#ffffff', 91, .34), 'flame': flame,
-    'curse': lambda: tail(CURSE, '#ff3a62', '#ff1f4f'), 'ember': lambda: tail(FIRE, '#ffb347', '#ff7a1e', 45, 0.0), 'wisp': wisp, 'ink': ink, 'ring': ring, 'petal2': lambda: petal(17, 0.55, -1.1), 'petal3': lambda: petal(29, 0.75, -2.3), 'spout': spout,
-    'ring2': ring2, 'foxpop': lambda: petal(37, 0.30, -1.57, FOXFIRE, '#f0fbff', '#4ab0ff', '#0c1440', 1.18),
+    **FIRST, 'petal': petal, 'petal2': lambda: petal(17, 0.55, -1.1), 'petal3': lambda: petal(29, 0.75, -2.3), 'swell': dust, 'zap': zap, 'foxpop': lambda: petal(37, 0.30, -1.57, FOXFIRE, '#f0fbff', '#4ab0ff', '#0c1440', 1.18),
+    'bolt': bolt, 'knot': knot, 'coin': coin, 'spout': spout,
 }
 
 
+def baked(name):   # one effect, twelve pictures side by side
+    row = Image.new('RGBA', (CELL * FRAMES, CELL))
+    for i, f in enumerate(ROWS[name]()):
+        a = (clamp(f) * 255 + .5).astype(np.uint8)
+        row.paste(Image.merge('RGBA', [Image.fromarray(a[..., c]).resize((CELL, CELL), Image.LANCZOS) for c in range(4)]), (i * CELL, 0))
+    print(name, flush=True)
+    return row
+
+
+def keep(picture, path):
+    path.parent.mkdir(exist_ok=True)
+    picture.save(path, quality=88, alpha_quality=92, method=5, exact=True)
+    tight(path)
+    print(path.name, path.stat().st_size // 1024, 'KB', picture.size)
+
+
 def main():
-    names, want = list(ROWS), sys.argv[1:]
-    sheet = Image.new('RGBA', (CELL * FRAMES, CELL * len(names)))
-    if want and OUT.exists():
-        old = Image.open(OUT).convert('RGBA')
-        if old.width == sheet.width: sheet.paste(old, (0, 0))   # rows may have been added below
-    for j, name in enumerate(names):
-        if want and name not in want: continue
-        for i, f in enumerate(ROWS[name]()):
-            a = Image.fromarray((clamp(f) * 255 + .5).astype(np.uint8))
-            ch = [Image.fromarray(np.asarray(a)[..., c]).resize((CELL, CELL), Image.LANCZOS) for c in range(4)]
-            sheet.paste(Image.merge('RGBA', ch), (i * CELL, j * CELL))
-        print(name, flush=True)
-    sheet.save(OUT, quality=88, alpha_quality=92, method=5, exact=True)
-    print(OUT.stat().st_size // 1024, 'KB', sheet.size)
+    want = sys.argv[1:] or list(ROWS)
+    if any(name in FIRST for name in want):   # these share a sheet, so it is always packed afresh: packing what was packed before wears it down
+        sheet = Image.new('RGBA', (CELL * FRAMES, CELL * len(FIRST)))
+        for j, name in enumerate(FIRST): sheet.paste(baked(name), (0, j * CELL))
+        keep(sheet, OUT)
+    for name in want:
+        if name not in FIRST: keep(baked(name), LATE / f'{name}.webp')
 
 
 if __name__ == '__main__': main()

@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {affords, askPrice, boxPrice, choose, mealPrice, newRun, step} from '../src/fresh/rules/run.js';
 import {SIZE} from '../src/fresh/rules/land.js';
 import {advise} from '../src/fresh/rules/cards.js';
-import {RELICS, RIPE} from '../src/fresh/rules/goods.js';
+import {RELICS} from '../src/fresh/rules/goods.js';
 import {emptyBook, terms} from '../src/fresh/rules/ledger.js';
 import {TALS} from '../src/fresh/rules/masks.js';
 import {within} from '../src/fresh/rules/signs.js';

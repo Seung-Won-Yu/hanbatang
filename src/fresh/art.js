@@ -1,5 +1,6 @@
 // Everything that is fetched. A picture's address carries the mark of the pictures it belongs with, so an old sheet can never be read with a new list of where things are on it.
 import {PICTURES} from './edition.js';
+import {LATE} from './view/strokes.js';
 
 const to = name => `art/fresh/${name}${PICTURES && `?v=${PICTURES}`}`;
 const heroes = {}, coming = {}, QUIET = 15000;
@@ -58,13 +59,15 @@ export const outlook = (id, hero) => [to(`yard/${['', 'ford', 'fort'][id]}.webp`
 export async function loadArt() {
   const [sheets, lines] = await Promise.all([json('sheets.json'), json('words.json')]);
   letters = lines;
-  return {sheets, table: null, later: null, fx: null, heroes, quality: 1};
+  return {sheets, table: null, later: null, fx: null, sparks: {}, heroes, quality: 1};
 }
 // What the hills are drawn with. Five times as heavy, so it comes while the first screen is being looked at.
 export async function loadField(art) { [art.table, art.fx] = await Promise.all([art.table || picture('table.webp'), art.fx || picture('fx.webp')]); }
 // The rest of the table. A first night can begin without it, and it comes in the middle of one: unpacked off to the side, or the hills would stand still for a tenth of a second.
+// Before it the rows of fire that a treasure sets off, which is twenty seconds in at the soonest.
 let more = null;
-export const loadRest = art => more ??= get('later.webp').then(b => { cloth('later', URL.createObjectURL(b)); return createImageBitmap(b, {premultiplyAlpha: 'premultiply'}); }).then(i => { art.later = i; }, e => { more = null; throw e; });
+const loadSparks = art => Promise.all(LATE.filter(name => !art.sparks[name]).map(async name => { art.sparks[name] = await picture(`fx/${name}.webp`); }));
+export const loadRest = art => more ??= loadSparks(art).then(() => get('later.webp')).then(b => { cloth('later', URL.createObjectURL(b)); return createImageBitmap(b, {premultiplyAlpha: 'premultiply'}); }).then(i => { art.later = i; }, e => { more = null; throw e; });
 export const loadHero = id => coming[id] ??= picture(`${id}.webp`).then(i => { heroes[id] = i; }, e => { delete coming[id]; throw e; });
 
 // Brush lettering, a letter at a time. A word with a letter that was never written comes out as ordinary heavy type.

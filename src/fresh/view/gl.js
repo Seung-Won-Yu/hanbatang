@@ -29,11 +29,11 @@ export function texture(gl, source, {mip = false, repeat = false, ready = false,
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
   return t;
 }
-export function refill(gl, t, source, top) { // `source`: a bitmap, its colour already multiplied
+export function refill(gl, t, source, top) { // `source`: its colour already multiplied. `shrink` comes after the last of them, for it goes over the whole sheet
   gl.bindTexture(gl.TEXTURE_2D, t);
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, top, gl.RGBA, gl.UNSIGNED_BYTE, source);
-  gl.generateMipmap(gl.TEXTURE_2D);
 }
+export function shrink(gl, t) { gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); }
 export function target(gl, w, h) {
   const t = texture(gl, new ImageData(4, 4)), f = gl.createFramebuffer();
   gl.bindTexture(gl.TEXTURE_2D, t);

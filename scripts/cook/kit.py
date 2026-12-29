@@ -1,4 +1,4 @@
-"""Blender helpers for the food pictures: real materials, turned solids, fur, and the game's camera.
+"""Blender helpers for every picture: real materials, turned solids, fur, and the game's camera.
 
 One unit is 64 world pixels, about the height of a hero. Up is +z and a model faces -y, towards the camera.
 """
@@ -6,7 +6,6 @@ import math
 import random
 
 import bpy
-import numpy as np
 from mathutils import Vector, noise
 
 ELEVATION = math.radians(50)  # the camera looks down this steeply; the game squashes the ground to match

@@ -61,6 +61,7 @@ const field = () => coming ??= loadField(art).then(() => {
 // Then everything a night needs, so that setting out is at once; the pictures on the first cards; and last a copy of it all for the next visit, unless the line is to be spared. What does not come is asked for again a little later, when a night begins, and when the line is back.
 let stocked = null, retry = 0;
 const stock = () => stocked ??= Promise.all([field(), loadHero(kept.hero)]).then(() => loadRest(art)).then(() => {
+  if (!playing) stage.complete();
   for (const id of ['ember', 'drum', 'syrup', 'jegi', 'kite', 'brush', 'might', 'tempo', 'yard', 'twin', 'letters', 'fortune', 'tonic', 'shoes', 'club', 'scale', 'ricecake', 'streamer', 'bead', 'roll', 'rocket', 'bolt', 'rope', 'tteok', 'coins', 'thorn']) new Image().src = icon(id);
   if (EDITION && !navigator.connection?.saveData) return keep();
 }).catch(e => { stocked = null; clearTimeout(retry); if (!e.newer && !gone) retry = setTimeout(stock, 20000); });

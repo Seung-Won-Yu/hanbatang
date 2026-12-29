@@ -10,7 +10,7 @@ import numpy as np
 from mathutils import Vector
 
 from kit import srgb
-from muse import T, gouache, swirl, tongue
+from muse import gouache, tongue
 from whittle import carve, cut as facet, egg, limb
 
 TILT = 0.30   # how far back the heroes hold their heads when they run; the small ones are baked leaning the same way
